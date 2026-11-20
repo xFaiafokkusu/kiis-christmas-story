@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kii's Christmas Story — Advent Minigame</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <main id="game-wrapper">
+    <div id="game-stage" role="application" aria-label="Kii's Christmas Story Minigame">
+      <!-- Top HUD -->
+      <header id="scene-header">
+        <div class="header-left">
+          <span class="scene-badge" aria-hidden="true">❄</span>
+          <h1 id="scene-title">Loading...</h1>
+        </div>
+        <div class="header-actions">
+          <button id="btn-hints" type="button" class="hud-btn" aria-pressed="false" title="Highlight interactive spots">
+            Show Hints
+          </button>
+          <button id="btn-restart" type="button" class="hud-btn hud-btn-secondary" title="Restart story from the beginning">
+            Restart
+          </button>
+        </div>
+      </header>
+
+      <!-- Scene Visuals & Interactive Hotspots -->
+      <section id="scene-viewport" aria-label="Game Scene">
+        <div id="scene-backdrop"></div>
+        <canvas id="scene-canvas" width="960" height="540" aria-hidden="true"></canvas>
+        <div id="hotspots-layer"></div>
+        <div id="completion-banner" class="hidden" role="status" aria-live="polite">
+          <div class="completion-card">
+            <span class="completion-star" aria-hidden="true">★</span>
+            <h2>Chapter Complete!</h2>
+            <p>The lost Christmas story shines brightly once more.</p>
+            <button id="btn-play-again" type="button" class="hud-btn">Play Again</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Dialogue Overlay -->
+      <section id="dialogue-box" class="hidden" aria-live="polite" aria-label="Dialogue">
+        <div id="dialogue-portrait" aria-hidden="true">❄</div>
+        <div class="dialogue-content">
+          <div class="dialogue-top">
+            <span id="dialogue-speaker">Narrator</span>
+            <span id="dialogue-continue" class="hidden">Click or press Space ▼</span>
+          </div>
+          <p id="dialogue-text"></p>
+          <div id="dialogue-choices" class="hidden" role="group" aria-label="Dialogue choices"></div>
+        </div>
+      </section>
+
+      <!-- Bottom Inventory Bar -->
+      <footer id="inventory-bar" aria-label="Inventory">
+        <span class="inventory-label">Bag</span>
+        <div id="inventory-slots" role="list"></div>
+        <span id="selected-item-hint" aria-live="polite">Click an item to use it, or explore the scene.</span>
+      </footer>
+    </div>
+  </main>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
