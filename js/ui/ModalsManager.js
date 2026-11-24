@@ -1,0 +1,573 @@
+import { CRAFTING_RECIPES, ITEMS, SHOPS, TRADING_CARDS } from '../data/items.js';
+import { renderAssetLockerMinigame } from '../minigames/AssetLockerMinigame.js';
+import { renderBotOverrideMinigame } from '../minigames/BotOverrideMinigame.js';
+import { renderKeypadModal, renderServerOverride } from '../minigames/OverrideMinigame.js';
+import { renderStreamKeyMinigame } from '../minigames/StreamKeyMinigame.js';
+import { renderTetrioSprint, renderVoiceTrivia } from '../minigames/VoiceLoungeMinigames.js';
+
+/**
+ * Coordinates all modal overlays: Crafting Bench, Firefox's Memory Journal,
+ * Community Shops, Minigames, Code Keypads, Timeout Bans, and Timeline Endings.
+ */
+export class ModalsManager {
+  constructor({ state, audio, dialogue, elements, loadScene, refreshScene, toast }) {
+    this.state = state;
+    this.audio = audio;
+    this.dialogue = dialogue;
+    this.el = elements;
+    this.loadScene = loadScene;
+    this.refreshScene = refreshScene;
+    this.toast = toast;
+    this.cleanupFn = null;
+
+    this.el.closeBtn.addEventListener('click', () => this.close());
+    this.el.backdrop.addEventListener('click', (e) => {
+      if (e.target === this.el.backdrop) this.close();
+    });
+  }
+
+  open(title, renderFn) {
+    this.runCleanup();
+    this.el.title.textContent = title;
+    this.el.body.innerHTML = '';
+    this.el.backdrop.classList.remove('hidden');
+    const maybeCleanup = renderFn(this.el.body);
+    if (typeof maybeCleanup === 'function') {
+      this.cleanupFn = maybeCleanup;
+    }
+  }
+
+  close() {
+    this.runCleanup();
+    this.el.backdrop.classList.add('hidden');
+    this.el.body.innerHTML = '';
+  }
+
+  runCleanup() {
+    if (this.cleanupFn) {
+      this.cleanupFn();
+      this.cleanupFn = null;
+    }
+  }
+
+  openCrafting() {
+    const isMetaRevealed =
+      this.state.loopCount > 1 || this.state.meta.endingsUnlocked.length > 0;
+
+    this.open('Meme & Relic Crafting Bench', (body) => {
+      const render = () => {
+        const visibleRecipes = CRAFTING_RECIPES.filter((r) => {
+          if (isMetaRevealed) return true;
+          if (r.id === 'recipe_restored_key' && !this.state.hasItem('memory_crystal')) {
+            return false;
+          }
+          if (r.id === 'recipe_peace_offering' && !this.state.hasItem('old_memory_log')) {
+            return false;
+          }
+          return true;
+        });
+
+        body.innerHTML = `
+          <p style="margin-top:0;color:#cbd5e1;">Combine items in your bag to craft useful tools and community gifts.</p>
+          <div class="recipe-list">
+            ${visibleRecipes.map((r) => {
+              const out = ITEMS[r.result];
+              const canCraft =
+                !this.state.hasItem(r.result) &&
+                r.ingredients.every((id) => this.state.hasItem(id));
+              const alreadyHave = this.state.hasItem(r.result);
+              const ingHtml = r.ingredients
+                .map((id) => {
+                  const item = ITEMS[id];
+                  const ok = this.state.hasItem(id);
+                  return `<span style="color:${ok ? '#34d399' : '#94a3b8'}">${ok ? '✓' : '•'} ${item.icon} ${item.name}</span>`;
+                })
+                .join('<br/>');
+
+              return `
+                <div class="panel-card">
+                  <strong>${out.icon} ${out.name}</strong>
+                  <span style="font-size:11px;color:#94a3b8;">${r.hint}</span>
+                  <div style="font-size:12px;">${ingHtml}</div>
+                  <button type="button" class="btn-primary craft-btn" data-id="${r.id}" ${canCraft ? '' : 'disabled'}>
+                    ${alreadyHave ? 'In Bag' : canCraft ? 'Craft Item' : 'Need Ingredients'}
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+
+        body.querySelectorAll('.craft-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const recipe = CRAFTING_RECIPES.find((r) => r.id === btn.dataset.id);
+            if (!recipe) return;
+            for (const id of recipe.ingredients) {
+              this.state.removeItem(id);
+            }
+            this.state.addItem(recipe.result);
+            this.audio.playCraft();
+            this.toast(`Crafted: ${ITEMS[recipe.result].name}`);
+            render();
+          });
+        });
+      };
+      render();
+    });
+  }
+
+  getActiveTasks(isMetaRevealed) {
+    const tasks = [
+      {
+        done: Boolean(this.state.getFlag('hubPowerRestored')),
+        label: "Restore power to #general's Announcement Board (combine Fairy Lights + Broken Server Cable).",
+      },
+    ];
+
+    if (this.state.getFlag('hubPowerRestored')) {
+      tasks.push(
+        {
+          done: Boolean(this.state.getFlag('sanctuaryGateOpen')),
+          label: 'Get past Striker & Vanity in #voice-lounge to access #mod-sanctuary.',
+        },
+        {
+          done: Boolean(this.state.getFlag('streamKeyDecrypted')),
+          label: "Decrypt Kiichan's Stream Key in #stream-studio.",
+        },
+        {
+          done: Boolean(this.state.getFlag('assetLockerSorted')),
+          label: "Sort the corrupt holiday overlays in #stream-studio's Asset Locker.",
+        },
+        {
+          done: Boolean(this.state.getFlag('botOverrideCleared')),
+          label: 'Bypass the Automated Mod Bot Firewall in #stream-studio.',
+        }
+      );
+    }
+
+    if (this.state.getFlag('sanctuaryGateOpen')) {
+      tasks.push({
+        done: Boolean(
+          this.state.getFlag('elevatorUnlocked') || this.state.getFlag('officeHatchUnlocked')
+        ),
+        label: 'Gain clearance for the Admin Tower Elevator in #mod-sanctuary.',
+      });
+    }
+
+    if (this.state.getFlag('elevatorUnlocked') || this.state.getFlag('officeHatchUnlocked')) {
+      tasks.push({
+        done: Boolean(this.state.hasEnding('ending_c')),
+        label: 'Confront Seed & Henry in #admin-tower to save the Christmas Stream.',
+      });
+    }
+
+    if (isMetaRevealed && !this.state.hasEnding('ending_b')) {
+      tasks.push({
+        done: Boolean(this.state.getFlag('officeHatchUnlocked')),
+        label: "Use Seed's logbook codes on the #general Lobby Trapdoor.",
+      });
+    }
+
+    if (
+      isMetaRevealed &&
+      (this.state.hasEnding('ending_b') || this.state.hasItem('master_override_usb'))
+    ) {
+      tasks.push({
+        done: Boolean(
+          this.state.getFlag('serverOverrideComplete') && this.state.getFlag('seedAllied')
+        ),
+        label: "Run the Multi-Tiered Override on FAAC's Legacy Terminal & win Seed over.",
+      });
+    }
+
+    return tasks;
+  }
+
+  getKnownFacts() {
+    const facts = [
+      'Kiichan’s Holiday Stream starts in 3 hours, but the stream key and overlays vanished during Henry’s Server Lockdown.',
+    ];
+
+    if (this.state.getFlag('hubPowerRestored')) {
+      facts.push(
+        '#general power is restored — #memes-and-archive, #voice-lounge, and #stream-studio are open.'
+      );
+    }
+    if (this.state.getFlag('streamKeyDecrypted')) {
+      facts.push("Kiichan's 3-band voice stream key is decrypted.");
+    }
+    if (this.state.getFlag('assetLockerSorted')) {
+      facts.push('The holiday stream overlays in the Asset Locker are sorted.');
+    }
+    if (this.state.getFlag('botOverrideCleared')) {
+      facts.push('The #stream-studio Mod Bot Firewall packets have been rerouted.');
+    }
+    if (this.state.getFlag('sanctuaryGateOpen')) {
+      facts.push('Striker & Vanity let you into #mod-sanctuary.');
+    }
+    if (this.state.getFlag('miyaGiftClaimed')) {
+      facts.push(
+        'Miya & Raeka gave you a FAAC Signature & Memory Crystal and mentioned Henry’s hidden office.'
+      );
+    }
+    if (this.state.getFlag('seedAllied')) {
+      facts.push('Seed is no longer blocking access to Henry’s Command Console.');
+    }
+    if (this.state.meta.knownCodes.length > 0) {
+      facts.push(`Recorded access codes: ${this.state.meta.knownCodes.join(', ')}`);
+    }
+    if (this.state.meta.inspectedObjects.length > 0) {
+      facts.push(
+        `FAAC inspection notes logged: ${this.state.meta.inspectedObjects.length}`
+      );
+    }
+
+    return facts;
+  }
+
+  openJournal() {
+    const isMetaRevealed =
+      this.state.loopCount > 1 || this.state.meta.endingsUnlocked.length > 0;
+
+    this.open(
+      isMetaRevealed ? "Firefox's Memory Journal" : 'Investigation Journal',
+      (body) => {
+        let activeTab = 'tasks';
+
+        const render = () => {
+          const stats = this.state.getCompletionStats();
+          const tabs = `
+            <div class="modal-tabs">
+              <button type="button" class="tab-btn ${activeTab === 'tasks' ? 'active' : ''}" data-tab="tasks">Tasks & Knowledge</button>
+              <button type="button" class="tab-btn ${activeTab === 'cards' ? 'active' : ''}" data-tab="cards">Trading Cards (${stats.cardsCount}/${stats.cardsTotal})</button>
+              ${
+                isMetaRevealed
+                  ? `<button type="button" class="tab-btn ${activeTab === 'timelines' ? 'active' : ''}" data-tab="timelines">Timelines & Codes</button>
+                     <button type="button" class="tab-btn ${activeTab === 'completion' ? 'active' : ''}" data-tab="completion">100% & Meta-Tools (${stats.percent}%)</button>`
+                  : ''
+              }
+            </div>
+          `;
+
+          let content = '';
+          if (activeTab === 'tasks') {
+            const tasks = this.getActiveTasks(isMetaRevealed);
+            const facts = this.getKnownFacts();
+
+            content = `
+              <div class="panel-card" style="margin-bottom:10px;">
+                <strong>Current Tasks</strong>
+                <div>${tasks
+                  .map(
+                    (t) =>
+                      `<div style="color:${t.done ? '#34d399' : '#e2e8f0'}">${t.done ? '✅' : '⬜'} ${t.label}</div>`
+                  )
+                  .join('')}</div>
+              </div>
+              <div class="panel-card">
+                <strong>Current Knowledge & Clues</strong>
+                <ul style="margin:4px 0 0 18px;padding:0;color:#cbd5e1;">
+                  ${facts.map((f) => `<li style="margin-bottom:4px;">${f}</li>`).join('')}
+                </ul>
+                ${
+                  !isMetaRevealed
+                    ? `<div style="margin-top:8px;display:flex;justify-content:flex-end;">
+                         <button id="ff-hard-wipe" type="button" class="btn-secondary">Reset Save</button>
+                       </div>`
+                    : ''
+                }
+              </div>
+            `;
+          } else if (activeTab === 'cards') {
+            content = `
+              <div class="card-grid">
+                ${TRADING_CARDS.map((card) => {
+                  const owned = this.state.hasCard(card.id);
+                  const cls = card.rarity.includes('gold')
+                    ? 'rarity-gold'
+                    : card.rarity.includes('holo')
+                      ? 'rarity-holo'
+                      : '';
+                  return `
+                    <div class="panel-card ${cls}">
+                      <strong>${owned ? card.name : '??? Locked Card ???'}</strong>
+                      <span style="font-size:11px;color:#fbbf24;text-transform:uppercase;">Rarity: ${card.rarity}</span>
+                      <pre class="ascii-art">${owned ? card.ascii : ' [ ? ? ? ]\n (  . .  )\n  -------'}</pre>
+                      <span style="font-size:11px;color:#cbd5e1;">${owned ? card.lore : 'Discover secrets, trades, or minigames to collect.'}</span>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `;
+          } else if (activeTab === 'timelines' && isMetaRevealed) {
+            const endingsList = [
+              { id: 'ending_a', label: 'Ending A — The Mod Enforcer Scapegoat (Run 1)' },
+              { id: 'ending_b', label: "Ending B — The Manager's Secret Agenda (Run 2)" },
+              { id: 'ending_c', label: 'Ending C — The Ultimate Holiday Miracle (Run 3 True Ending)' },
+            ];
+            content = `
+              <div class="panel-card" style="margin-bottom:10px;">
+                <strong>Timeline Loop: ${this.state.loopCount}</strong>
+                <div>${endingsList
+                  .map(
+                    (e) =>
+                      `<div style="color:${this.state.hasEnding(e.id) ? '#34d399' : '#94a3b8'}">${this.state.hasEnding(e.id) ? '✅' : '⬜'} ${e.label}</div>`
+                  )
+                  .join('')}</div>
+              </div>
+              <div class="panel-card">
+                <strong>Known Meta-Codes & Carryover Items</strong>
+                <div>Codes: ${this.state.meta.knownCodes.length ? this.state.meta.knownCodes.map((c) => `<code>${c}</code>`).join(', ') : '<span style="color:#94a3b8;">None yet — talk to grasshiro or finish a loop!</span>'}</div>
+                <div>Carryover Relics: ${this.state.meta.carryoverItems.length ? this.state.meta.carryoverItems.map((id) => `${ITEMS[id]?.icon || ''} ${ITEMS[id]?.name || id}`).join(', ') : '<span style="color:#94a3b8;">Unlocks after Ending A / B</span>'}</div>
+              </div>
+            `;
+          } else if (isMetaRevealed) {
+            content = `
+              <div class="panel-card" style="margin-bottom:10px;">
+                <strong>100% Backrooms Unlock Checklist (${stats.percent}%)</strong>
+                <div>Endings: ${stats.endingsCount}/${stats.endingsTotal}</div>
+                <div>Trading Cards: ${stats.cardsCount}/${stats.cardsTotal}</div>
+                <div>Secrets (Gustavo, Fox God Blessing, Maid Charm, Voice Trivia): ${stats.secretsCount}/${stats.secretsTotal}</div>
+                <div>FAAC Right-Click Inspections: ${stats.inspectCount}/${stats.inspectGoal}</div>
+                <div style="color:${stats.readyForBackrooms ? '#facc15' : '#94a3b8'};font-weight:700;">
+                  ${stats.readyForBackrooms ? '★ Backrooms Ready! Inspect the Glitched Floor Tile behind the FAAC Terminal in #mod-sanctuary!' : 'Complete all endings, cards, and secrets to unlock the glitched tile behind the FAAC Terminal.'}
+                </div>
+              </div>
+              <div class="panel-card">
+                <strong>Firefox Timeline Tools</strong>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;">
+                  ${
+                    this.state.loopCount >= 2
+                      ? `<button id="ff-heal-legs" type="button" class="btn-secondary">Meta-Cheat: Restore 3 Legs</button>
+                         <button id="ff-bonus-dust" type="button" class="btn-secondary">Meta-Cheat: +20 Stardust</button>`
+                      : '<span style="color:#94a3b8;">Firefox meta-cheats unlock starting in Loop 2!</span>'
+                  }
+                  <button id="ff-hard-wipe" type="button" class="btn-danger">Hard Wipe All Timelines</button>
+                </div>
+              </div>
+            `;
+          }
+
+          body.innerHTML = tabs + content;
+
+          body.querySelectorAll('.tab-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              activeTab = btn.dataset.tab;
+              render();
+            });
+          });
+
+          body.querySelector('#ff-heal-legs')?.addEventListener('click', () => {
+            this.state.restoreLegs(3);
+            this.audio.playFirefoxGlitch();
+            this.toast('Firefox restored your 3 Legs!');
+          });
+
+          body.querySelector('#ff-bonus-dust')?.addEventListener('click', () => {
+            this.state.addStardust(20);
+            this.audio.playFirefoxGlitch();
+            this.toast('Firefox injected +20 Stardust!');
+          });
+
+          body.querySelector('#ff-hard-wipe')?.addEventListener('click', () => {
+            this.state.fullHardWipe();
+            this.close();
+            this.loadScene('discord_hub');
+            this.toast('Save data reset.');
+          });
+        };
+
+        render();
+      }
+    );
+  }
+
+  openShop(shopId) {
+    const shop = SHOPS[shopId];
+    if (!shop) return;
+
+    this.open(shop.title, (body) => {
+      const render = () => {
+        body.innerHTML = `
+          <p style="margin-top:0;color:#cbd5e1;">${shop.description}</p>
+          <div class="shop-list">
+            ${shop.offers
+              .map((offer) => {
+                let costLabel = '';
+                let canAfford = false;
+                let owned = false;
+
+                if (offer.giveItem && this.state.hasItem(offer.giveItem)) owned = true;
+                if (offer.giveCard && this.state.hasCard(offer.giveCard)) owned = true;
+
+                if (offer.costType === 'stardust') {
+                  costLabel = `${offer.cost} ✨ Stardust`;
+                  canAfford = this.state.stardust >= offer.cost;
+                } else if (offer.costType === 'foxTrust') {
+                  costLabel = `${offer.cost} 🦊 Fox Trust`;
+                  canAfford = this.state.foxTrust >= offer.cost;
+                } else if (offer.costType === 'item') {
+                  const req = ITEMS[offer.costItem];
+                  costLabel = `${req.icon} ${req.name}`;
+                  canAfford = this.state.hasItem(offer.costItem);
+                }
+
+                return `
+                  <div class="panel-card">
+                    <strong>${offer.label}</strong>
+                    <span style="color:#fde047;">Cost: ${costLabel}</span>
+                    <button type="button" class="btn-primary shop-buy" data-id="${offer.id}" ${owned || !canAfford ? 'disabled' : ''}>
+                      ${owned ? 'Owned' : canAfford ? 'Trade / Buy' : 'Insufficient Funds'}
+                    </button>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+        `;
+
+        body.querySelectorAll('.shop-buy').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const offer = shop.offers.find((o) => o.id === btn.dataset.id);
+            if (!offer) return;
+
+            if (offer.costType === 'stardust' && !this.state.spendStardust(offer.cost)) return;
+            if (offer.costType === 'foxTrust' && !this.state.spendFoxTrust(offer.cost)) return;
+            if (offer.costType === 'item' && !this.state.removeItem(offer.costItem)) return;
+
+            if (offer.giveItem) this.state.addItem(offer.giveItem);
+            if (offer.equipCosmetic) this.state.equipCosmetic(offer.equipCosmetic);
+            if (offer.giveCard) this.state.unlockCard(offer.giveCard);
+            if (offer.learnCode) this.state.learnCode(offer.learnCode);
+            if (offer.hintText) {
+              this.close();
+              this.dialogue.showQuickLine(offer.hintText, 'grasshiro', '🐸');
+              return;
+            }
+
+            this.audio.playPickup();
+            this.toast(`Acquired: ${offer.label}`);
+            render();
+          });
+        });
+      };
+      render();
+    });
+  }
+
+  openMinigame(minigameId) {
+    const context = {
+      state: this.state,
+      audio: this.audio,
+      dialogue: this.dialogue,
+      toast: this.toast,
+      closeModal: () => this.close(),
+      refreshScene: this.refreshScene,
+      loadScene: this.loadScene,
+    };
+
+    const titles = {
+      stream_key: 'Stream Key Decryption',
+      bot_override: 'Discord Bot Override',
+      asset_locker: 'Asset Locker Sorting',
+      voice_trivia: 'Voice Lounge Trivia — bossman & gava',
+      tetrio: 'TETR.IO Sprint Cabinet',
+      server_override: 'Multi-Tiered Server Override Console',
+    };
+
+    this.open(titles[minigameId] || 'Minigame', (body) => {
+      switch (minigameId) {
+        case 'stream_key':
+          return renderStreamKeyMinigame(body, context);
+        case 'bot_override':
+          return renderBotOverrideMinigame(body, context);
+        case 'asset_locker':
+          return renderAssetLockerMinigame(body, context);
+        case 'voice_trivia':
+          return renderVoiceTrivia(body, context);
+        case 'tetrio':
+          return renderTetrioSprint(body, context);
+        case 'server_override':
+          return renderServerOverride(body, context);
+        default:
+          return null;
+      }
+    });
+  }
+
+  openKeypad(keypadId) {
+    this.open('Security Passcode Terminal', (body) =>
+      renderKeypadModal(keypadId, body, {
+        state: this.state,
+        audio: this.audio,
+        dialogue: this.dialogue,
+        loadScene: this.loadScene,
+        toast: this.toast,
+        closeModal: () => this.close(),
+      })
+    );
+  }
+
+  openTimeoutBan() {
+    this.open('PERMANENT BAN (0/3 Legs Remaining)', (body) => {
+      body.innerHTML = `
+        <div class="panel-card" style="text-align:center;padding:18px;">
+          <h3 style="margin:0;color:#fda4af;">You lost all 3 Legs!</h3>
+          <p>Seed's automated protocol slammed you with a <strong>permanent ban</strong>—but FAAC pulled some old strings to sneak your account back into <strong>#general</strong>.</p>
+          <p style="color:#94a3b8;">Your inventory and investigation progress are safe, and 1 Leg has been restored.</p>
+          <button id="ban-ok" type="button" class="btn-primary">Return to #general</button>
+        </div>
+      `;
+      body.querySelector('#ban-ok').addEventListener('click', () => {
+        this.close();
+        this.loadScene('discord_hub');
+      });
+    });
+  }
+
+  openEnding(endingId) {
+    const info = {
+      ending_a: {
+        title: 'Ending A: The Mod Enforcer Scapegoat',
+        desc: 'Seed took the blame and Henry aired a cold corporate broadcast. However, you recovered Seed’s encrypted logbook containing the Lobby Trapdoor code (LOBBY-TILE-07) and Henry’s office pass (FROST-ADMIN-1234)!',
+        nextHint: 'Begin Loop 2 to unlock the Lobby Trapdoor shortcut!',
+      },
+      ending_b: {
+        title: "Ending B: The Manager's Secret Agenda",
+        desc: 'You exposed Henry’s corporate conspiracy, triggering an Emergency Server Hard Reset! Before the world wiped, Firefox extracted the Master Override USB Key and revealed FAAC’s legacy terminal in #mod-sanctuary.',
+        nextHint: 'Begin Loop 3 armed with the Master Override USB Key to reach the True Ending!',
+      },
+      ending_c: {
+        title: 'Ending C: The Ultimate Holiday Miracle (True Ending!)',
+        desc: 'With Seed redeemed, FAAC’s legacy override firing, BQ & sir Grass radiating Fox God energy, and Firefox shattering the frame, Kiichan’s legendary Christmas stream goes live with the whole community!',
+        nextHint: 'Check Firefox’s Memory Journal for 100% completion to unlock The Backrooms behind FAAC’s terminal!',
+      },
+    }[endingId];
+
+    if (!info) return;
+
+    this.audio.playSuccess();
+    this.state.notifyParent('kiis-game:ending', { endingId });
+    if (endingId === 'ending_c') {
+      this.state.notifyParent('kiis-game:complete', { endingId });
+    }
+
+    this.open(info.title, (body) => {
+      body.innerHTML = `
+        <div class="panel-card" style="padding:16px;gap:10px;">
+          <p style="margin:0;font-size:14px;">${info.desc}</p>
+          <p style="margin:0;color:#22d3ee;font-weight:700;">${info.nextHint}</p>
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+            <button id="end-reset" type="button" class="btn-primary">Trigger Timeline Reset (Next Loop)</button>
+          </div>
+        </div>
+      `;
+      body.querySelector('#end-reset').addEventListener('click', () => {
+        this.state.triggerTimelineReset(endingId);
+        this.close();
+        this.loadScene('discord_hub');
+        this.dialogue.start('kiichan_intro');
+      });
+    });
+  }
+}

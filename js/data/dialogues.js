@@ -1,0 +1,868 @@
+/**
+ * Narrative scripts, branching choices, community NPC cameos,
+ * Firefox Sequence Break reactions, and all 3 Timeline Endings + Backrooms.
+ */
+
+export const DIALOGUES = {
+  /* ---------------- #general — Discord Hub ---------------- */
+  kiichan_intro: {
+    speaker: 'Kiichan',
+    portrait: '🦊',
+    text: (state) =>
+      state.loopCount > 1
+        ? `Wait, where did the holiday overlays go?! Stream starts in three hours! ...Huh? Why do I feel like we've had this exact panic ${state.loopCount} times already?`
+        : 'Wait, where did the holiday overlays go?! And why is the stream key giving me a 404 error? Guys, stream starts in three hours! Is this a festive prank?',
+    next: 'kiichan_intro_faac',
+  },
+
+  kiichan_intro_faac: {
+    speaker: 'FAAC',
+    portrait: '🎩',
+    text: 'I wish it were, Kiichan. That lock icon on the main board isn’t decor. Henry triggered a Server Lockdown protocol while you were setting up the tree.',
+    next: 'kiichan_intro_2',
+  },
+
+  kiichan_intro_2: {
+    speaker: 'Kiichan',
+    portrait: '🦊',
+    text: 'Henry? But he said he was just optimizing channel permissions! Why would we need a lockdown on Christmas Eve? Please help restore power to the Announcement Board!',
+    firefoxNote: (state) =>
+      state.loopCount > 1
+        ? `Welcome back to Loop ${state.loopCount}, player! Check your Journal (top HUD) for carried codes & items from past timelines.`
+        : null,
+  },
+
+  kiichan_hub_powered: {
+    speaker: 'Kiichan',
+    portrait: '🦊',
+    text: (state) => {
+      if (state.equippedCosmetic === 'maid_outfit') {
+        return 'O-oh my gosh, that Maid Outfit is adorable!! Thank you for unlocking the channels—go check #voice-lounge and #stream-studio!';
+      }
+      return 'Yay, the Announcement Board is glowing again! Let’s check #memes-and-archive, #voice-lounge, and #stream-studio to recover the overlays!';
+    },
+  },
+
+  kiichan_receive_gift: {
+    speaker: 'Kiichan',
+    portrait: '🎁',
+    text: 'Wait—is that my very first Christmas stream VOD wrapped in satin ribbon?! Aww, thank you!! That boosted my holiday hype sky-high!',
+    removeItem: 'archival_gift_box',
+    addStardust: 25,
+    addFoxTrust: 15,
+    unlockCard: 'card_kiichan_eve',
+  },
+
+  hub_board_dark: {
+    speaker: 'FAAC',
+    portrait: '🎩',
+    text: 'The Announcement Board is completely blacked out. Craft an Emergency Override Link from the fairy lights and snapped server cable, then use it here!',
+  },
+
+  hub_board_restore: {
+    speaker: 'FAAC',
+    portrait: '⚡',
+    text: 'Boom! The fairy lights surge with holiday current—#general’s Announcement Board flares back online, unlocking #memes-and-archive, #voice-lounge, and #stream-studio! You also salvage a Stardust Pouch and a Corrupted Stream Key from its emergency cache.',
+    removeItem: 'emergency_override_link',
+    setFlags: { hubPowerRestored: true },
+    giveItem: 'stardust_pouch',
+    onEnter: (state) => {
+      state.addItem('corrupted_stream_key');
+    },
+    addStardust: 15,
+  },
+
+  hub_board_online: {
+    speaker: 'Announcement Board',
+    portrait: '📢',
+    text: 'STREAM SCHEDULE: Kiichan’s Holiday Extravaganza in 3 hours! Open channels: #memes-and-archive, #voice-lounge, and #stream-studio.',
+  },
+
+  hub_rack_pickup: {
+    speaker: 'FAAC',
+    portrait: '💡',
+    text: 'You gently unhook a strand of Festive Fairy Lights from the server rack without unplugging any live voice nodes.',
+    setFlags: { tookFairyLights: true },
+    giveItem: 'festive_fairy_lights',
+  },
+
+  hub_rack_done: {
+    speaker: 'FAAC',
+    portrait: '🎩',
+    text: 'The remaining fairy lights twinkle happily over the Discord racks.',
+  },
+
+  hub_cable_pickup: {
+    speaker: 'FAAC',
+    portrait: '🔌',
+    text: 'You pull a Broken Server Cable out of the pixel snowdrift. Looks repairable with some festive fairy wiring.',
+    setFlags: { tookServerCable: true },
+    giveItem: 'broken_server_cable',
+  },
+
+  hub_cable_done: {
+    speaker: 'FAAC',
+    portrait: '🎩',
+    text: 'Only a snowy outline remains where the snapped cable sat.',
+  },
+
+  statues_inspect_talk: {
+    speaker: 'BQ & sir Grass Statues',
+    portrait: '🗿',
+    text: 'Two gleaming golden monuments to BQ & sir Grass stand tall. An inscription reads: "Only those who carry true community warmth may glimpse the Fox God’s blessing."',
+    choices: [
+      {
+        text: 'Honor the statues with 5 Fox Trust',
+        condition: (state) => !state.hasSecret('fox_god_blessing') && state.foxTrust >= 5,
+        action: (state) => state.spendFoxTrust(5),
+        unlockSecret: 'fox_god_blessing',
+        next: 'statues_blessing_granted',
+      },
+      {
+        text: 'Read the Fox God lore plaque',
+        next: 'statues_lore_plaque',
+      },
+      {
+        text: 'Step back',
+        next: null,
+      },
+    ],
+  },
+
+  statues_blessing_granted: {
+    speaker: 'BQ & sir Grass Statues',
+    portrait: '🌟',
+    text: 'A golden aurora swirls around the plaza! You feel the legendary Fox God’s resonance—stripping away doubt and unlocking a rare collector card.',
+    unlockCard: 'card_bq_sir_grass',
+    addStardust: 20,
+  },
+
+  statues_lore_plaque: {
+    speaker: 'FAAC',
+    portrait: '🎩',
+    text: '"Fox God" is the highest mythic activity role in server history—a rank nobody ever truly reached. Legend says if the whole community unites, these statues can channel its energy straight through any firewall.',
+  },
+
+  channel_locked_power: {
+    speaker: 'FAAC',
+    portrait: '🔒',
+    text: 'That channel’s link is dead! Restore power to #general’s Announcement Board first by combining Festive Fairy Lights + Broken Server Cable.',
+  },
+
+  hub_trapdoor_prompt: {
+    speaker: 'Maintenance Hatch',
+    portrait: '🔐',
+    text: 'A sealed maintenance hatch sits flush beneath #general. It looks like it requires a special tile passcode.',
+    choices: [
+      {
+        text: 'Enter Trapdoor Code',
+        openKeypad: 'lobby_trapdoor',
+      },
+      {
+        text: 'Leave it for now',
+        next: null,
+      },
+    ],
+  },
+
+  hub_trapdoor_prompt_meta: {
+    speaker: 'Firefox',
+    portrait: '💻',
+    text: (state) =>
+      state.hasKnownCode('LOBBY-TILE-07')
+        ? 'Psst! You already recorded the Lobby Trapdoor code in your Memory Journal. Ready to punch it in?'
+        : 'A glitched maintenance hatch sits flush beneath #general. Looks like it wants an admin tile code...',
+    choices: [
+      {
+        text: 'Enter Trapdoor Code',
+        openKeypad: 'lobby_trapdoor',
+      },
+      {
+        text: 'Leave it for now',
+        next: null,
+      },
+    ],
+  },
+
+  /* ---------------- #memes-and-archive ---------------- */
+  aneno_grasshiro_talk: {
+    speaker: 'aneno & grasshiro',
+    portrait: '🗄️',
+    text: (state) =>
+      state.equippedCosmetic === 'maid_outfit'
+        ? 'aneno: "WHOA, legendary Maid Outfit spotted!" grasshiro: "Respect. Even back when I was head mod, nobody pulled off that drip. Need rare vault goods?"'
+        : 'aneno: "Welcome to the Underground Meme Archive!" grasshiro: "Yeah, I used to be an old head mod before Henry’s reshuffle demoted me. Now we trade rare reaction vaults."',
+    choices: [
+      {
+        text: 'Open Underground Archive Trade',
+        openShop: 'aneno_archive',
+      },
+      {
+        text: 'Ask about Henry’s lockdown',
+        next: 'aneno_grasshiro_lore',
+      },
+      {
+        text: 'Catch you later',
+        next: null,
+      },
+    ],
+  },
+
+  aneno_grasshiro_lore: {
+    speaker: 'grasshiro',
+    portrait: '🐸',
+    text: 'Henry pushed out veteran mods years ago so nobody would question his corporate schedule. Look around #mod-sanctuary if you want proof—and keep an eye out for Gustavo peeking behind server racks!',
+  },
+
+  sans_kasako_talk: {
+    speaker: 'sans & kasako',
+    portrait: '🕶️',
+    text: (state) =>
+      state.equippedCosmetic === 'maid_outfit'
+        ? 'kasako: "Look at you rocking our finest Maid Outfit!" sans: "Heheh. Charm stats through the roof, kid. Want another banner or rare card?"'
+        : 'sans: "Psst... hey kid. Looking for rare cosmetics? We got maid outfits, Gustavo portraits, and exclusive trading cards." kasako: "I don’t draw Kiichan, but I’ve got portrait art of all her legendary friends."',
+    choices: [
+      {
+        text: 'Browse Shady Cosmetics Stall',
+        openShop: 'sans_kasako',
+      },
+      {
+        text: 'Compliment kasako’s lore logs',
+        next: 'kasako_compliment',
+      },
+      {
+        text: 'Step away',
+        next: null,
+      },
+    ],
+  },
+
+  kasako_compliment: {
+    speaker: 'kasako',
+    portrait: '✍️',
+    text: 'Aww, someone actually reads the background friend logs! Here, take a little Stardust tip for appreciating community lore.',
+    onEnter: (state) => {
+      if (!state.getFlag('kasakoTipped')) {
+        state.setFlag('kasakoTipped', true);
+        state.addStardust(10);
+      }
+    },
+  },
+
+  archive_shelf_pickup: {
+    speaker: 'FAAC',
+    portrait: '📼',
+    text: 'You recover an Old Stream VOD and a Holiday Ribbon from the archival shelf! Combine them in Crafting to wrap a gift for Kiichan.',
+    setFlags: { tookArchiveGiftParts: true },
+    giveItem: 'old_stream_vod',
+    onEnter: (state) => state.addItem('holiday_ribbon'),
+  },
+
+  archive_shelf_empty: {
+    speaker: 'FAAC',
+    portrait: '🎩',
+    text: 'The remaining tapes are neatly cataloged by date and emote.',
+  },
+
+  meme_crate_pickup: {
+    speaker: 'FAAC',
+    portrait: '🖼️',
+    text: 'Inside the crate sits a pristine Rare Reaction Image! Pair it with your Stardust Pouch to craft an Underground Archive Pass.',
+    setFlags: { tookRareMeme: true },
+    giveItem: 'rare_reaction_image',
+  },
+
+  meme_crate_empty: {
+    speaker: 'FAAC',
+    portrait: '🎩',
+    text: 'Only expired 2020 reaction drafts left at the bottom of the crate.',
+  },
+
+  /* ---------------- #voice-lounge ---------------- */
+  bossman_gava_talk: {
+    speaker: 'bossman & gava',
+    portrait: '🎧',
+    text: (state) =>
+      state.equippedCosmetic === 'maid_outfit'
+        ? 'gava: "OMG that Maid Outfit is S-tier cosplay! You’ve got my instant respect!" bossman: "We caught strange traffic heading through Striker & Vanity’s gate. Ready for League & community trivia?"'
+        : 'bossman: "We haven’t seen the overlays, Kiichan, but the Minecraft server audio logs caught weird traffic passing through the Mod Sanctuary gates." gava: "If you want past Striker and Vanity, answer our League trivia or beat TETR.IO!"',
+    choices: [
+      {
+        text: 'Play Voice Lounge Trivia Quiz',
+        openMinigame: 'voice_trivia',
+      },
+      {
+        text: 'Ask about the Minecraft logs',
+        next: 'bossman_minecraft_lore',
+      },
+      {
+        text: 'Maybe later',
+        next: null,
+      },
+    ],
+  },
+
+  bossman_minecraft_lore: {
+    speaker: 'bossman',
+    portrait: '⛏️',
+    text: 'Someone piped automated bot alerts from #stream-studio straight to the Sanctuary Vault. Also, rumor has it FAAC hid a signature token with Miya & Raeka inside!',
+  },
+
+  tetrio_cabinet_intro: {
+    speaker: 'TETR.IO Arcade',
+    portrait: '🧱',
+    text: 'The high-score board glows: "Clear 2 lines (or reach 200 pts) to print a Striker & Vanity Sanctuary Gate Pass!"',
+    choices: [
+      {
+        text: 'Start TETR.IO Sprint',
+        openMinigame: 'tetrio',
+      },
+      {
+        text: 'Step back',
+        next: null,
+      },
+    ],
+  },
+
+  lounge_table_pickup: {
+    speaker: 'FAAC',
+    portrait: '☕',
+    text: 'You grab a mug of Warm Cocoa and a Soft Blanket from the Voice Lounge table. Combine them to craft a Cozy Coaxing Kit!',
+    setFlags: { tookCocoaBlanket: true },
+    giveItem: 'warm_cocoa',
+    onEnter: (state) => state.addItem('soft_blanket'),
+  },
+
+  lounge_table_empty: {
+    speaker: 'FAAC',
+    portrait: '🎩',
+    text: 'Just a coaster shaped like a tiny fox paw remains.',
+  },
+
+  striker_vanity_talk: {
+    speaker: 'Striker & Vanity',
+    portrait: '🕶️',
+    text: (state) => {
+      if (state.equippedCosmetic === 'maid_outfit') {
+        return 'Striker: "Wait—is that a Maid Outfit?! Almost worthy of a server slander cameo..." Vanity: "Still need a TETR.IO Pass, Mystery Disguise, or Legacy Admin Pass to enter #mod-sanctuary!"';
+      }
+      return 'Striker: "Hold it right there. Nobody enters #mod-sanctuary without proving their APM." Vanity: "Clear the TETR.IO cabinet or show us a proper pass."';
+    },
+    choices: [
+      {
+        text: 'Present TETR.IO High-Score Pass',
+        condition: (state) => state.hasItem('tetrio_pass'),
+        next: 'gate_open_tetrio',
+      },
+      {
+        text: 'Wear Mystery Disguise',
+        condition: (state) => state.hasItem('mystery_disguise'),
+        next: 'gate_open_disguise',
+      },
+      {
+        text: 'Show Legacy Admin Pass',
+        condition: (state) => state.hasItem('legacy_admin_pass'),
+        next: 'gate_open_legacy',
+      },
+      {
+        text: 'Walk away',
+        next: null,
+      },
+    ],
+  },
+
+  gate_open_tetrio: {
+    speaker: 'Striker & Vanity',
+    portrait: '🧱',
+    text: 'Striker: "Clean 4-line sprint! Okay, that’s going in the next server slander highlight reel." Vanity steps aside—#mod-sanctuary is open!',
+    setFlags: { sanctuaryGateOpen: true },
+    gotoScene: 'mod_sanctuary',
+  },
+
+  gate_open_disguise: {
+    speaker: 'Striker & Vanity',
+    portrait: '🎭',
+    text: 'Vanity blinks slowly at the Maid Outfit + Gustavo Portrait combo: "...Honestly, I am too confused to stop you. Go right ahead into #mod-sanctuary."',
+    setFlags: { sanctuaryGateOpen: true, maidCharmTriggered: true },
+    unlockSecret: 'maid_charm_used',
+    gotoScene: 'mod_sanctuary',
+  },
+
+  gate_open_legacy: {
+    speaker: 'Striker & Vanity',
+    portrait: '🏅',
+    text: 'Striker salutes: "Whoa, FAAC’s own Legacy Admin Seal! Right this way to #mod-sanctuary."',
+    setFlags: { sanctuaryGateOpen: true },
+    gotoScene: 'mod_sanctuary',
+  },
+
+  /* ---------------- #stream-studio ---------------- */
+  studio_banners_read: {
+    speaker: 'Orlando & Kasako Banners',
+    portrait: '📜',
+    text: 'Wall art reads: "No matter how automated the schedule gets, Kiichan’s heart is live chat." A tiny corner note reminds you: FAAC’s right-click inspect logs unlock memories too.',
+    unlockCard: 'card_faac_mentor',
+  },
+
+  stream_key_prompt: {
+    speaker: 'Stream Key Console',
+    portrait: '🎙️',
+    text: (state) =>
+      state.hasItem('restored_master_key')
+        ? 'You hold a Restored Master Key! You can either bypass decryption immediately or play the waveform puzzle.'
+        : 'Henry scrambled Kiichan’s voice frequency across 3 audio bands. Align the waves before timeout!',
+    choices: [
+      {
+        text: 'Bypass with Restored Master Key',
+        condition: (state) => state.hasItem('restored_master_key'),
+        next: 'stream_key_instant_bypass',
+      },
+      {
+        text: 'Launch Stream Key Decryption',
+        openMinigame: 'stream_key',
+      },
+      {
+        text: 'Cancel',
+        next: null,
+      },
+    ],
+  },
+
+  stream_key_instant_bypass: {
+    speaker: 'Firefox',
+    portrait: '💻',
+    text: 'Restored Master Key accepted! Timeline shortcut engaged—the 3-band voice stream key snaps straight back into place.',
+    setFlags: { streamKeyDecrypted: true },
+    addStardust: 15,
+  },
+
+  stream_key_already_done: {
+    speaker: 'Stream Key Console',
+    portrait: '✅',
+    text: 'Kiichan’s voice frequency is locked cleanly on-air. Ready for broadcast!',
+  },
+
+  asset_locker_prompt: {
+    speaker: 'Asset Locker Terminal',
+    portrait: '🗂️',
+    text: 'Holiday overlay files are corrupted into unsorted piles! Categorize them using FAAC’s meta-tags before time runs out.',
+    choices: [
+      {
+        text: 'Start Asset Locker Sorting',
+        openMinigame: 'asset_locker',
+      },
+      {
+        text: 'Not yet',
+        next: null,
+      },
+    ],
+  },
+
+  asset_locker_already_done: {
+    speaker: 'Asset Locker Terminal',
+    portrait: '✅',
+    text: 'All festive stream overlays, emotes, and lore logs are cleanly sorted.',
+  },
+
+  bot_firewall_prompt: {
+    speaker: 'Mod Bot Firewall',
+    portrait: '🤖',
+    text: 'Automated moderation packets patrol this junction. Rotate the circuit conduits to bypass the firewall without hitting red Alert nodes!',
+    choices: [
+      {
+        text: 'Launch Discord Bot Override',
+        openMinigame: 'bot_override',
+      },
+      {
+        text: 'Step back',
+        next: null,
+      },
+    ],
+  },
+
+  bot_firewall_cleared: {
+    speaker: 'Mod Bot Firewall',
+    portrait: '✅',
+    text: 'Packets routed silently past Henry’s bot sensors.',
+  },
+
+  /* ---------------- #mod-sanctuary ---------------- */
+  miya_raeka_talk: {
+    speaker: 'Miya & Raeka',
+    portrait: '🐉',
+    text: (state) => {
+      const isMeta = state.loopCount > 1 || state.meta.endingsUnlocked.length > 0;
+      if (state.equippedCosmetic === 'maid_outfit') {
+        return isMeta
+          ? 'Miya: "Oh my—looking dashing in that Maid Outfit! Wait till Kiichan sees!" Raeka: "As a dragon—and a VTuber—I sense heavy timeline distortion behind FAAC’s terminal!"'
+          : 'Miya: "Oh my—looking dashing in that Maid Outfit! Wait till Kiichan sees!" Raeka: "As a dragon—and a VTuber—I can sense strange static humming behind FAAC’s old console!"';
+      }
+      return isMeta
+        ? 'Miya: "Welcome to the Mod Sanctuary Archives. Keep your voice down—Henry’s bot patrols are everywhere." Raeka: "As a dragon—and a VTuber—I can sense digital distortion coming from the backrooms. Orlando and nibarder need help with the core override."'
+        : 'Miya: "Welcome to the Mod Sanctuary Archives. Keep your voice down—Henry’s bot patrols are everywhere." Raeka: "As a dragon—and a VTuber—I can sense strange static around the core servers. Orlando and nibarder are trying to patch it down the hall."';
+    },
+    choices: [
+      {
+        text: 'Ask for Sanctuary relics & hints',
+        next: 'miya_raeka_gift',
+      },
+      {
+        text: 'Ask about Henry’s secret office',
+        next: 'miya_raeka_office_hint',
+      },
+      {
+        text: 'Thank them',
+        next: null,
+      },
+    ],
+  },
+
+  miya_raeka_gift: {
+    speaker: 'Miya & Raeka',
+    portrait: '✨',
+    text: (state) =>
+      state.getFlag('miyaGiftClaimed')
+        ? 'Miya: "Check your bag for the FAAC Signature and Memory Crystal! Combine Mod Badge + Glitch Dust + FAAC Signature to craft the Legacy Admin Pass."'
+        : 'Miya hands you an official FAAC Signature seal and a glowing Memory Crystal! "Use these to craft passes or restore the scrambled stream key."',
+    onEnter: (state) => {
+      if (!state.getFlag('miyaGiftClaimed')) {
+        state.setFlag('miyaGiftClaimed', true);
+        state.addItem('faac_signature');
+        state.addItem('memory_crystal');
+        state.unlockCard('card_miya_raeka');
+        if (state.equippedCosmetic === 'maid_outfit') {
+          state.unlockSecret('maid_charm_used');
+        }
+      }
+    },
+  },
+
+  miya_raeka_office_hint: {
+    speaker: 'Raeka',
+    portrait: '🐉',
+    text: (state) =>
+      state.hasEnding('ending_a') || state.loopCount > 1
+        ? 'Check Firefox’s Memory Journal for the codes decoded from Seed’s encrypted logbook—they open the #general trapdoor and Henry’s office hatch.'
+        : 'Henry keeps his private passcodes locked inside Seed’s encrypted logbook up in #admin-tower. You won’t find them in normal channels.',
+  },
+
+  orlando_nibarder_talk: {
+    speaker: 'Orlando & nibarder',
+    portrait: '🛠️',
+    text: (state) =>
+      state.hasItem('master_override_usb')
+        ? 'Orlando: "Wait—you actually brought the Master Override USB Key from the last loop?!" nibarder: "Plug that straight into the FAAC Legacy Terminal—we’ll coordinate the decentralized handshake!"'
+        : 'Orlando: "We’re trying to patch the core server code between lore logs." nibarder: "Henry locked the root kernel behind a Master Override USB Key. Only a full system reset or deep meta-hack could expose it!"',
+  },
+
+  faac_terminal_run1: {
+    speaker: 'FAAC',
+    portrait: '🎩',
+    text: 'Hmm... my old terminal is locked in read-only mode. Whatever credentials unlock this console aren’t anywhere in the current admin directory.',
+  },
+
+  faac_terminal_run2: {
+    speaker: 'FAAC',
+    portrait: '💻',
+    text: 'The legacy terminal hums awake! It displays a historic authorization token: FAAC-1998-ORIG. Confront Henry in his office to extract the Master Override USB Key!',
+    learnCode: 'FAAC-1998-ORIG',
+  },
+
+  faac_terminal_run3: {
+    speaker: 'FAAC & Firefox',
+    portrait: '🔥',
+    text: (state) =>
+      state.getFlag('serverOverrideComplete')
+        ? 'All three override phases are synchronized! Head up to #admin-tower and finish this with Seed!'
+        : 'Master Override USB Key detected! Ready to launch the Multi-Tiered Server Override (Signal Triangulation -> Node Handshake -> Core Injection)?',
+    choices: [
+      {
+        text: 'Launch Multi-Tiered Server Override',
+        condition: (state) => !state.getFlag('serverOverrideComplete'),
+        openMinigame: 'server_override',
+      },
+      {
+        text: 'Step back',
+        next: null,
+      },
+    ],
+  },
+
+  glitched_tile_locked_run1: {
+    speaker: 'Loose Floor Tile',
+    portrait: '🟨',
+    text: 'A strangely humming yellow tile sits sealed shut beneath the terminal.',
+  },
+
+  glitched_tile_locked: {
+    speaker: 'Firefox',
+    portrait: '💻',
+    text: (state) => {
+      const s = state.getCompletionStats();
+      return `Whoa—this yellow tile leads straight into The Backrooms! Locked until 100% completion across all timelines & secrets (currently ${s.percent}%: ${s.endingsCount}/${s.endingsTotal} endings, ${s.cardsCount}/${s.cardsTotal} cards, ${s.secretsCount}/${s.secretsTotal} secrets).`;
+    },
+  },
+
+  backrooms_unlock_enter: {
+    speaker: 'Firefox',
+    portrait: '🌟',
+    text: '100% COMPLETION VERIFIED! The glitched floor tile dissolves into buzzing yellow light... Welcome to The Backrooms!',
+    gotoScene: 'backrooms',
+  },
+
+  elevator_locked: {
+    speaker: 'Admin Elevator',
+    portrait: '🔒',
+    text: 'ACCESS DENIED. Present a Fake Admin Pass, Legacy Admin Pass, or Mystery Disguise to ride up to #admin-tower.',
+    choices: [
+      {
+        text: 'Scan Fake Admin Pass',
+        condition: (state) => state.hasItem('fake_admin_pass'),
+        next: 'elevator_use_fake_pass',
+      },
+      {
+        text: 'Scan Legacy Admin Pass',
+        condition: (state) => state.hasItem('legacy_admin_pass'),
+        next: 'elevator_use_legacy_pass',
+      },
+      {
+        text: 'Ride wearing Mystery Disguise',
+        condition: (state) => state.hasItem('mystery_disguise'),
+        next: 'elevator_use_disguise',
+      },
+      {
+        text: 'Step back',
+        next: null,
+      },
+    ],
+  },
+
+  elevator_use_fake_pass: {
+    speaker: 'Admin Elevator',
+    portrait: '🪪',
+    text: 'Scanner chirps nervously: "PASS... CLOSE ENOUGH." The doors slide open to #admin-tower!',
+    setFlags: { elevatorUnlocked: true },
+    gotoScene: 'admin_tower',
+  },
+
+  elevator_use_legacy_pass: {
+    speaker: 'Admin Elevator',
+    portrait: '🏅',
+    text: 'FAAC’s legacy seal clears every patrol flag silently. Ascending to #admin-tower!',
+    setFlags: { elevatorUnlocked: true },
+    gotoScene: 'admin_tower',
+  },
+
+  elevator_use_disguise: {
+    speaker: 'Admin Elevator',
+    portrait: '🎭',
+    text: 'The biometric camera spots Gustavo’s face on a Maid Outfit and crashes politely, opening the doors to #admin-tower.',
+    setFlags: { elevatorUnlocked: true },
+    unlockSecret: 'maid_charm_used',
+    gotoScene: 'admin_tower',
+  },
+
+  /* ---------------- #trapdoor-tunnel ---------------- */
+  firefox_tunnel_talk: {
+    speaker: 'Firefox',
+    portrait: '🦊',
+    text: (state) =>
+      state.loopCount === 1
+        ? 'Wait... you cracked the trapdoor on Loop 1?! I love a sequence-breaker! Take this Memory Crystal and let’s pry open Henry’s private office.'
+        : state.hasKnownCode('FROST-ADMIN-1234')
+          ? `Loop ${state.loopCount} shortcut active! Check your Memory Journal for Henry’s office passcode and punch it into that hatch—or grab a Memory Crystal if you need one.`
+          : `Loop ${state.loopCount} shortcut active! Whenever you’re ready, punch Henry’s office code into that hatch—or grab a Memory Crystal if you need one.`,
+    onEnter: (state) => {
+      state.addItem('memory_crystal');
+      state.unlockCard('card_firefox_glitch');
+    },
+  },
+
+  office_hatch_prompt: {
+    speaker: 'Office Hatch',
+    portrait: '🔐',
+    text: 'Henry’s private maintenance hatch requests an Administrator Passcode.',
+    choices: [
+      {
+        text: 'Enter Office Passcode',
+        openKeypad: 'henry_office',
+      },
+      {
+        text: 'Step back',
+        next: null,
+      },
+    ],
+  },
+
+  /* ---------------- #admin-tower (3 Endings) ---------------- */
+  seed_confrontation: {
+    speaker: 'Seed',
+    portrait: '🛡️',
+    text: 'Halt! Nobody accesses the Command Console during lockdown. Wait—Boss, the community is panicking. Why are we quarantining #general on Christmas Eve?',
+    next: 'seed_henry_banter',
+  },
+
+  seed_henry_banter: {
+    speaker: 'Henry',
+    portrait: '💼',
+    text: 'Efficiency, Seed. Unsanctioned community noise creates unpredictable metrics. An automated, pre-recorded holiday broadcast is cleaner, safer, and completely controllable.',
+    next: 'seed_after_banter',
+  },
+
+  seed_after_banter: {
+    speaker: 'Seed',
+    portrait: '🛡️',
+    text: (state) =>
+      state.hasItem('peace_offering_package') || state.hasItem('cozy_coaxing_kit')
+        ? 'Control? But... Kiichan built this place for everyone! ...Wait, what’s that cozy package you’re holding?'
+        : 'Control? ...Still, orders are orders! Unless you have proof Henry is framing us—or something warm to calm me down—stay back!',
+    choices: [
+      {
+        text: 'Give Peace Offering Package (Cocoa + Blanket + Memory Log)',
+        condition: (state) => state.hasItem('peace_offering_package'),
+        next: 'seed_use_peace_offering',
+      },
+      {
+        text: 'Give Cozy Coaxing Kit (Cocoa + Blanket)',
+        condition: (state) => state.hasItem('cozy_coaxing_kit'),
+        next: 'seed_use_cozy_kit',
+      },
+      {
+        text: 'Try to sneak past Seed (Risks losing a Leg!)',
+        next: 'seed_sneak_fail',
+      },
+      {
+        text: 'Confront Seed & Henry directly',
+        condition: (state) => !state.getFlag('usedTrapdoorShortcut') && !state.getFlag('serverOverrideComplete'),
+        next: 'ending_a_climax',
+      },
+      {
+        text: 'Step back',
+        next: null,
+      },
+    ],
+  },
+
+  seed_sneak_fail: {
+    speaker: 'Seed',
+    portrait: '🚨',
+    text: 'MOD-ARMOR ALERT! You tripped Seed’s timeout barrier! (-1 Leg)',
+    loseLeg: true,
+  },
+
+  seed_use_cozy_kit: {
+    speaker: 'Seed',
+    portrait: '☕',
+    text: 'Wait... spiced cocoa and a snow-fox blanket? *sniff* Okay, okay, you softened my armor! Pass on through to Henry’s console!',
+    removeItem: 'cozy_coaxing_kit',
+    setFlags: { seedAllied: true },
+  },
+
+  seed_use_peace_offering: {
+    speaker: 'Seed',
+    portrait: '🕊️',
+    text: 'Cocoa, a blanket, AND my encrypted logbook showing Henry demoted veterans like grasshiro to frame me?! That settles it—I’m standing with Kiichan and the community!',
+    removeItem: 'peace_offering_package',
+    setFlags: { seedAllied: true, seedRedeemed: true },
+  },
+
+  seed_allied_chat: {
+    speaker: 'Seed',
+    portrait: '🛡️',
+    text: (state) =>
+      state.getFlag('serverOverrideComplete')
+        ? 'My mod armor is synced with your override! Go confront Henry at the Command Console right now!'
+        : 'I won’t stop you from reaching Henry’s Command Console—just be careful if he reaches for the Emergency Reset switch!',
+  },
+
+  henry_run1_deflection: {
+    speaker: 'Henry',
+    portrait: '💼',
+    text: 'Ah, snooping around #admin-tower? How unfortunate that Seed accidentally locked the stream asset chest. Allow me to "save" the night...',
+    next: 'ending_a_climax',
+  },
+
+  ending_a_climax: {
+    speaker: 'Broadcast Feed',
+    portrait: '❄️',
+    text: 'Seed steps forward holding the locked asset chest and takes full blame to protect protocol. Henry acts the heroic manager and airs a sanitized, pre-recorded corporate Christmas special. Kiichan streams—yet the chat feels strangely cold. Amid the confusion, you pocket Seed’s encrypted logbook!',
+    learnCode: 'LOBBY-TILE-07',
+    triggerEnding: 'ending_a',
+  },
+
+  henry_run2_climax: {
+    speaker: 'Henry',
+    portrait: '💼',
+    text: 'Wait—how did you bypass my lockdown and pull my personal log files?! Fine! You want to expose my corporate holiday special? Then NOBODY streams—EMERGENCY SERVER HARD RESET!',
+    next: 'ending_b_firefox_save',
+  },
+
+  ending_b_firefox_save: {
+    speaker: 'Firefox',
+    portrait: '💻',
+    text: 'THE WORLD DISSOLVES IN STATIC! Before the reset wipes everything, Firefox intercepts the Master Override USB Key data and flags FAAC’s legacy backdoor in #mod-sanctuary! Timeline Loop advancing...',
+    triggerEnding: 'ending_b',
+  },
+
+  henry_run3_climax: {
+    speaker: 'Henry',
+    portrait: '💼',
+    text: 'What?! How are you overriding my root console?! Seed—stop them! ...Seed?! Why are your mod armor lights turning gold?!',
+    next: 'ending_c_climax_2',
+  },
+
+  ending_c_climax_2: {
+    speaker: 'Seed & FAAC',
+    portrait: '🌟',
+    text: 'Seed steps between you and the console: "No more automated corporate streams, Henry. We stand with Kiichan!" Across #general, the BQ & sir Grass statues radiate blinding Fox God energy, stripping Henry’s admin privileges live on stream!',
+    next: 'ending_c_climax_3',
+  },
+
+  ending_c_climax_3: {
+    speaker: 'Kiichan & Firefox',
+    portrait: '🎄',
+    text: 'All overlays, community gifts, and voices surge back on-air! FAAC makes a surprise nostalgia cameo, Seed becomes a benevolent chat protector, and Firefox shatters the frame in celebration. MERRY CHRISTMAS!',
+    triggerEnding: 'ending_c',
+  },
+
+  /* ---------------- Dynamic Gustavo Easter Egg ---------------- */
+  gustavo_encounter: {
+    speaker: 'Gustavo',
+    portrait: '🧔',
+    text: 'You spot Gustavo casually standing behind the server rack. He blinks once, hands you a gleaming holographic aura, and vanishes into the pixels.',
+    unlockSecret: 'gustavo_spotted',
+    addStardust: 25,
+    addFoxTrust: 10,
+    onEnter: (state) => {
+      state.setFlag('gustavoPresentInScene', null);
+    },
+  },
+
+  /* ---------------- #the-backrooms ---------------- */
+  backrooms_logs_read: {
+    speaker: 'Floating Chat Logs',
+    portrait: '💬',
+    text: '[02:14 AM] Kiichan: "Wait are we really doing an advent calendar?" | [02:15 AM] Orlando: "Always." | [02:16 AM] aneno: "drop the gustavo emote" | [02:17 AM] bossman: "minecraft server is up!"',
+  },
+
+  backrooms_dev_read: {
+    speaker: 'README_DEV_SECRET.txt',
+    portrait: '💻',
+    text: 'Firefox: "Thanks for hunting down all 3 timelines, every rarity card, and the hidden glitched tile! This entire mystery runs purely in HTML5/CSS/JS so Kiichan’s community can play right inside the Advent Calendar."',
+  },
+
+  backrooms_ascii_read: {
+    speaker: 'ASCII Art Gallery',
+    portrait: '🖼️',
+    text: '  /\\_/\\   GUSTAVO WATCHES\n ( ✦.✦ )  FROM BEHIND\n  > 🎄 <  THE SERVER RACKS',
+  },
+
+  backrooms_credits_play: {
+    speaker: 'Ultimate Credits Roll',
+    portrait: '🏆',
+    text: 'STARRING: Kiichan, FAAC, Firefox, Seed, Henry | COMMUNITY CAST: aneno, grasshiro, Striker, Vanity, bossman, gava, Miya, Raeka, Orlando, nibarder, sans, kasako, BQ, sir Grass & Gustavo. Thank you for saving Christmas!',
+    onEnter: (state) => {
+      state.notifyParent('kiis-game:backrooms-credits', { completion: 100 });
+    },
+  },
+};

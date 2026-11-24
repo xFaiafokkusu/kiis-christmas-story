@@ -1,37 +1,94 @@
-import { DIALOGUES, INITIAL_SCENE, ITEMS, SCENES } from './data/story.js';
+import { DIALOGUES } from './data/dialogues.js';
+import { ITEMS } from './data/items.js';
+import { INITIAL_SCENE, SCENES } from './data/scenes.js';
+import { AudioManager } from './engine/AudioManager.js';
 import { DialogueManager } from './engine/DialogueManager.js';
 import { GameState } from './engine/GameState.js';
 import { SceneManager } from './engine/SceneManager.js';
+import { ModalsManager } from './ui/ModalsManager.js';
 
 const els = {
   sceneTitle: document.getElementById('scene-title'),
+  loopBadge: document.getElementById('loop-badge'),
+  legsDisplay: document.getElementById('legs-display'),
+  stardustDisplay: document.getElementById('stardust-display'),
+  foxtrustDisplay: document.getElementById('foxtrust-display'),
+  btnChannels: document.getElementById('btn-channels'),
+  btnCloseChannels: document.getElementById('btn-close-channels'),
+  channelDrawer: document.getElementById('channel-drawer'),
+  channelList: document.getElementById('channel-list'),
+  btnCraft: document.getElementById('btn-craft'),
+  btnJournal: document.getElementById('btn-journal'),
+  btnInspectMode: document.getElementById('btn-inspect-mode'),
+  btnHints: document.getElementById('btn-hints'),
+  btnAudio: document.getElementById('btn-audio'),
+  sceneViewport: document.getElementById('scene-viewport'),
   sceneBackdrop: document.getElementById('scene-backdrop'),
   sceneCanvas: document.getElementById('scene-canvas'),
   hotspotsLayer: document.getElementById('hotspots-layer'),
-  btnHints: document.getElementById('btn-hints'),
-  btnRestart: document.getElementById('btn-restart'),
-  btnPlayAgain: document.getElementById('btn-play-again'),
-  completionBanner: document.getElementById('completion-banner'),
-  inventorySlots: document.getElementById('inventory-slots'),
-  selectedItemHint: document.getElementById('selected-item-hint'),
+  faacBox: document.getElementById('faac-tooltip'),
+  faacTitle: document.getElementById('faac-tooltip-title'),
+  faacText: document.getElementById('faac-tooltip-text'),
+  faacClose: document.getElementById('faac-tooltip-close'),
+  firefoxBox: document.getElementById('firefox-popup'),
+  firefoxText: document.getElementById('firefox-popup-text'),
+  firefoxClose: document.getElementById('firefox-popup-close'),
+  toastContainer: document.getElementById('toast-container'),
   dialogueBox: document.getElementById('dialogue-box'),
   dialogueSpeaker: document.getElementById('dialogue-speaker'),
   dialoguePortrait: document.getElementById('dialogue-portrait'),
   dialogueText: document.getElementById('dialogue-text'),
   dialogueContinue: document.getElementById('dialogue-continue'),
   dialogueChoices: document.getElementById('dialogue-choices'),
+  inventorySlots: document.getElementById('inventory-slots'),
+  cosmeticBadge: document.getElementById('cosmetic-badge'),
+  selectedItemHint: document.getElementById('selected-item-hint'),
+  modalBackdrop: document.getElementById('modal-backdrop'),
+  modalTitle: document.getElementById('modal-title'),
+  modalBody: document.getElementById('modal-body'),
+  modalClose: document.getElementById('modal-close'),
 };
+
+const audio = new AudioManager();
 
 let sceneManager = null;
 let dialogueManager = null;
+let modalsManager = null;
+
+function showToast(message) {
+  const toast = document.createElement('div');
+  toast.className = 'game-toast';
+  toast.textContent = message;
+  els.toastContainer.appendChild(toast);
+  window.setTimeout(() => {
+    toast.remove();
+  }, 3200);
+}
 
 const state = new GameState({
   initialScene: INITIAL_SCENE,
   onChange: () => {
+    renderHud();
     renderInventory();
-    syncCompletionBanner();
+    renderChannels();
+  },
+  onTimeoutBan: () => {
+    modalsManager?.openTimeoutBan();
   },
 });
+
+function renderHud() {
+  const isMetaRevealed = state.loopCount > 1 || state.meta.endingsUnlocked.length > 0;
+  els.loopBadge.classList.toggle('hidden', !isMetaRevealed);
+  els.loopBadge.textContent = `Loop ${state.loopCount}`;
+  els.btnJournal.classList.toggle('hud-btn-meta', isMetaRevealed);
+  els.btnJournal.title = isMetaRevealed
+    ? "Firefox's Memory Journal"
+    : 'Investigation Journal & Tasks';
+  els.legsDisplay.textContent = `🦵 ${state.legs}/3`;
+  els.stardustDisplay.textContent = `✨ ${state.stardust}`;
+  els.foxtrustDisplay.textContent = `🦊 ${state.foxTrust}`;
+}
 
 function renderInventory() {
   els.inventorySlots.innerHTML = '';
@@ -55,47 +112,67 @@ function renderInventory() {
       btn.setAttribute('aria-pressed', String(state.selectedItem === itemId));
       btn.title = item.description;
       btn.textContent = `${item.icon} ${item.name}`;
+
       btn.addEventListener('click', () => {
         if (dialogueManager.isOpen) return;
+        audio.playClick();
         state.selectItem(itemId);
       });
+
+      btn.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        dialogueManager.showFaacInspect(item.name, `FAAC: "${item.description}"`, `item:${item.id}`);
+      });
+
       els.inventorySlots.appendChild(btn);
     }
   }
 
+  if (state.equippedCosmetic === 'maid_outfit') {
+    els.cosmeticBadge.classList.remove('hidden');
+  } else {
+    els.cosmeticBadge.classList.add('hidden');
+  }
+
   if (state.selectedItem && ITEMS[state.selectedItem]) {
-    els.selectedItemHint.textContent = `Using: ${ITEMS[state.selectedItem].name} — click a spot in the scene!`;
+    els.selectedItemHint.textContent = `Using: ${ITEMS[state.selectedItem].name} — click a hotspot!`;
+  } else if (sceneManager?.inspectMode) {
+    els.selectedItemHint.textContent = 'Inspect Mode ON — click anything for FAAC lore!';
   } else {
-    els.selectedItemHint.textContent = 'Click an item to use it, or explore the scene.';
+    els.selectedItemHint.textContent = 'Left-click: Interact | Right-click: FAAC Inspect';
   }
 }
 
-function syncCompletionBanner() {
-  if (state.completed) {
-    els.completionBanner.classList.remove('hidden');
-  } else {
-    els.completionBanner.classList.add('hidden');
+function renderChannels() {
+  els.channelList.innerHTML = '';
+  for (const scene of Object.values(SCENES)) {
+    const unlocked = typeof scene.isUnlocked === 'function' ? scene.isUnlocked(state) : true;
+    if ((scene.id === 'trapdoor_tunnel' || scene.id === 'backrooms') && !unlocked) {
+      continue;
+    }
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'channel-item';
+    if (state.currentScene === scene.id) {
+      btn.classList.add('active');
+    }
+    btn.disabled = !unlocked;
+    btn.innerHTML = `<span>${scene.channelName}</span><span>${unlocked ? (state.currentScene === scene.id ? '●' : '') : '🔒'}</span>`;
+    btn.addEventListener('click', () => {
+      if (!unlocked || dialogueManager.isOpen) return;
+      audio.playClick();
+      els.channelDrawer.classList.add('hidden');
+      sceneManager.loadScene(scene.id);
+    });
+    els.channelList.appendChild(btn);
   }
-}
-
-function handleCompleteGame() {
-  state.markCompleted();
-  state.notifyParent('kiis-game:complete', {
-    flags: { ...state.flags },
-  });
-}
-
-function restartGame() {
-  dialogueManager.close();
-  state.reset();
-  sceneManager.loadScene(INITIAL_SCENE);
-  renderInventory();
-  syncCompletionBanner();
 }
 
 dialogueManager = new DialogueManager({
   state,
+  audio,
   dialogues: DIALOGUES,
+  items: ITEMS,
   elements: {
     box: els.dialogueBox,
     speaker: els.dialogueSpeaker,
@@ -103,38 +180,108 @@ dialogueManager = new DialogueManager({
     text: els.dialogueText,
     continueHint: els.dialogueContinue,
     choices: els.dialogueChoices,
+    faacBox: els.faacBox,
+    faacTitle: els.faacTitle,
+    faacText: els.faacText,
+    faacClose: els.faacClose,
+    firefoxBox: els.firefoxBox,
+    firefoxText: els.firefoxText,
+    firefoxClose: els.firefoxClose,
   },
   onGotoScene: (sceneId) => sceneManager.loadScene(sceneId),
-  onCompleteGame: handleCompleteGame,
+  onOpenMinigame: (id) => modalsManager.openMinigame(id),
+  onOpenShop: (id) => modalsManager.openShop(id),
+  onOpenKeypad: (id) => modalsManager.openKeypad(id),
+  onTriggerEnding: (id) => modalsManager.openEnding(id),
   onRefreshScene: () => sceneManager.renderHotspots(),
+  onToast: showToast,
 });
 
 sceneManager = new SceneManager({
   state,
+  audio,
   scenes: SCENES,
   items: ITEMS,
   dialogue: dialogueManager,
   elements: {
     title: els.sceneTitle,
+    viewport: els.sceneViewport,
     backdrop: els.sceneBackdrop,
     canvas: els.sceneCanvas,
     hotspotsLayer: els.hotspotsLayer,
   },
-  onCompleteGame: handleCompleteGame,
+  onTriggerEnding: (id) => modalsManager.openEnding(id),
 });
 
-// Header & Banner controls
+modalsManager = new ModalsManager({
+  state,
+  audio,
+  dialogue: dialogueManager,
+  elements: {
+    backdrop: els.modalBackdrop,
+    title: els.modalTitle,
+    body: els.modalBody,
+    closeBtn: els.modalClose,
+  },
+  loadScene: (id) => sceneManager.loadScene(id),
+  refreshScene: () => sceneManager.renderHotspots(),
+  toast: showToast,
+});
+
+// HUD Button Listeners
+els.btnChannels.addEventListener('click', () => {
+  audio.playClick();
+  renderChannels();
+  els.channelDrawer.classList.toggle('hidden');
+});
+
+els.btnCloseChannels.addEventListener('click', () => {
+  els.channelDrawer.classList.add('hidden');
+});
+
+els.btnCraft.addEventListener('click', () => {
+  if (dialogueManager.isOpen) return;
+  audio.playClick();
+  modalsManager.openCrafting();
+});
+
+els.btnJournal.addEventListener('click', () => {
+  if (dialogueManager.isOpen) return;
+  audio.playClick();
+  modalsManager.openJournal();
+});
+
+els.btnInspectMode.addEventListener('click', () => {
+  audio.playClick();
+  const next = !sceneManager.inspectMode;
+  sceneManager.setInspectMode(next);
+  els.btnInspectMode.setAttribute('aria-pressed', String(next));
+  renderInventory();
+});
+
 els.btnHints.addEventListener('click', () => {
+  audio.playClick();
   const active = els.hotspotsLayer.classList.toggle('hints-active');
   els.btnHints.setAttribute('aria-pressed', String(active));
-  els.btnHints.textContent = active ? 'Hide Hints' : 'Show Hints';
 });
 
-els.btnRestart.addEventListener('click', restartGame);
-els.btnPlayAgain.addEventListener('click', restartGame);
+els.btnAudio.addEventListener('click', () => {
+  const muted = audio.toggleMute();
+  state.meta.muted = muted;
+  state.save();
+  els.btnAudio.setAttribute('aria-pressed', String(!muted));
+  els.btnAudio.textContent = muted ? '🔇' : '🔊';
+});
 
-// Keyboard support for dialogue & inventory deselection
+// Keyboard shortcuts
 window.addEventListener('keydown', (event) => {
+  if (!els.modalBackdrop.classList.contains('hidden')) {
+    if (event.key === 'Escape') {
+      modalsManager.close();
+    }
+    return;
+  }
+
   if (dialogueManager.isOpen) {
     if (event.code === 'Space' || event.code === 'Enter') {
       event.preventDefault();
@@ -150,12 +297,33 @@ window.addEventListener('keydown', (event) => {
 
   if (event.key === 'Escape') {
     state.clearSelection();
+    els.channelDrawer.classList.add('hidden');
+    if (sceneManager.inspectMode) {
+      sceneManager.setInspectMode(false);
+      els.btnInspectMode.setAttribute('aria-pressed', 'false');
+      renderInventory();
+    }
   }
 });
 
-// Boot the game
+// Prevent browser context menu inside the game viewport for clean right-click FAAC inspection
+els.sceneViewport.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// Boot game
 state.load();
-sceneManager.loadScene(SCENES[state.currentScene] ? state.currentScene : INITIAL_SCENE);
+audio.setMuted(Boolean(state.meta.muted));
+els.btnAudio.setAttribute('aria-pressed', String(!state.meta.muted));
+els.btnAudio.textContent = state.meta.muted ? '🔇' : '🔊';
+
+const startScene = SCENES[state.currentScene] ? state.currentScene : INITIAL_SCENE;
+sceneManager.loadScene(startScene);
+renderHud();
 renderInventory();
-syncCompletionBanner();
-state.notifyParent('kiis-game:ready', { scene: state.currentScene });
+renderChannels();
+
+if (!state.getFlag('introSeen')) {
+  state.setFlag('introSeen', true);
+  dialogueManager.start('kiichan_intro');
+}
+
+state.notifyParent('kiis-game:ready', { scene: startScene });

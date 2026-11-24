@@ -1,0 +1,222 @@
+﻿* The Backrooms (100% Completion Secret Area): Unlocked exclusively after achieving 100% completion across all timelines, collecting every secret, and finding a glitched floor tile hidden behind the FAAC terminal. Inside lies a surreal, endless yellow-wallpapered digital labyrinth filled with floating historical chat logs, secret developer commentary in text files, ASCII art gallery displays, and the ultimate game credits roll accompanied by an ambient chiptune soundtrack.
+* Server User Cameos & Community Cast:
+   * aneno & grasshiro: Operating the underground meme archive in Level 1, trading rare reaction images. Grasshiro is an old head moderator who was demoted years ago.
+   * Striker & Vanity: Elite bouncers guarding the Mod Sanctuary gates who can be bypassed with a high Tetrio score. Striker used to create 'server slanders' (short videos of current server memes).
+   * bossman & gava: Voice lounge DJs dropping League of Legends trivia and audio logs. bossman is known for running the Minecraft server, and gava is a cosplayer.
+   * Miya & Raeka: Sanctuary lorekeepers stationed near archival terminals offering cryptic hints. Miya is one of Kiichan's wives, while Raeka is a dragon (and a VTuber).
+   * Orlando & nibarder: Maintenance coders trying to patch the server's broken infrastructure. Orlando is Raeka's manager and a writer who crafts descriptive lore logs for Kiichan from time to time.
+   * sans & kasako: Shady wandering vendors offering rare cosmetics like maid outfits and descriptive Gustavo text banners. Kasako is a writer who authors detailed background logs of Kiichan's friends.
+   * BQ & sir Grass: Legendary community pillars immortalized as golden statues in the central plaza, guarding the path to the Fox God shrine.
+* Easter Eggs & Legacy Server Lore:
+   * Legs (Lifelines): The server's infamous three-strike moderation system. Players and users lose a "leg" for every major infraction; losing all three results in a temporary timeout ban.
+   * Server Currencies (Stardust & Fox Trust): Stardust and Fox Trust serve as the primary active server currencies used for trading with community vendors and unlocking specialized hints.
+   * Maid Outfit: A legendary wearable cosmetic item hidden in the asset locker that boosts dialogue charm stats when interacting with specific community NPCs.
+   * Gustavo: An enigmatic background NPC meme that spawns randomly behind server racks, granting minor buffs or cryptic text messages when inspected.
+   * League of Legends & Tetrio: Retro minigames playable inside the Discord voice lounge terminals to unlock achievement badges and bypass lockouts.
+   * Fox God: The highest, most prestigious activity role in server history. Mentioned in deep lore logs as an impossible rank that no user ever actually achieved, symbolizing peak community dedication.
+   * Trading Cards: Collectible text-based Kiichan lore cards and ASCII art collectibles rewarded by finding hidden Easter eggs across levels. Cards come in various rarity tiers (normal, holo, signed, signed holo, gold, gold signed, gold holo, gold holo signed) and can be traded in for in-game hints.
+Kiichan's Christmas Crisis: A Replayable Holiday Mystery
+Game Design Document & Lore Bible
+Game Concept Overview
+High-Level Document Specifications
+Parameter
+	Specification Details
+	Working Title
+	Kiichan's Christmas Crisis: A Replayable Holiday Mystery
+	Genre
+	Point-and-Click Cozy Mystery / Replayable Narrative Puzzle (Inspired by Garfield's Scary Scavenger Hunt)
+	Target Audience
+	VTuber fans, cozy mystery gamers, meta-narrative enthusiasts
+	Tone
+	Warm, whimsical, comedic, lighthearted meta-mystery (Zero violence/murder)
+	Core Loop
+	Explore stylized interconnected 2D rooms with fixed perspective -> Inspect & collect items with FAAC -> Combine inventory items & solve community puzzles -> Trigger Timeline Reset -> Retain Meta Knowledge
+	Narrative Premise
+It is Christmas Eve, only three hours before VTuber star Kiichan's annual Holiday Stream Extravaganza. The digital studio is decorated, the chat is waiting, and the hype is at an all-time high.
+
+
+Disaster strikes without warning: the main broadcast stream key, the seasonal overlay assets, and the community's secret Christmas gifts vanish into thin air. Simultaneously, the server's security system triggers a full Mod Lockdown, locking down channels and isolating users.
+
+
+As the player, you must navigate a stylized hybrid realm—where physical rooms blend seamlessly with Discord channels and digital infrastructure—to uncover the sabotage, outsmart oppressive moderation protocols, and save Christmas stream before time runs out.
+Minigames & Puzzle Specifications
+Core Minigame Systems
+Minigame Title
+	Mechanic Overview
+	Puzzle / Clear Condition
+	Stream Key Decryption
+	Frequency wave matching and channel alignment visual puzzle.
+	Match Kiichan's voice frequency curve across 3 audio bands before server timeout.
+	Discord Bot Override
+	Grid-based node routing & circuit connection game.
+	Redirect automated mod bot packets to bypass locked channel gates without alerting Henry.
+	Asset Locker Sorting
+	Time-attack item categorizing and tag matching puzzle.
+	Sort corrupt holiday overlay files into proper stream folders using meta-tags acquired from FAAC, featuring custom text-based assets and community reaction images.
+
+
+Voice Lounge Trivia Quiz
+	Interactive soundboard and League of Legends trivia challenge hosted by DJ bossman & gava.
+	Answer community trivia correctly and achieve target PPS (Pieces Per Second) / Sprint time thresholds in Tetrio minigame to obtain audio logs and bypass gate locks guarded by Striker & Vanity.
+	Underground Meme Archive
+	Trading card barter and secret image vault system operated by aneno & grasshiro.
+	Trade Stardust and Fox Trust to unlock rare reaction images, Gustavo portraits, and secret lore hints.
+	
+
+	
+
+Core Cast & Character Profiles
+Kiichan (The Protagonist & Heart of the Game)
+* Role: The beloved VTuber star and center of the holiday event.
+* Personality: Energetic, bright, optimistic, and deeply caring toward her community. However, she is wonderfully oblivious to the bureaucratic mod power struggles taking place in the background.
+* In-Game Function: Provides emotional drive and main quest objective updates. Kiichan reacts dynamically to items recovered by the player, offering cheerful commentary and unlocking seasonal cheer milestones.
+FAAC (The Wise Narrator & Former Manager)
+* Role: Omnipresent narrator and veteran community guide.
+* Personality: Witty, nostalgic, dry-humored, and protective of Kiichan's original channel spirit. Speaks like a fond mentor who has seen every era of the stream's history.
+* In-Game Function: Delivers deep lore and contextual comedy whenever the player right-clicks environment objects. Serves as the player's primary source of historical community knowledge.
+Firefox (The Fourth-Wall Breaker & Meta-Guide)
+* Role: Digital developer spirit and meta-narrative guide.
+* Behavior: Glitches directly into the UI frame, displaying digital visual artifacts and code fragments. Firefox speaks directly to the player across multiple playthrough loops.
+* In-Game Function: Tracks timeline memory flags. When the player inputs codes or performs actions without finding the in-run clues first, Firefox reacts with humorous meta-commentary ("Wait, how did you know that code? You haven't read that note yet in this run!"). Provides access to systemic cheats and timeline skips in later runs.
+Henry (The Main Antagonist / Supreme Head Mod)
+* Role: Current channel manager and head administrator.
+* Motivation: Obsessed with corporate efficiency, rigid control, and total scheduling authority. Believes Kiichan's organic, chaotic stream style is inefficient and wants to replace her live broadcast with a fully scripted, automated corporate holiday special.
+* In-Game Function: Serves as the narrative antagonist who orchestrates the initial lockdown, hides stream assets behind administrative clearance levels, and attempts to execute a channel reset when exposed.
+Seed (The Secondary Antagonist / Enforcer Mod)
+* Role: Heavy enforcer head moderator.
+* Motivation: Fiercely loyal to server rules and order, believing Henry's strict policies are necessary to prevent community chaos.
+* In-Game Function: Patrols restricted channels in oversized mod-armor visual effects. Enforces timeout barriers and locks down evidence nodes until tricked, outsmarted, or redeemed through narrative evidence.
+Replayability & Timeline Progression System
+The cornerstone of the game's design is the Memory Carryover System. Players cannot achieve the optimal ending on their first playthrough. Instead, player knowledge persists across game loops, enabling new interactions, dialogue branches, and puzzle skips.
+
+
+[ Run 1: Linear Clues ] ---> Ending A: The Mod Enforcer Scapegoat
+                                  |
+                                  v (Unlocks Seed's Secret Password & Trapdoor)
+[ Run 2: Shortcut Access ] -> Ending B: The Manager's Secret Agenda
+                                  |
+                                  v (Unlocks Master Override Key & FAAC Code)
+[ Run 3: Full Meta Hack ] --> Ending C: The Ultimate Holiday Miracle (True Ending)
+Run 1: Ending A – "The Mod Enforcer Scapegoat"
+* Player Experience: Standard point-and-click narrative structure. The player follows surface-level clues provided by Henry, bypassing bouncers Striker & Vanity by scoring high in Tetrio.
+* Climax: Seed is caught red-handed holding the locked stream asset chest. Seed takes the full blame for the lockdown, claiming he was enforcing channel protocol. Henry steps in as the heroic manager, releasing a basic, heavily sanitized version of the Christmas stream.
+* Outcome: Kiichan streams, but the holiday atmosphere feels cold and corporate.
+* Persistent Knowledge Gained: The player discovers Seed's encrypted secret logbook, revealing Henry's administrative password structure and hidden trapdoor coordinates inside the Discord Lobby.
+Run 2: Ending B – "The Manager's Secret Agenda"
+* Player Experience: The player uses knowledge from Run 1 to access the hidden trapdoor in the Discord Lobby, assisted by sanctuary lorekeepers Miya & Raeka.
+* Climax: Bypassing standard puzzle chains, the player invades Henry's private office. Confronted with evidence from his personal log files, Henry admits to framing Seed and hiding the real stream key. In a panic, Henry triggers an Emergency Server Hard Reset, wiping the digital world.
+* Outcome: The stream is canceled due to system failure, but the conspiracy is unveiled.
+* Persistent Knowledge Gained: Firefox intercepts the system reset, extracting the Master Override USB Key data and highlighting legacy backdoors left in the game code by FAAC.
+Run 3: Ending C – "The Ultimate Holiday Miracle" (True Meta Ending)
+* Player Experience: Combining meta-knowledge, the Master Override Key, and legacy code patches from maintenance coders Orlando & nibarder, the player coordinates a multi-front counter-operation with Firefox and FAAC.
+* Climax: The player presents proof to Seed showing Henry manipulated mod protocols to replace human moderators (demoting veterans like grasshiro). Seed joins forces with the player while BQ & sir Grass statues radiate Fox God energy to strip Henry of admin privileges live on stream.
+* Outcome: The legendary holiday stream takes place with full community involvement, FAAC makes a surprise nostalgia guest appearance, Seed transitions into a benevolent chat protector, and Firefox celebrates shattering the game's boundaries.
+Timeline Knowledge Flag Matrix
+Feature / Location
+	Run 1 Access
+	Run 2 Access
+	Run 3 Access
+	Discord Lobby Trapdoor
+	Locked (No Keycode)
+	Unlocked via Logbook Clue
+	Instant Bypass
+	Mod Armor Patrols
+	Stealth Evasion Required
+	Distraction Puzzle
+	Instant Disarm via Seed Alliance
+	Henry's Office
+	Inaccessible
+	Accessible via Shortcut
+	Full Override Control
+	FAAC Legacy Terminal
+	Unknown Object
+	Inspectable
+	Fully Operable Meta-Console
+	Gameplay Mechanics & Puzzle Architecture
+Navigation & Point-and-Click Exploration
+Inspired by classic point-and-click titles like Garfield's Scary Scavenger Hunt, players navigate room-to-room through 2D fixed-perspective scenes modeled after a Discord server architecture, collecting items and solving environment puzzles:
+
+
+* Text Channels (General, Memes, Announcements): Serve as public rooms filled with chat-bubble obstacles, item nodes, and aneno & grasshiro's underground meme archive.
+* Voice Lounges (Stage Channel, Chill Zone): Audio-centric rooms featuring DJ bossman & gava playing sound logs and hosting League of Legends & Tetrio minigames.
+* Mod Sanctuary & Vault: High-security zones guarded by bouncers Striker & Vanity, featuring lore terminals curated by Miya & Raeka.
+Inventory & Meme Crafting Combinations
+Items found throughout the world reflect iconic community lore and holiday themes. Players combine items within their inventory window to craft solutions.
+
+
+
+[ Old Stream VOD ] + [ Holiday Ribbon ] = Archival Gift Box
+
+
+[ Mod Badge ] + [ Glitch Dust ] = Fake Admin Pass
+
+
+[ Warm Cocoa ] + [ Soft Blanket ] = Cozy Coaxing Kit (Used on Seed)
+
+
+[ Rare Reaction Image ] + [ Stardust ] = Underground Archive Pass (Trade with aneno & grasshiro)
+[ Maid Outfit ] + [ Gustavo Portrait ] = Mystery Disguise (Purchased from sans & kasako)
+
+
+The FAAC Inspection System
+Expanded Inventory & Meme Crafting Recipes
+Combining objects across loops creates key quest items and puzzle bypasses:
+* [ Corrupted Stream Key ] + [ Memory Crystal ] = Restored Master Key: Bypasses the initial stream key decryption minigame in Runs 2 and 3.
+* [ Mod Badge Fragment ] + [ Glitch Dust ] + [ FAAC Signature ] = Legacy Admin Pass: Grants access to administrative channels without triggering Seed's security patrols.
+* [ Warm Cocoa ] + [ Soft Blanket ] + [ Old Memory Log ] = Peace Offering Package: Calms Seed down during the Run 3 climax, initiating his redemption arc.
+* [ Festive Fairy Lights ] + [ Broken Server Cable ] = Emergency Override Link: Temporarily restores power to main server hubs in Level 1.
+
+
+Right-clicking any object, background item, or character triggers an audio-visual commentary pop-up starring FAAC.
+
+
+* Over 150 unique inspection dialogues providing historical context, witty observations, and subtle hints.
+* Serves as the primary cozy, narrative-rich delivery system for world-building.
+Firefox Meta-Triggers & Fourth-Wall Bypasses
+The Multi-Tiered Server Override Puzzle
+* Phase 1: Signal Triangulation: Align phase waveforms across three sub-nodes located in General Chat, Voice Lounge, and Mod Sanctuary to unmask the hidden admin channel layer.
+* Phase 2: Decentralized Node Handshake: Synchronize inputs from legacy community members (grasshiro, bossman, Miya) simultaneously using cached credentials from previous loops.
+* Phase 3: Core Memory Injection: Transfer the Master Override USB Key payload into the FAAC legacy terminal to bypass Henry's automated lockout protocols permanently.
+* Glitched Elements: Certain items flicker with digital noise. Clicking them allows Firefox to speak directly to the player.
+* Sequence Break Detection: Inputting codes from future runs triggers custom Firefox dialogue acknowledging the player's meta-knowledge.
+* Memory Journal: An in-game UI tab managed by Firefox that logs unlocked timelines, known passwords, and carryover items across loops.
+World & Level Design
+Level 1: The Discord Server Hub & General Chat
+* Visual Style: A bustling, snowy town square styled with speech bubbles, floating emote lanterns, and festive fairy lights wrapped around server racks. Features golden statues of BQ & sir Grass in the central plaza.
+* Primary Objective: Restore power to the main announcement board and locate the missing stream schedule fragments.
+Level 2: The Stream Studio & Asset Locker
+* Visual Style: High-tech broadcast room merged with a cozy winter lodge, featuring ASCII art boards and text-based lore banners by Orlando and Kasako on the walls.
+* Primary Objective: Solve the layout puzzle to unlock the asset vault, bypass automated mod bots, and retrieve Kiichan's missing festive overlays.
+Level 3: The Hidden Mod Vault & Administrative Tower
+* Visual Style: An imposing, minimalist obsidian-and-neon fortress maintained by Orlando & nibarder. Cold, sterile, and heavily locked down.
+* Primary Objective: Outwit Seed's patrol routes, hack Henry's automated command console, and trigger the final community override.
+Sample Character Dialogue Scripts
+Scene 1: Kiichan & FAAC – The Discovery of the Lockdown
+Kiichan: "Wait, where did the holiday overlays go?! And why is the stream key giving me a 404 error? Guys, stream starts in three hours! Is this a festive prank?"
+FAAC: "I wish it were, Kiichan. That lock icon on the main board isn't decor. Henry triggered a Server Lockdown protocol while you were setting up the tree."
+Kiichan: "Henry? But he said he was just optimizing channel permissions! Why would we need a lockdown on Christmas Eve?"
+
+
+Scene 2: Firefox Meta-Intervention (Run 2 Memory Break)
+Firefox (Glitched UI Pop-up): "Whoa, whoa, hold on! You just typed Henry's private server pass into the terminal... but you haven't even unlocked Seed's logbook in this timeline yet!"
+Firefox: "I see what you're doing. You carried the memory over from the last loop, didn't you? I like your style, player. Let's break this script wide open."
+
+
+Scene 3: Henry & Seed – The Admin Confrontation
+Seed: "Boss, the community is panicking. The members made those holiday gifts themselves—why are we quarantining the general chat?"
+Henry: "Efficiency, Seed. Unsanctioned community noise creates unpredictable metrics. An automated, pre-recorded holiday broadcast is cleaner, safer, and completely controllable."
+Seed: "Control? But... that's not what this channel is about. Kiichan built this place for everyone!"
+Scene 4: Kiichan & The Voice Lounge DJs (bossman & gava)
+Kiichan: "bossman! gava! Have you seen the seasonal stream overlays? The broadcast stage is completely bare!"
+bossman: "We haven't seen the overlays, Kiichan, but the Minecraft server audio logs caught some weird traffic passing through the Mod Sanctuary gates."
+gava: "Striker and Vanity are guarding the entrance. If you want to get past them, you'll need to answer our League trivia or set a new high score in Tetrio!"
+
+
+Scene 5: Archival Hints with Miya & Raeka
+Miya: "Welcome to the Mod Sanctuary Archives. Keep your voice down—Henry's bot patrols are everywhere."
+Raeka: "As a dragon—and a VTuber—I can sense the digital distortion coming from the backrooms. Orlando and nibarder are trying to patch the core code, but they need the Master Override USB Key."
+
+
+Scene 6: The Shady Merchants (sans & kasako)
+sans: "Psst... hey kid. Looking for rare cosmetics? We got maid outfits, Gustavo portraits, and exclusive trading cards."
+kasako: "I don't draw Kiichan, but I've got portrait art of all her legendary friends. Hand over some Stardust or Fox Trust and we'll make a deal."

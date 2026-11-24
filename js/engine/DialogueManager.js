@@ -1,23 +1,49 @@
 /**
- * Renders typewriter dialogue lines, speaker portraits, and branching choices.
+ * Handles typewriter dialogue trees, FAAC right-click inspections,
+ * and glitched Firefox 4th-wall meta pop-ups.
  */
 export class DialogueManager {
   /**
    * @param {object} options
    * @param {import('./GameState.js').GameState} options.state
+   * @param {import('./AudioManager.js').AudioManager} options.audio
    * @param {Record<string, object>} options.dialogues
+   * @param {Record<string, object>} options.items
    * @param {object} options.elements
    * @param {(sceneId: string) => void} options.onGotoScene
-   * @param {() => void} options.onCompleteGame
+   * @param {(minigameId: string) => void} options.onOpenMinigame
+   * @param {(shopId: string) => void} options.onOpenShop
+   * @param {(keypadId: string) => void} options.onOpenKeypad
+   * @param {(endingId: string) => void} options.onTriggerEnding
    * @param {() => void} options.onRefreshScene
+   * @param {(msg: string) => void} options.onToast
    */
-  constructor({ state, dialogues, elements, onGotoScene, onCompleteGame, onRefreshScene }) {
+  constructor({
+    state,
+    audio,
+    dialogues,
+    items,
+    elements,
+    onGotoScene,
+    onOpenMinigame,
+    onOpenShop,
+    onOpenKeypad,
+    onTriggerEnding,
+    onRefreshScene,
+    onToast,
+  }) {
     this.state = state;
+    this.audio = audio;
     this.dialogues = dialogues;
+    this.items = items;
     this.el = elements;
     this.onGotoScene = onGotoScene;
-    this.onCompleteGame = onCompleteGame;
+    this.onOpenMinigame = onOpenMinigame;
+    this.onOpenShop = onOpenShop;
+    this.onOpenKeypad = onOpenKeypad;
+    this.onTriggerEnding = onTriggerEnding;
     this.onRefreshScene = onRefreshScene;
+    this.onToast = onToast;
 
     this.isOpen = false;
     this.isTyping = false;
@@ -25,16 +51,15 @@ export class DialogueManager {
     this.fullText = '';
     this.charIndex = 0;
     this.typeTimer = null;
-    this.pendingSceneTransition = null;
-    this.pendingCompletion = false;
+    this.pendingAction = null;
+    this.faacHideTimer = null;
+    this.firefoxHideTimer = null;
 
     this.el.box.addEventListener('click', () => this.handleBoxAdvance());
+    this.el.faacClose.addEventListener('click', () => this.hideFaacInspect());
+    this.el.firefoxClose.addEventListener('click', () => this.hideFirefoxGlitch());
   }
 
-  /**
-   * Opens a dialogue node defined in story.js by ID.
-   * @param {string} nodeId
-   */
   start(nodeId) {
     const node = this.dialogues[nodeId];
     if (!node) {
@@ -44,32 +69,63 @@ export class DialogueManager {
     this.showNode(node);
   }
 
-  /**
-   * Displays a one-off narration or feedback line without needing a story.js entry.
-   * @param {string} text
-   * @param {string} [speaker]
-   * @param {string} [portrait]
-   */
-  showQuickLine(text, speaker = 'Narrator', portrait = '❄') {
-    this.showNode({
-      speaker,
-      portrait,
-      text,
-    });
+  showQuickLine(text, speaker = 'FAAC', portrait = '🦊') {
+    this.showNode({ speaker, portrait, text });
+  }
+
+  showFaacInspect(title, text, objectKey) {
+    this.audio.playFaac();
+    if (objectKey) {
+      this.state.recordInspection(objectKey);
+    }
+    this.el.faacTitle.textContent = title;
+    this.el.faacText.textContent = text;
+    this.el.faacBox.classList.remove('hidden');
+
+    if (this.faacHideTimer) {
+      window.clearTimeout(this.faacHideTimer);
+    }
+    this.faacHideTimer = window.setTimeout(() => this.hideFaacInspect(), 9500);
+  }
+
+  hideFaacInspect() {
+    this.el.faacBox.classList.add('hidden');
+    if (this.faacHideTimer) {
+      window.clearTimeout(this.faacHideTimer);
+      this.faacHideTimer = null;
+    }
+  }
+
+  showFirefoxGlitch(text) {
+    this.audio.playFirefoxGlitch();
+    this.el.firefoxText.textContent = text;
+    this.el.firefoxBox.classList.remove('hidden');
+
+    if (this.firefoxHideTimer) {
+      window.clearTimeout(this.firefoxHideTimer);
+    }
+    this.firefoxHideTimer = window.setTimeout(() => this.hideFirefoxGlitch(), 8500);
+  }
+
+  hideFirefoxGlitch() {
+    this.el.firefoxBox.classList.add('hidden');
+    if (this.firefoxHideTimer) {
+      window.clearTimeout(this.firefoxHideTimer);
+      this.firefoxHideTimer = null;
+    }
   }
 
   showNode(node) {
     this.clearTimer();
     this.currentNode = node;
     this.isOpen = true;
-    this.pendingSceneTransition = null;
-    this.pendingCompletion = false;
+    this.pendingAction = null;
 
     this.applyEffects(node);
 
     this.el.box.classList.remove('hidden');
     this.el.speaker.textContent = node.speaker || 'Narrator';
-    this.el.portrait.textContent = node.portrait || '❄';
+    this.el.portrait.textContent = node.portrait || '🦊';
     this.el.choices.innerHTML = '';
     this.el.choices.classList.add('hidden');
     this.el.continueHint.classList.add('hidden');
@@ -87,10 +143,13 @@ export class DialogueManager {
     this.typeTimer = window.setInterval(() => {
       this.charIndex += 1;
       this.el.text.textContent = this.fullText.slice(0, this.charIndex);
+      if (this.charIndex % 3 === 1) {
+        this.audio.playTypeBlip();
+      }
       if (this.charIndex >= this.fullText.length) {
         this.finishTyping();
       }
-    }, 20);
+    }, 18);
   }
 
   applyEffects(target) {
@@ -103,22 +162,78 @@ export class DialogueManager {
       changed = true;
     }
     if (target.giveItem) {
-      this.state.addItem(target.giveItem);
+      const added = this.state.addItem(target.giveItem);
+      if (added) {
+        this.audio.playPickup();
+        const itemName = this.items[target.giveItem]?.name || target.giveItem;
+        this.onToast(`Obtained: ${itemName}`);
+      }
       changed = true;
     }
     if (target.removeItem) {
       this.state.removeItem(target.removeItem);
       changed = true;
     }
-    if (typeof target.onEnter === 'function') {
-      target.onEnter(this.state);
+    if (typeof target.addStardust === 'number') {
+      this.state.addStardust(target.addStardust);
+      this.onToast(`${target.addStardust >= 0 ? '+' : ''}${target.addStardust} ✨ Stardust`);
       changed = true;
     }
-    if (target.gotoScene) {
-      this.pendingSceneTransition = target.gotoScene;
+    if (typeof target.addFoxTrust === 'number') {
+      this.state.addFoxTrust(target.addFoxTrust);
+      this.onToast(`${target.addFoxTrust >= 0 ? '+' : ''}${target.addFoxTrust} 🦊 Fox Trust`);
+      changed = true;
     }
-    if (target.completeGame) {
-      this.pendingCompletion = true;
+    if (target.unlockCard && this.state.unlockCard(target.unlockCard)) {
+      this.audio.playPickup();
+      this.onToast('New Trading Card collected!');
+      changed = true;
+    }
+    if (target.unlockSecret && this.state.unlockSecret(target.unlockSecret)) {
+      this.onToast('Secret Discovered!');
+      changed = true;
+    }
+    if (target.learnCode) {
+      this.state.learnCode(target.learnCode);
+      this.onToast(`Code recorded: ${target.learnCode}`);
+      changed = true;
+    }
+    if (target.equipCosmetic) {
+      this.state.equipCosmetic(target.equipCosmetic);
+      changed = true;
+    }
+    if (target.firefoxNote) {
+      const msg = typeof target.firefoxNote === 'function' ? target.firefoxNote(this.state) : target.firefoxNote;
+      if (msg) this.showFirefoxGlitch(msg);
+    }
+    if (typeof target.onEnter === 'function') {
+      target.onEnter(this.state, {
+        toast: this.onToast,
+        showFirefoxGlitch: (m) => this.showFirefoxGlitch(m),
+      });
+      changed = true;
+    }
+    if (target.loseLeg) {
+      this.audio.playLegLost();
+      this.onToast('Mod Strike! Lost 1 Leg (-1 🦵)');
+      const banned = this.state.loseLeg();
+      if (banned) {
+        this.close();
+        return;
+      }
+      changed = true;
+    }
+
+    if (target.triggerEnding) {
+      this.pendingAction = () => this.onTriggerEnding(target.triggerEnding);
+    } else if (target.openMinigame) {
+      this.pendingAction = () => this.onOpenMinigame(target.openMinigame);
+    } else if (target.openShop) {
+      this.pendingAction = () => this.onOpenShop(target.openShop);
+    } else if (target.openKeypad) {
+      this.pendingAction = () => this.onOpenKeypad(target.openKeypad);
+    } else if (target.gotoScene) {
+      this.pendingAction = () => this.onGotoScene(target.gotoScene);
     }
 
     if (changed) {
@@ -157,6 +272,7 @@ export class DialogueManager {
       btn.textContent = `${index + 1}. ${choice.text}`;
       btn.addEventListener('click', (event) => {
         event.stopPropagation();
+        this.audio.playClick();
         this.selectChoice(choice);
       });
       this.el.choices.appendChild(btn);
@@ -168,32 +284,34 @@ export class DialogueManager {
     if (typeof choice.action === 'function') {
       choice.action(this.state);
     }
-    if (choice.setFlags) {
-      for (const [key, value] of Object.entries(choice.setFlags)) {
-        this.state.setFlag(key, value);
-      }
-    }
-    if (choice.giveItem) {
-      this.state.addItem(choice.giveItem);
-    }
-    if (choice.removeItem) {
-      this.state.removeItem(choice.removeItem);
-    }
-
+    this.applyEffects(choice);
     this.onRefreshScene();
 
-    if (choice.completeGame) {
+    if (choice.triggerEnding) {
       this.close();
-      this.onCompleteGame();
+      this.onTriggerEnding(choice.triggerEnding);
       return;
     }
-
+    if (choice.openMinigame) {
+      this.close();
+      this.onOpenMinigame(choice.openMinigame);
+      return;
+    }
+    if (choice.openShop) {
+      this.close();
+      this.onOpenShop(choice.openShop);
+      return;
+    }
+    if (choice.openKeypad) {
+      this.close();
+      this.onOpenKeypad(choice.openKeypad);
+      return;
+    }
     if (choice.gotoScene) {
       this.close();
       this.onGotoScene(choice.gotoScene);
       return;
     }
-
     if (choice.next) {
       this.start(choice.next);
     } else {
@@ -209,7 +327,6 @@ export class DialogueManager {
       return;
     }
 
-    // If choices are displayed, wait for the player to pick one.
     if (this.getVisibleChoices().length > 0) {
       return;
     }
@@ -219,27 +336,19 @@ export class DialogueManager {
         ? this.currentNode.next(this.state)
         : this.currentNode?.next;
 
-    const nextScene = this.pendingSceneTransition;
-    const shouldComplete = this.pendingCompletion;
+    const actionAfter = this.pendingAction;
 
     if (nextId) {
       this.start(nextId);
-      if (nextScene) {
-        this.pendingSceneTransition = nextScene;
-      }
-      if (shouldComplete) {
-        this.pendingCompletion = true;
+      if (actionAfter && !this.pendingAction) {
+        this.pendingAction = actionAfter;
       }
       return;
     }
 
     this.close();
-
-    if (nextScene) {
-      this.onGotoScene(nextScene);
-    }
-    if (shouldComplete) {
-      this.onCompleteGame();
+    if (actionAfter) {
+      actionAfter();
     }
   }
 
@@ -247,6 +356,7 @@ export class DialogueManager {
     if (!this.isOpen || this.isTyping) return false;
     const choices = this.getVisibleChoices();
     if (index >= 0 && index < choices.length) {
+      this.audio.playClick();
       this.selectChoice(choices[index]);
       return true;
     }
@@ -258,6 +368,7 @@ export class DialogueManager {
     this.isOpen = false;
     this.isTyping = false;
     this.currentNode = null;
+    this.pendingAction = null;
     this.el.box.classList.add('hidden');
     this.el.choices.innerHTML = '';
     this.el.choices.classList.add('hidden');

@@ -1,32 +1,100 @@
-const STORAGE_KEY = 'kiis_christmas_story_save_v1';
+const STORAGE_KEY = 'kiichan_christmas_crisis_v1';
+
+const REQUIRED_ENDINGS = ['ending_a', 'ending_b', 'ending_c'];
+const TOTAL_TRADING_CARDS = 8;
+const REQUIRED_SECRETS = ['gustavo_spotted', 'fox_god_blessing', 'maid_charm_used', 'voice_trivia_cleared'];
 
 /**
- * Manages player progression, inventory, story flags, safe iframe persistence,
- * and postMessage communication with the parent advent calendar site.
+ * Separates single-loop `run` state from persistent `meta` timeline state.
+ * Safely handles localStorage inside sandboxed iframes and emits postMessages.
  */
 export class GameState {
   /**
    * @param {object} options
    * @param {string} options.initialScene
    * @param {() => void} [options.onChange]
+   * @param {() => void} [options.onTimeoutBan]
    */
-  constructor({ initialScene, onChange }) {
+  constructor({ initialScene, onChange, onTimeoutBan }) {
     this.initialScene = initialScene;
     this.onChange = onChange || (() => {});
-    this.currentScene = initialScene;
-    this.inventory = [];
-    this.selectedItem = null;
-    this.flags = {};
-    this.completed = false;
+    this.onTimeoutBan = onTimeoutBan || (() => {});
+
+    this.run = this.createFreshRun();
+    this.meta = this.createFreshMeta();
+  }
+
+  createFreshRun() {
+    return {
+      currentScene: this.initialScene,
+      inventory: [],
+      selectedItem: null,
+      equippedCosmetic: null,
+      legs: 3,
+      stardust: 30,
+      foxTrust: 10,
+      flags: {},
+    };
+  }
+
+  createFreshMeta() {
+    return {
+      loopCount: 1,
+      endingsUnlocked: [],
+      knownCodes: [],
+      carryoverItems: [],
+      discoveredCards: [],
+      secretsFound: [],
+      inspectedObjects: [],
+      backroomsUnlocked: false,
+      muted: false,
+    };
+  }
+
+  // Convenience getters so scene/dialogue code stays concise
+  get currentScene() {
+    return this.run.currentScene;
+  }
+
+  get inventory() {
+    return this.run.inventory;
+  }
+
+  get selectedItem() {
+    return this.run.selectedItem;
+  }
+
+  get equippedCosmetic() {
+    return this.run.equippedCosmetic;
+  }
+
+  get legs() {
+    return this.run.legs;
+  }
+
+  get stardust() {
+    return this.run.stardust;
+  }
+
+  get foxTrust() {
+    return this.run.foxTrust;
+  }
+
+  get flags() {
+    return this.run.flags;
+  }
+
+  get loopCount() {
+    return this.meta.loopCount;
   }
 
   hasItem(itemId) {
-    return this.inventory.includes(itemId);
+    return this.run.inventory.includes(itemId);
   }
 
   addItem(itemId) {
     if (!this.hasItem(itemId)) {
-      this.inventory.push(itemId);
+      this.run.inventory.push(itemId);
       this.save();
       this.onChange();
       return true;
@@ -35,11 +103,11 @@ export class GameState {
   }
 
   removeItem(itemId) {
-    const idx = this.inventory.indexOf(itemId);
+    const idx = this.run.inventory.indexOf(itemId);
     if (idx !== -1) {
-      this.inventory.splice(idx, 1);
-      if (this.selectedItem === itemId) {
-        this.selectedItem = null;
+      this.run.inventory.splice(idx, 1);
+      if (this.run.selectedItem === itemId) {
+        this.run.selectedItem = null;
       }
       this.save();
       this.onChange();
@@ -49,69 +117,250 @@ export class GameState {
   }
 
   selectItem(itemId) {
-    if (this.selectedItem === itemId) {
-      this.selectedItem = null;
+    if (this.run.selectedItem === itemId) {
+      this.run.selectedItem = null;
     } else if (this.hasItem(itemId)) {
-      this.selectedItem = itemId;
+      this.run.selectedItem = itemId;
     }
     this.onChange();
   }
 
   clearSelection() {
-    if (this.selectedItem !== null) {
-      this.selectedItem = null;
+    if (this.run.selectedItem !== null) {
+      this.run.selectedItem = null;
       this.onChange();
     }
   }
 
+  equipCosmetic(cosmeticId) {
+    this.run.equippedCosmetic = cosmeticId;
+    this.save();
+    this.onChange();
+  }
+
   getFlag(key) {
-    return this.flags[key];
+    return this.run.flags[key];
   }
 
   setFlag(key, value = true) {
-    this.flags[key] = value;
+    this.run.flags[key] = value;
     this.save();
     this.onChange();
   }
 
   setScene(sceneId) {
-    this.currentScene = sceneId;
-    this.selectedItem = null;
+    this.run.currentScene = sceneId;
+    this.run.selectedItem = null;
     this.save();
     this.onChange();
   }
 
-  markCompleted() {
-    this.completed = true;
+  addStardust(amount) {
+    this.run.stardust = Math.max(0, this.run.stardust + amount);
     this.save();
     this.onChange();
   }
 
-  reset() {
-    this.currentScene = this.initialScene;
-    this.inventory = [];
-    this.selectedItem = null;
-    this.flags = {};
-    this.completed = false;
+  spendStardust(amount) {
+    if (this.run.stardust < amount) return false;
+    this.run.stardust -= amount;
+    this.save();
+    this.onChange();
+    return true;
+  }
+
+  addFoxTrust(amount) {
+    this.run.foxTrust = Math.max(0, this.run.foxTrust + amount);
+    this.save();
+    this.onChange();
+  }
+
+  spendFoxTrust(amount) {
+    if (this.run.foxTrust < amount) return false;
+    this.run.foxTrust -= amount;
+    this.save();
+    this.onChange();
+    return true;
+  }
+
+  /**
+   * Deducts one moderation strike ("Leg"). At 0 legs, triggers a temporary Timeout Ban
+   * and returns the player to #general with 1 Leg restored.
+   */
+  loseLeg() {
+    this.run.legs = Math.max(0, this.run.legs - 1);
+    if (this.run.legs === 0) {
+      this.run.legs = 1;
+      this.run.currentScene = this.initialScene;
+      this.run.selectedItem = null;
+      this.save();
+      this.onChange();
+      this.onTimeoutBan();
+      return true;
+    }
+    this.save();
+    this.onChange();
+    return false;
+  }
+
+  restoreLegs(count = 3) {
+    this.run.legs = count;
+    this.save();
+    this.onChange();
+  }
+
+  hasEnding(endingId) {
+    return this.meta.endingsUnlocked.includes(endingId);
+  }
+
+  learnCode(code) {
+    if (code && !this.meta.knownCodes.includes(code)) {
+      this.meta.knownCodes.push(code);
+      this.save();
+      this.onChange();
+    }
+  }
+
+  hasKnownCode(code) {
+    return this.meta.knownCodes.includes(code);
+  }
+
+  addCarryoverItem(itemId) {
+    if (itemId && !this.meta.carryoverItems.includes(itemId)) {
+      this.meta.carryoverItems.push(itemId);
+      this.save();
+      this.onChange();
+    }
+  }
+
+  unlockCard(cardId) {
+    if (cardId && !this.meta.discoveredCards.includes(cardId)) {
+      this.meta.discoveredCards.push(cardId);
+      this.save();
+      this.onChange();
+      return true;
+    }
+    return false;
+  }
+
+  hasCard(cardId) {
+    return this.meta.discoveredCards.includes(cardId);
+  }
+
+  unlockSecret(secretId) {
+    if (secretId && !this.meta.secretsFound.includes(secretId)) {
+      this.meta.secretsFound.push(secretId);
+      this.save();
+      this.onChange();
+      return true;
+    }
+    return false;
+  }
+
+  hasSecret(secretId) {
+    return this.meta.secretsFound.includes(secretId);
+  }
+
+  recordInspection(objectKey) {
+    if (objectKey && !this.meta.inspectedObjects.includes(objectKey)) {
+      this.meta.inspectedObjects.push(objectKey);
+      this.save();
+      this.onChange();
+      return true;
+    }
+    return false;
+  }
+
+  getCompletionStats() {
+    const endingsCount = REQUIRED_ENDINGS.filter((e) => this.hasEnding(e)).length;
+    const cardsCount = this.meta.discoveredCards.length;
+    const secretsCount = REQUIRED_SECRETS.filter((s) => this.hasSecret(s)).length;
+    const inspectCount = this.meta.inspectedObjects.length;
+    const inspectGoal = 12;
+
+    const total = REQUIRED_ENDINGS.length + TOTAL_TRADING_CARDS + REQUIRED_SECRETS.length + 1;
+    const done =
+      endingsCount +
+      Math.min(cardsCount, TOTAL_TRADING_CARDS) +
+      secretsCount +
+      (inspectCount >= inspectGoal ? 1 : 0);
+
+    const percent = Math.round((done / total) * 100);
+    const readyForBackrooms =
+      endingsCount === REQUIRED_ENDINGS.length &&
+      cardsCount >= TOTAL_TRADING_CARDS &&
+      secretsCount === REQUIRED_SECRETS.length;
+
+    return {
+      percent,
+      endingsCount,
+      endingsTotal: REQUIRED_ENDINGS.length,
+      cardsCount,
+      cardsTotal: TOTAL_TRADING_CARDS,
+      secretsCount,
+      secretsTotal: REQUIRED_SECRETS.length,
+      inspectCount,
+      inspectGoal,
+      readyForBackrooms,
+    };
+  }
+
+  /**
+   * Unlocks an ending, persists meta-knowledge, increments Loop count,
+   * and starts a fresh run carrying over meta items.
+   */
+  triggerTimelineReset(endingId) {
+    if (endingId && !this.meta.endingsUnlocked.includes(endingId)) {
+      this.meta.endingsUnlocked.push(endingId);
+    }
+
+    if (endingId === 'ending_a') {
+      this.learnCode('LOBBY-TILE-07');
+      this.learnCode('FROST-ADMIN-1234');
+      this.addCarryoverItem('old_memory_log');
+    } else if (endingId === 'ending_b') {
+      this.learnCode('LOBBY-TILE-07');
+      this.learnCode('FROST-ADMIN-1234');
+      this.learnCode('FAAC-1998-ORIG');
+      this.addCarryoverItem('master_override_usb');
+      this.addCarryoverItem('memory_crystal');
+    } else if (endingId === 'ending_c') {
+      this.learnCode('FAAC-1998-ORIG');
+    }
+
+    this.meta.loopCount += 1;
+    this.run = this.createFreshRun();
+
+    // Inject persistent meta carryover items into the new timeline's inventory
+    for (const itemId of this.meta.carryoverItems) {
+      if (!this.run.inventory.includes(itemId)) {
+        this.run.inventory.push(itemId);
+      }
+    }
+
+    this.save();
+    this.onChange();
+  }
+
+  fullHardWipe() {
+    this.meta = this.createFreshMeta();
+    this.run = this.createFreshRun();
     try {
       window.localStorage.removeItem(STORAGE_KEY);
     } catch {
-      // Ignore storage errors inside restricted third-party iframes.
+      // Ignore storage failures in locked-down iframes.
     }
     this.onChange();
   }
 
   save() {
     try {
-      const payload = {
-        currentScene: this.currentScene,
-        inventory: this.inventory,
-        flags: this.flags,
-        completed: this.completed,
-      };
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ run: this.run, meta: this.meta })
+      );
     } catch {
-      // Ignore storage errors inside restricted third-party iframes.
+      // Ignore storage failures in locked-down iframes.
     }
   }
 
@@ -120,30 +369,34 @@ export class GameState {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return false;
       const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') {
-        if (typeof parsed.currentScene === 'string') {
-          this.currentScene = parsed.currentScene;
-        }
-        if (Array.isArray(parsed.inventory)) {
-          this.inventory = parsed.inventory.filter((id) => typeof id === 'string');
-        }
-        if (parsed.flags && typeof parsed.flags === 'object') {
-          this.flags = { ...parsed.flags };
-        }
-        this.completed = Boolean(parsed.completed);
-        return true;
+      if (!parsed || typeof parsed !== 'object') return false;
+
+      if (parsed.run && typeof parsed.run === 'object') {
+        this.run = {
+          ...this.createFreshRun(),
+          ...parsed.run,
+          inventory: Array.isArray(parsed.run.inventory) ? parsed.run.inventory : [],
+          flags: parsed.run.flags && typeof parsed.run.flags === 'object' ? parsed.run.flags : {},
+        };
       }
+      if (parsed.meta && typeof parsed.meta === 'object') {
+        this.meta = {
+          ...this.createFreshMeta(),
+          ...parsed.meta,
+          endingsUnlocked: Array.isArray(parsed.meta.endingsUnlocked) ? parsed.meta.endingsUnlocked : [],
+          knownCodes: Array.isArray(parsed.meta.knownCodes) ? parsed.meta.knownCodes : [],
+          carryoverItems: Array.isArray(parsed.meta.carryoverItems) ? parsed.meta.carryoverItems : [],
+          discoveredCards: Array.isArray(parsed.meta.discoveredCards) ? parsed.meta.discoveredCards : [],
+          secretsFound: Array.isArray(parsed.meta.secretsFound) ? parsed.meta.secretsFound : [],
+          inspectedObjects: Array.isArray(parsed.meta.inspectedObjects) ? parsed.meta.inspectedObjects : [],
+        };
+      }
+      return true;
     } catch {
-      // Ignore storage errors inside restricted third-party iframes.
+      return false;
     }
-    return false;
   }
 
-  /**
-   * Sends a structured event to the host page embedding this game via iframe.
-   * @param {string} event
-   * @param {object} [payload]
-   */
   notifyParent(event, payload = {}) {
     try {
       if (window.parent) {
@@ -151,13 +404,15 @@ export class GameState {
           {
             source: 'kiis-christmas-story',
             event,
+            loopCount: this.meta.loopCount,
+            endingsUnlocked: [...this.meta.endingsUnlocked],
             ...payload,
           },
           '*'
         );
       }
     } catch {
-      // Ignore cross-origin postMessage restrictions if any.
+      // Ignore cross-origin postMessage restrictions.
     }
   }
 }

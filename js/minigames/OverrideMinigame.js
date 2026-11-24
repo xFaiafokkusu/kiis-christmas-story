@@ -1,0 +1,185 @@
+/**
+ * Run 3 Multi-Tiered Server Override Console + Reusable Keypad (Sequence Break detection).
+ */
+
+export function renderServerOverride(container, { state, audio, toast, closeModal, refreshScene }) {
+  const targets = [72, 48, 86];
+  const sliders = [40, 20, 50];
+  const nodes = { grasshiro: false, bossman: false, miya: false };
+
+  container.innerHTML = `
+    <div class="minigame-wrap">
+      <div class="panel-card">
+        <strong>Phase 1 — Signal Triangulation</strong>
+        <span style="color:#94a3b8;">Align all 3 channel phases within ±5° (#general: 72°, #voice-lounge: 48°, #mod-sanctuary: 86°).</span>
+        <label>#general (<span id="ov-v0">40</span>°): <input id="ov-s0" type="range" min="0" max="100" value="40" style="width:100%" /></label>
+        <label>#voice-lounge (<span id="ov-v1">20</span>°): <input id="ov-s1" type="range" min="0" max="100" value="20" style="width:100%" /></label>
+        <label>#mod-sanctuary (<span id="ov-v2">50</span>°): <input id="ov-s2" type="range" min="0" max="100" value="50" style="width:100%" /></label>
+      </div>
+
+      <div class="panel-card">
+        <strong>Phase 2 — Decentralized Node Handshake</strong>
+        <span style="color:#94a3b8;">Authorize all 3 veteran community signers simultaneously:</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn-secondary ov-node" data-node="grasshiro">Auth: grasshiro</button>
+          <button type="button" class="btn-secondary ov-node" data-node="bossman">Auth: bossman</button>
+          <button type="button" class="btn-secondary ov-node" data-node="miya">Auth: Miya</button>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <strong>Phase 3 — Core Memory Injection</strong>
+        <span style="color:#94a3b8;">Requires Master Override USB Key (${state.hasItem('master_override_usb') ? '✅ Mounted' : '❌ Missing'}) & valid FAAC Legacy Token.</span>
+        <input id="ov-code" class="keypad-input" placeholder="Enter FAAC Legacy Token..." />
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span id="ov-status" style="color:#94a3b8;">Complete all 3 phases and execute injection.</span>
+        <button id="ov-execute" type="button" class="btn-primary">Execute Override</button>
+      </div>
+    </div>
+  `;
+
+  [0, 1, 2].forEach((i) => {
+    const s = container.querySelector(`#ov-s${i}`);
+    const v = container.querySelector(`#ov-v${i}`);
+    s.addEventListener('input', () => {
+      sliders[i] = Number(s.value);
+      v.textContent = String(sliders[i]);
+    });
+  });
+
+  container.querySelectorAll('.ov-node').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const k = btn.dataset.node;
+      nodes[k] = !nodes[k];
+      audio.playClick();
+      btn.style.borderColor = nodes[k] ? '#34d399' : '';
+      btn.style.color = nodes[k] ? '#34d399' : '';
+      btn.textContent = `${nodes[k] ? '✅ ' : ''}Auth: ${k}`;
+    });
+  });
+
+  const statusEl = container.querySelector('#ov-status');
+  container.querySelector('#ov-execute').addEventListener('click', () => {
+    const p1 = sliders.every((val, i) => Math.abs(val - targets[i]) <= 5);
+    const p2 = Object.values(nodes).every(Boolean);
+    const code = container.querySelector('#ov-code').value.trim().toUpperCase();
+    const p3 = state.hasItem('master_override_usb') && code === 'FAAC-1998-ORIG';
+
+    if (!p1) {
+      audio.playLegLost();
+      statusEl.textContent = 'Phase 1 failed: Align waveforms within ±5° of 72°, 48°, 86°.';
+      statusEl.style.color = '#fda4af';
+      return;
+    }
+    if (!p2) {
+      audio.playLegLost();
+      statusEl.textContent = 'Phase 2 failed: Enable all 3 decentralized community nodes.';
+      statusEl.style.color = '#fda4af';
+      return;
+    }
+    if (!p3) {
+      audio.playLegLost();
+      statusEl.textContent =
+        'Phase 3 failed: Mount Master Override USB Key and enter the valid FAAC Legacy Token.';
+      statusEl.style.color = '#fda4af';
+      return;
+    }
+
+    audio.playSuccess();
+    state.setFlag('serverOverrideComplete', true);
+    toast('CORE OVERRIDE COMPLETE! Confront Henry in #admin-tower!');
+    refreshScene();
+    closeModal();
+  });
+}
+
+export function renderKeypadModal(
+  keypadId,
+  container,
+  { state, audio, dialogue, loadScene, toast, closeModal }
+) {
+  const configs = {
+    lobby_trapdoor: {
+      title: 'Sealed Maintenance Hatch',
+      expected: 'LOBBY-TILE-07',
+      placeholder: 'Enter authorization code...',
+      onUnlock: (isSequenceBreak) => {
+        state.setFlag('trapdoorUnlocked', true);
+        state.learnCode('LOBBY-TILE-07');
+        if (isSequenceBreak) {
+          dialogue.showFirefoxGlitch(
+            'Whoa, whoa, hold on! You just typed the Lobby Trapdoor code without finding Seed’s logbook in this run! Nice sequence break, player.'
+          );
+        }
+        toast('Lobby Trapdoor unlocked!');
+        closeModal();
+        loadScene('trapdoor_tunnel');
+      },
+    },
+    henry_office: {
+      title: "Henry's Private Office Hatch",
+      expected: 'FROST-ADMIN-1234',
+      placeholder: 'Enter administrator passcode...',
+      onUnlock: (isSequenceBreak) => {
+        state.setFlag('officeHatchUnlocked', true);
+        state.setFlag('usedTrapdoorShortcut', true);
+        state.learnCode('FROST-ADMIN-1234');
+        if (isSequenceBreak) {
+          dialogue.showFirefoxGlitch(
+            'Whoa, whoa, hold on! You just typed Henry’s private server pass into the hatch... without unlocking Seed’s logbook in this timeline yet! Let’s break this script wide open.'
+          );
+        }
+        toast('Shortcut to #admin-tower opened!');
+        closeModal();
+        loadScene('admin_tower');
+      },
+    },
+  };
+
+  const cfg = configs[keypadId];
+  if (!cfg) return;
+
+  const known = state.hasKnownCode(cfg.expected);
+
+  container.innerHTML = `
+    <div class="minigame-wrap">
+      <div class="panel-card">
+        <strong>${cfg.title}</strong>
+        <span style="color:#94a3b8;">
+          ${known ? "Check Firefox's Memory Journal for recorded codes." : 'Enter the exact authorization string.'}
+        </span>
+        <input id="kp-input" class="keypad-input" placeholder="${cfg.placeholder}" />
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span id="kp-msg" style="color:#94a3b8;">Awaiting input...</span>
+        <button id="kp-submit" type="button" class="btn-primary">Submit Code</button>
+      </div>
+    </div>
+  `;
+
+  const inputEl = container.querySelector('#kp-input');
+  const msgEl = container.querySelector('#kp-msg');
+
+  const submit = () => {
+    const val = inputEl.value.trim().toUpperCase();
+    const accepted =
+      val === cfg.expected || (keypadId === 'henry_office' && val === '1234');
+    if (accepted) {
+      audio.playSuccess();
+      const isSequenceBreak = state.loopCount === 1 && !known;
+      cfg.onUnlock(isSequenceBreak);
+    } else {
+      audio.playLegLost();
+      msgEl.textContent = 'INVALID PASSCODE. Access denied.';
+      msgEl.style.color = '#fda4af';
+    }
+  };
+
+  container.querySelector('#kp-submit').addEventListener('click', submit);
+  inputEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') submit();
+  });
+  inputEl.focus();
+}
