@@ -1,6 +1,15 @@
+import { getExitDestination, getHotspotBounds } from './RunRandomizer.js';
+
+const SCENE_NAV_LABELS = {
+  discord_hub: '#general',
+  meme_archive: '#memes-and-archive',
+  voice_lounge: '#voice-lounge',
+  studio_locker: '#stream-studio',
+};
+
 /**
  * Procedural HTML5 Canvas renderer (960x540) for all 8 interconnected rooms
- * of Kiichan's Christmas Crisis, matching hotspot coordinates in scenes.js.
+ * of Kiichan's Christmas Crisis, aligned dynamically with RunRandomizer.js.
  */
 export class SceneRenderer {
   constructor() {
@@ -11,6 +20,15 @@ export class SceneRenderer {
       speed: 0.45 + Math.random() * 0.85,
       drift: (Math.random() - 0.5) * 0.4,
     }));
+  }
+
+  pxBounds(sceneId, id, fallback, state) {
+    const b = getHotspotBounds(sceneId, { id, ...fallback }, state);
+    const x = (b.x / 100) * 960;
+    const y = (b.y / 100) * 540;
+    const w = (b.width / 100) * 960;
+    const h = (b.height / 100) * 540;
+    return { x, y, w, h, cx: x + w / 2, cy: y + h / 2 };
   }
 
   draw(ctx, scene, state, time) {
@@ -55,7 +73,7 @@ export class SceneRenderer {
     }
 
     if (state.getFlag('gustavoPresentInScene') === scene.id) {
-      this.drawGustavoPeek(ctx, w, h, time);
+      this.drawGustavoPeek(ctx, state, time);
     }
   }
 
@@ -91,76 +109,92 @@ export class SceneRenderer {
     ctx.closePath();
     ctx.fill();
 
-    // Kiichan (x:7%, y:44%, w:14%, h:40%)
-    this.drawCharacterSprite(ctx, 134, 345, '#f97316', '#fde68a', 'Kiichan', true);
+    // Kiichan (x:5%, y:44%, w:13%, h:36%)
+    this.drawKiichanSprite(ctx, 110, 325, time);
 
-    // Announcement Board (x:25%, y:18%, w:22%, h:32%)
+    // Announcement Board (x:22%, y:16%, w:22%, h:32%)
     const powered = Boolean(state.getFlag('hubPowerRestored'));
     ctx.fillStyle = '#1e293b';
-    ctx.fillRect(245, 100, 208, 168);
+    ctx.fillRect(214, 90, 206, 166);
     ctx.strokeStyle = powered ? '#f4c95d' : '#475569';
     ctx.lineWidth = 4;
-    ctx.strokeRect(245, 100, 208, 168);
+    ctx.strokeRect(214, 90, 206, 166);
     ctx.fillStyle = powered ? '#0f172a' : '#090d16';
-    ctx.fillRect(256, 112, 186, 144);
+    ctx.fillRect(225, 102, 184, 142);
     ctx.fillStyle = powered ? '#34d399' : '#ef4444';
     ctx.font = 'bold 14px monospace';
-    ctx.fillText(powered ? 'STATUS: LIVE!' : 'ERR 404: LOCKED', 274, 155);
+    ctx.fillText(powered ? 'STATUS: LIVE!' : 'ERR 404: LOCKED', 244, 146);
     ctx.fillStyle = powered ? '#fef08a' : '#64748b';
     ctx.font = '12px sans-serif';
-    ctx.fillText(powered ? 'Holiday Stream in 3h' : 'Power link severed...', 274, 186);
+    ctx.fillText(powered ? 'Holiday Stream in 3h' : 'Power link severed...', 244, 178);
 
-    // BQ & sir Grass golden statues (x:49%, y:26%, w:18%, h:42%)
+    // BQ & sir Grass golden statues (x:47%, y:20%, w:17%, h:38%)
     ctx.fillStyle = '#78350f';
-    ctx.fillRect(478, 326, 158, 42);
+    ctx.fillRect(454, 272, 156, 38);
     const drawStatue = (cx, label) => {
       ctx.fillStyle = '#facc15';
-      ctx.fillRect(cx - 18, 224, 36, 102);
+      ctx.fillRect(cx - 17, 174, 34, 98);
       ctx.beginPath();
-      ctx.arc(cx, 202, 22, 0, Math.PI * 2);
+      ctx.arc(cx, 154, 20, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#fef08a';
       ctx.font = 'bold 11px sans-serif';
-      ctx.fillText(label, cx - 22, 352);
+      ctx.fillText(label, cx - 22, 295);
     };
-    drawStatue(518, 'BQ');
-    drawStatue(596, 'sir Grass');
+    drawStatue(494, 'BQ');
+    drawStatue(570, 'sir Grass');
 
-    // Fairy-lit server rack (x:70%, y:22%, w:13%, h:44%)
+    // Fairy-lit server rack (x:67%, y:20%, w:13%, h:42%)
     ctx.fillStyle = '#1e293b';
-    ctx.fillRect(676, 124, 118, 232);
-    ctx.strokeStyle = '#334155';
-    ctx.strokeRect(676, 124, 118, 232);
-    for (let y = 144; y < 340; y += 26) {
+    ctx.fillRect(646, 112, 118, 218);
+    ctx.strokeStyle = state.getFlag('searched_hub_server_rack') ? '#334155' : '#64748b';
+    ctx.strokeRect(646, 112, 118, 218);
+    for (let y = 132; y < 318; y += 26) {
       ctx.fillStyle = '#0f172a';
-      ctx.fillRect(688, y, 94, 16);
+      ctx.fillRect(658, y, 94, 16);
       const blink = Math.sin(time / 200 + y) > 0;
-      ctx.fillStyle = !state.getFlag('tookFairyLights') && blink ? '#f4c95d' : '#38bdf8';
+      ctx.fillStyle = !state.getFlag('searched_hub_server_rack') && blink ? '#f4c95d' : '#38bdf8';
       ctx.beginPath();
-      ctx.arc(698, y + 8, 3, 0, Math.PI * 2);
-      ctx.arc(770, y + 8, 3, 0, Math.PI * 2);
+      ctx.arc(668, y + 8, 3, 0, Math.PI * 2);
+      ctx.arc(740, y + 8, 3, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Snowy cable pile (x:84%, y:62%, w:13%, h:22%)
+    // Holiday Supply Crate (x:83%, y:28%, w:13%, h:22%)
+    ctx.fillStyle = state.getFlag('searched_hub_gift_crate') ? '#57534e' : '#991b1b';
+    ctx.fillRect(798, 154, 122, 112);
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(798, 154, 122, 112);
+    ctx.fillStyle = '#fef3c7';
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText('SUPPLY CRATE', 816, 214);
+
+    // Snowy cable pile (x:83%, y:56%, w:14%, h:21%)
     ctx.fillStyle = '#e2e8f0';
     ctx.beginPath();
-    ctx.ellipse(868, 396, 56, 26, 0, 0, Math.PI * 2);
+    ctx.ellipse(862, 362, 60, 30, 0, 0, Math.PI * 2);
     ctx.fill();
-    if (!state.getFlag('tookServerCable')) {
+    if (!state.getFlag('searched_hub_cable_pile')) {
       ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(836, 392);
-      ctx.quadraticCurveTo(868, 372, 902, 404);
+      ctx.moveTo(828, 358);
+      ctx.quadraticCurveTo(862, 336, 896, 368);
       ctx.stroke();
     }
 
-    // Lobby Trapdoor (x:31%, y:66%, w:15%, h:18%)
+    // Lobby Trapdoor (randomized floor slot)
+    const trap = this.pxBounds(
+      'discord_hub',
+      'hub_trapdoor',
+      { x: 39, y: 63, width: 14, height: 15 },
+      state
+    );
     const isMeta = state.loopCount > 1 || state.meta.endingsUnlocked.length > 0;
     const hatchUnlocked = Boolean(state.getFlag('trapdoorUnlocked'));
     ctx.fillStyle = hatchUnlocked ? '#0891b2' : '#334155';
-    ctx.fillRect(306, 366, 130, 74);
+    ctx.fillRect(trap.x, trap.y, trap.w, trap.h);
     ctx.strokeStyle =
       hatchUnlocked || isMeta
         ? Math.sin(time / 180) > 0
@@ -168,69 +202,98 @@ export class SceneRenderer {
           : '#f472b6'
         : '#475569';
     ctx.lineWidth = 2;
-    ctx.strokeRect(306, 366, 130, 74);
+    ctx.strokeRect(trap.x, trap.y, trap.w, trap.h);
     ctx.fillStyle = hatchUnlocked || isMeta ? '#cffafe' : '#94a3b8';
     ctx.font = 'bold 11px monospace';
     ctx.fillText(
       hatchUnlocked ? 'HATCH OPEN' : isMeta ? 'TRAPDOOR [?]' : 'MAINT. HATCH',
-      328,
-      408
+      trap.x + 18,
+      trap.cy + 4
     );
 
-    // Bottom channel stairs labels
-    this.drawNavSign(ctx, 20, 452, 210, 56, '#memes-and-archive');
-    this.drawNavSign(ctx, 720, 452, 220, 56, '#voice-lounge');
+    // Dynamic bottom channel exits
+    const leftDest = SCENE_NAV_LABELS[getExitDestination('discord_hub', 'left', state)];
+    const rightDest = SCENE_NAV_LABELS[getExitDestination('discord_hub', 'right', state)];
+    this.drawNavSign(ctx, 20, 450, 236, 56, `<- ${leftDest}`);
+    this.drawNavSign(ctx, 704, 450, 236, 56, `${rightDest} ->`);
 
     this.drawSnow(ctx, w, h, 0.78);
   }
 
-  drawMemeArchive(ctx, w, h, _state, time) {
+  drawMemeArchive(ctx, w, h, state, time) {
     ctx.fillStyle = '#121324';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#1d1f36';
     ctx.fillRect(0, 380, w, 160);
 
-    // Neon archive header
     ctx.strokeStyle = '#a855f7';
     ctx.lineWidth = 3;
     ctx.strokeRect(22, 22, w - 44, h - 44);
 
-    // aneno & grasshiro counter (x:10%, y:34%, w:26%, h:44%)
+    // aneno & grasshiro counter
+    const desk = this.pxBounds(
+      'meme_archive',
+      'aneno_grasshiro_desk',
+      { x: 8, y: 34, width: 22, height: 42 },
+      state
+    );
     ctx.fillStyle = '#312e81';
-    ctx.fillRect(104, 290, 232, 118);
-    this.drawCharacterSprite(ctx, 165, 250, '#10b981', '#a7f3d0', 'aneno', false);
-    this.drawCharacterSprite(ctx, 270, 250, '#22c55e', '#fde68a', 'grasshiro', false);
+    ctx.fillRect(desk.x + 4, desk.y + 92, desk.w - 8, 114);
+    this.drawCharacterSprite(ctx, desk.cx - 46, desk.y + 62, '#10b981', '#a7f3d0', 'aneno', false);
+    this.drawCharacterSprite(ctx, desk.cx + 46, desk.y + 62, '#22c55e', '#fde68a', 'grasshiro', false);
 
-    // sans & kasako stall (x:41%, y:36%, w:24%, h:42%)
+    // sans & kasako stall
+    const stall = this.pxBounds(
+      'meme_archive',
+      'sans_kasako_stall',
+      { x: 39, y: 34, width: 22, height: 42 },
+      state
+    );
     ctx.fillStyle = '#1e1b4b';
-    ctx.fillRect(398, 220, 224, 188);
+    ctx.fillRect(stall.x + 4, stall.y + 20, stall.w - 8, 188);
     ctx.strokeStyle = '#f472b6';
-    ctx.strokeRect(398, 220, 224, 188);
-    this.drawCharacterSprite(ctx, 462, 272, '#38bdf8', '#e0f2fe', 'sans', false);
-    this.drawCharacterSprite(ctx, 562, 272, '#ec4899', '#fbcfe8', 'kasako', false);
+    ctx.strokeRect(stall.x + 4, stall.y + 20, stall.w - 8, 188);
+    this.drawCharacterSprite(ctx, stall.cx - 44, stall.y + 82, '#38bdf8', '#e0f2fe', 'sans', false);
+    this.drawCharacterSprite(ctx, stall.cx + 44, stall.y + 82, '#ec4899', '#fbcfe8', 'kasako', false);
 
-    // Vintage VOD & Ribbon Shelf (x:70%, y:22%, w:22%, h:36%)
+    // Archival Shelf + Vault Crate column
+    const shelf = this.pxBounds(
+      'meme_archive',
+      'archive_vod_shelf',
+      { x: 70, y: 20, width: 22, height: 34 },
+      state
+    );
     ctx.fillStyle = '#451a03';
-    ctx.fillRect(678, 124, 200, 180);
+    ctx.fillRect(shelf.x + 6, shelf.y + 6, shelf.w - 12, shelf.h - 12);
     ctx.fillStyle = '#f59e0b';
-    ctx.fillRect(692, 164, 172, 10);
-    ctx.fillRect(692, 234, 172, 10);
-    ctx.fillStyle = '#dc2626';
-    ctx.fillRect(710, 134, 52, 28);
-    ctx.fillStyle = '#f43f5e';
-    ctx.beginPath();
-    ctx.arc(822, 212, 16, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillRect(shelf.x + 18, shelf.y + 46, shelf.w - 36, 8);
+    ctx.fillRect(shelf.x + 18, shelf.y + 112, shelf.w - 36, 8);
+    if (!state.getFlag('searched_archive_vod_shelf')) {
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(shelf.x + 34, shelf.y + 20, 48, 22);
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      ctx.arc(shelf.cx + 32, shelf.y + 90, 14, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
-    // Reaction Image Crate (x:72%, y:62%, w:20%, h:22%)
-    ctx.fillStyle = '#78350f';
-    ctx.fillRect(700, 344, 176, 98);
+    const crate = this.pxBounds(
+      'meme_archive',
+      'meme_crate',
+      { x: 70, y: 58, width: 22, height: 20 },
+      state
+    );
+    ctx.fillStyle = state.getFlag('searched_meme_crate') ? '#44403c' : '#78350f';
+    ctx.fillRect(crate.x + 10, crate.y + 6, crate.w - 20, crate.h - 12);
     ctx.fillStyle = '#fbbf24';
     ctx.font = 'bold 12px monospace';
-    const shimmer = Math.sin(time / 240) > 0 ? 'RARE MEMES' : 'SMUG FOXES';
-    ctx.fillText(shimmer, 742, 398);
+    const shimmer = Math.sin(time / 240) > 0 ? 'VAULT CRATE' : 'HIDDEN STASH';
+    ctx.fillText(shimmer, crate.x + 48, crate.cy + 4);
 
-    this.drawNavSign(ctx, 28, 452, 220, 56, '<- #general');
+    const backDest = SCENE_NAV_LABELS[getExitDestination('meme_archive', 'back', state)];
+    const sideDest = SCENE_NAV_LABELS[getExitDestination('meme_archive', 'side', state)];
+    this.drawNavSign(ctx, 28, 450, 224, 56, `<- ${backDest}`);
+    this.drawNavSign(ctx, 696, 450, 236, 56, `${sideDest} ->`);
   }
 
   drawVoiceLounge(ctx, w, h, state, time) {
@@ -239,48 +302,67 @@ export class SceneRenderer {
     ctx.fillStyle = '#251d42';
     ctx.fillRect(0, 392, w, 148);
 
-    // Sound equalizer bars across ceiling
     for (let i = 0; i < 22; i += 1) {
       const barH = 18 + Math.abs(Math.sin(time / 180 + i * 0.7)) * 42;
       ctx.fillStyle = i % 2 === 0 ? 'rgba(88, 101, 242, 0.55)' : 'rgba(244, 114, 182, 0.45)';
       ctx.fillRect(42 + i * 40, 26, 26, barH);
     }
 
-    // DJ bossman & gava booth (x:8%, y:26%, w:26%, h:44%)
+    // DJ bossman & gava booth
+    const booth = this.pxBounds(
+      'voice_lounge',
+      'dj_bossman_gava',
+      { x: 6, y: 28, width: 20, height: 46 },
+      state
+    );
     ctx.fillStyle = '#1e293b';
-    ctx.fillRect(80, 250, 236, 134);
+    ctx.fillRect(booth.x + 4, booth.y + 104, booth.w - 8, 126);
     ctx.strokeStyle = '#6366f1';
-    ctx.strokeRect(80, 250, 236, 134);
-    this.drawCharacterSprite(ctx, 142, 216, '#22c55e', '#bbf7d0', 'bossman', false);
-    this.drawCharacterSprite(ctx, 252, 216, '#a855f7', '#f5d0fe', 'gava', false);
+    ctx.strokeRect(booth.x + 4, booth.y + 104, booth.w - 8, 126);
+    this.drawCharacterSprite(ctx, booth.cx - 42, booth.y + 72, '#22c55e', '#bbf7d0', 'bossman', false);
+    this.drawCharacterSprite(ctx, booth.cx + 42, booth.y + 72, '#a855f7', '#f5d0fe', 'gava', false);
 
-    // TETR.IO Arcade Cabinet (x:38%, y:30%, w:17%, h:44%)
+    // TETR.IO Arcade Cabinet
+    const tet = this.pxBounds(
+      'voice_lounge',
+      'tetrio_cabinet',
+      { x: 29, y: 28, width: 20, height: 46 },
+      state
+    );
     ctx.fillStyle = '#0f172a';
-    ctx.fillRect(372, 168, 152, 222);
+    ctx.fillRect(tet.x + 14, tet.y + 14, tet.w - 28, tet.h - 24);
     ctx.strokeStyle = '#22d3ee';
     ctx.lineWidth = 3;
-    ctx.strokeRect(372, 168, 152, 222);
+    ctx.strokeRect(tet.x + 14, tet.y + 14, tet.w - 28, tet.h - 24);
     ctx.fillStyle = '#082f49';
-    ctx.fillRect(390, 194, 116, 98);
+    ctx.fillRect(tet.x + 30, tet.y + 42, tet.w - 60, 96);
     ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(420, 228, 22, 22);
+    ctx.fillRect(tet.cx - 24, tet.y + 76, 22, 22);
     ctx.fillStyle = '#facc15';
-    ctx.fillRect(442, 228, 22, 22);
+    ctx.fillRect(tet.cx - 2, tet.y + 76, 22, 22);
     ctx.fillStyle = '#f43f5e';
-    ctx.fillRect(442, 250, 22, 22);
+    ctx.fillRect(tet.cx - 2, tet.y + 98, 22, 22);
     ctx.fillStyle = '#e0f2fe';
     ctx.font = 'bold 12px monospace';
-    ctx.fillText('TETR.IO', 418, 188);
+    ctx.fillText('TETR.IO', tet.cx - 26, tet.y + 34);
 
-    // Cocoa & Blanket Table (x:57%, y:54%, w:16%, h:24%)
+    // Lounge Supply Table
+    const table = this.pxBounds(
+      'voice_lounge',
+      'lounge_snack_table',
+      { x: 52, y: 46, width: 20, height: 28 },
+      state
+    );
     ctx.fillStyle = '#7c2d12';
-    ctx.fillRect(552, 314, 144, 88);
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(574, 294, 24, 20);
-    ctx.fillStyle = '#ef4444';
-    ctx.fillRect(622, 292, 54, 24);
+    ctx.fillRect(table.x + 12, table.y + 54, table.w - 24, 88);
+    if (!state.getFlag('searched_lounge_snack_table')) {
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(table.x + 34, table.y + 34, 24, 20);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(table.cx + 4, table.y + 32, 54, 22);
+    }
 
-    // Striker & Vanity Sanctuary Gate (x:75%, y:22%, w:21%, h:54%)
+    // Striker & Vanity Sanctuary Gate (fixed far right)
     ctx.fillStyle = state.getFlag('sanctuaryGateOpen') ? '#064e3b' : '#3b0764';
     ctx.fillRect(726, 126, 194, 270);
     ctx.strokeStyle = '#f4c95d';
@@ -294,8 +376,10 @@ export class SceneRenderer {
       ctx.fillText('GATE OPEN', 784, 264);
     }
 
-    this.drawNavSign(ctx, 36, 452, 220, 56, '<- #general');
-    this.drawNavSign(ctx, 366, 452, 240, 56, '#stream-studio ->');
+    const backDest = SCENE_NAV_LABELS[getExitDestination('voice_lounge', 'back', state)];
+    const sideDest = SCENE_NAV_LABELS[getExitDestination('voice_lounge', 'side', state)];
+    this.drawNavSign(ctx, 28, 450, 224, 56, `<- ${backDest}`);
+    this.drawNavSign(ctx, 356, 450, 254, 56, `${sideDest} ->`);
   }
 
   drawStudioLocker(ctx, w, h, state, time) {
@@ -307,53 +391,86 @@ export class SceneRenderer {
     ctx.fillStyle = '#291711';
     ctx.fillRect(0, 404, w, 136);
 
-    // Orlando & Kasako ASCII Lore Banners (x:7%, y:16%, w:21%, h:36%)
+    // Orlando & Kasako ASCII Lore Banners (left top)
     ctx.fillStyle = '#090d16';
-    ctx.fillRect(72, 92, 192, 180);
+    ctx.fillRect(52, 86, 184, 174);
     ctx.strokeStyle = '#f4c95d';
-    ctx.strokeRect(72, 92, 192, 180);
+    ctx.strokeRect(52, 86, 184, 174);
     ctx.fillStyle = '#a5f3fc';
     ctx.font = '11px monospace';
-    ctx.fillText(' /\\_/\\  ORLANDO &', 88, 134);
-    ctx.fillText('( ^.^ )  KASAKO', 88, 154);
-    ctx.fillText('LORE ARCHIVE WALL', 88, 196);
+    ctx.fillText(' /\\_/\\  ORLANDO &', 68, 128);
+    ctx.fillText('( ^.^ )  KASAKO', 68, 148);
+    ctx.fillText('LORE ARCHIVE WALL', 68, 188);
 
-    // Stream Key Decryption Console (x:11%, y:55%, w:24%, h:24%)
+    // Studio Prop Locker (left bottom)
+    ctx.fillStyle = state.getFlag('searched_studio_supply_crate') ? '#44403c' : '#78350f';
+    ctx.fillRect(52, 290, 184, 118);
+    ctx.strokeStyle = '#f59e0b';
+    ctx.strokeRect(52, 290, 184, 118);
+    ctx.fillStyle = '#fef3c7';
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText('PROP LOCKER', 96, 354);
+
+    // Stream Key Decryption Console (shuffled slot)
+    const sk = this.pxBounds(
+      'studio_locker',
+      'stream_key_console',
+      { x: 28, y: 28, width: 20, height: 48 },
+      state
+    );
     ctx.fillStyle = '#0f172a';
-    ctx.fillRect(108, 300, 224, 122);
+    ctx.fillRect(sk.x + 6, sk.y + 12, sk.w - 12, sk.h - 24);
     ctx.strokeStyle = state.getFlag('streamKeyDecrypted') ? '#34d399' : '#38bdf8';
-    ctx.strokeRect(108, 300, 224, 122);
+    ctx.strokeRect(sk.x + 6, sk.y + 12, sk.w - 12, sk.h - 24);
+    ctx.fillStyle = '#bae6fd';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillText('STREAM KEY', sk.x + 44, sk.y + 46);
     ctx.beginPath();
     ctx.strokeStyle = '#f4c95d';
     ctx.lineWidth = 2;
-    for (let x = 0; x < 180; x += 6) {
-      const y = 358 + Math.sin(x * 0.08 + time / 200) * 18;
-      if (x === 0) ctx.moveTo(130 + x, y);
-      else ctx.lineTo(130 + x, y);
+    for (let dx = 0; dx < sk.w - 40; dx += 6) {
+      const y = sk.cy + 14 + Math.sin(dx * 0.08 + time / 200) * 18;
+      if (dx === 0) ctx.moveTo(sk.x + 20 + dx, y);
+      else ctx.lineTo(sk.x + 20 + dx, y);
     }
     ctx.stroke();
 
-    // Asset Locker Terminal (x:41%, y:30%, w:24%, h:44%)
+    // Asset Locker Terminal (shuffled slot)
+    const al = this.pxBounds(
+      'studio_locker',
+      'asset_locker_terminal',
+      { x: 51, y: 28, width: 20, height: 48 },
+      state
+    );
     ctx.fillStyle = '#1e293b';
-    ctx.fillRect(398, 168, 224, 228);
+    ctx.fillRect(al.x + 6, al.y + 12, al.w - 12, al.h - 24);
     ctx.strokeStyle = state.getFlag('assetLockerSorted') ? '#34d399' : '#f59e0b';
-    ctx.strokeRect(398, 168, 224, 228);
+    ctx.strokeRect(al.x + 6, al.y + 12, al.w - 12, al.h - 24);
     ctx.fillStyle = '#fef3c7';
-    ctx.font = 'bold 14px sans-serif';
-    ctx.fillText('ASSET LOCKER', 456, 214);
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillText('ASSET LOCKER', al.x + 38, al.y + 62);
     ctx.fillStyle = state.getFlag('assetLockerSorted') ? '#34d399' : '#fbbf24';
-    ctx.fillText(state.getFlag('assetLockerSorted') ? '[SORTED]' : '[CORRUPT FILES]', 448, 260);
+    ctx.fillText(state.getFlag('assetLockerSorted') ? '[SORTED]' : '[CORRUPT FILES]', al.x + 34, al.y + 114);
 
-    // Automated Mod Bot Firewall (x:71%, y:28%, w:22%, h:46%)
+    // Automated Mod Bot Firewall (shuffled slot)
+    const bot = this.pxBounds(
+      'studio_locker',
+      'mod_bot_firewall',
+      { x: 74, y: 28, width: 20, height: 48 },
+      state
+    );
     ctx.fillStyle = '#111827';
-    ctx.fillRect(688, 156, 206, 240);
+    ctx.fillRect(bot.x + 6, bot.y + 12, bot.w - 12, bot.h - 24);
     ctx.strokeStyle = state.getFlag('botOverrideCleared') ? '#34d399' : '#f43f5e';
-    ctx.strokeRect(688, 156, 206, 240);
+    ctx.strokeRect(bot.x + 6, bot.y + 12, bot.w - 12, bot.h - 24);
     ctx.fillStyle = state.getFlag('botOverrideCleared') ? '#6ee7b7' : '#fda4af';
     ctx.font = 'bold 13px monospace';
-    ctx.fillText('BOT FIREWALL', 736, 206);
+    ctx.fillText('BOT FIREWALL', bot.x + 38, bot.y + 66);
 
-    this.drawNavSign(ctx, 36, 452, 240, 56, '<- #voice-lounge');
+    const backDest = SCENE_NAV_LABELS[getExitDestination('studio_locker', 'back', state)];
+    const sideDest = SCENE_NAV_LABELS[getExitDestination('studio_locker', 'side', state)];
+    this.drawNavSign(ctx, 28, 450, 236, 56, `<- ${backDest}`);
+    this.drawNavSign(ctx, 696, 450, 236, 56, `${sideDest} ->`);
   }
 
   drawModSanctuary(ctx, w, h, state, time) {
@@ -362,7 +479,6 @@ export class SceneRenderer {
     ctx.fillStyle = '#151c33';
     ctx.fillRect(0, 396, w, 144);
 
-    // Sweeping red patrol laser decoration
     const laserX = 120 + ((Math.sin(time / 700) + 1) / 2) * 720;
     ctx.strokeStyle = 'rgba(244, 63, 94, 0.25)';
     ctx.lineWidth = 3;
@@ -371,40 +487,68 @@ export class SceneRenderer {
     ctx.lineTo(laserX, 396);
     ctx.stroke();
 
-    // Miya & Raeka (x:7%, y:36%, w:23%, h:42%)
+    // Miya & Raeka (shuffled slot)
+    const mr = this.pxBounds(
+      'mod_sanctuary',
+      'miya_raeka_desk',
+      { x: 6, y: 34, width: 21, height: 42 },
+      state
+    );
     ctx.fillStyle = '#1e293b';
-    ctx.fillRect(72, 260, 210, 128);
-    this.drawCharacterSprite(ctx, 130, 224, '#f472b6', '#fbcfe8', 'Miya', false);
-    this.drawCharacterSprite(ctx, 222, 224, '#06b6d4', '#cffafe', 'Raeka', false);
+    ctx.fillRect(mr.x + 4, mr.y + 84, mr.w - 8, 124);
+    this.drawCharacterSprite(ctx, mr.cx - 42, mr.y + 46, '#f472b6', '#fbcfe8', 'Miya', false);
+    this.drawCharacterSprite(ctx, mr.cx + 42, mr.y + 46, '#06b6d4', '#cffafe', 'Raeka', false);
 
-    // Orlando & nibarder (x:33%, y:44%, w:21%, h:34%)
+    // Orlando & nibarder (shuffled slot)
+    const on = this.pxBounds(
+      'mod_sanctuary',
+      'orlando_nibarder_bench',
+      { x: 30, y: 34, width: 21, height: 42 },
+      state
+    );
     ctx.fillStyle = '#0f172a';
-    ctx.fillRect(324, 280, 194, 114);
-    this.drawCharacterSprite(ctx, 376, 248, '#f59e0b', '#fef3c7', 'Orlando', false);
-    this.drawCharacterSprite(ctx, 466, 248, '#3b82f6', '#dbeafe', 'nibarder', false);
+    ctx.fillRect(on.x + 4, on.y + 92, on.w - 8, 114);
+    this.drawCharacterSprite(ctx, on.cx - 42, on.y + 54, '#f59e0b', '#fef3c7', 'Orlando', false);
+    this.drawCharacterSprite(ctx, on.cx + 42, on.y + 54, '#3b82f6', '#dbeafe', 'nibarder', false);
 
-    // FAAC Legacy Terminal (x:57%, y:24%, w:17%, h:44%)
+    // FAAC Legacy Terminal (shuffled slot)
+    const ft = this.pxBounds(
+      'mod_sanctuary',
+      'faac_legacy_terminal',
+      { x: 54, y: 22, width: 21, height: 42 },
+      state
+    );
     ctx.fillStyle = '#1c1917';
-    ctx.fillRect(552, 136, 158, 228);
+    ctx.fillRect(ft.x + 12, ft.y + 8, ft.w - 24, ft.h - 14);
     ctx.strokeStyle = state.loopCount >= 3 ? '#22d3ee' : '#f59e0b';
     ctx.lineWidth = 3;
-    ctx.strokeRect(552, 136, 158, 228);
+    ctx.strokeRect(ft.x + 12, ft.y + 8, ft.w - 24, ft.h - 14);
     ctx.fillStyle = '#fbbf24';
     ctx.font = 'bold 12px monospace';
-    ctx.fillText('FAAC LEGACY', 586, 174);
-    ctx.fillText('TERMINAL', 596, 192);
+    ctx.fillText('FAAC LEGACY', ft.cx - 42, ft.y + 46);
+    ctx.fillText('TERMINAL', ft.cx - 32, ft.y + 64);
 
-    // Glitched Floor Tile behind FAAC terminal (x:59%, y:70%, w:14%, h:14%)
+    // Glitched Floor Tile below FAAC terminal
+    const tile = this.pxBounds(
+      'mod_sanctuary',
+      'glitched_floor_tile',
+      { x: 56, y: 66, width: 17, height: 13 },
+      state
+    );
     const stats = state.getCompletionStats();
     ctx.fillStyle = stats.readyForBackrooms ? '#facc15' : '#334155';
-    ctx.fillRect(568, 382, 130, 68);
+    ctx.fillRect(tile.x + 6, tile.y + 4, tile.w - 12, tile.h - 8);
     ctx.strokeStyle = Math.sin(time / 160) > 0 ? '#facc15' : '#22d3ee';
-    ctx.strokeRect(568, 382, 130, 68);
+    ctx.strokeRect(tile.x + 6, tile.y + 4, tile.w - 12, tile.h - 8);
     ctx.fillStyle = stats.readyForBackrooms ? '#0f172a' : '#94a3b8';
     ctx.font = 'bold 10px monospace';
-    ctx.fillText(stats.readyForBackrooms ? 'BACKROOMS OPEN' : 'GLITCHED TILE', 584, 420);
+    ctx.fillText(
+      stats.readyForBackrooms ? 'BACKROOMS OPEN' : 'GLITCHED TILE',
+      tile.cx - 42,
+      tile.cy + 4
+    );
 
-    // Admin Tower Elevator (x:78%, y:22%, w:18%, h:54%)
+    // Admin Tower Elevator (fixed far right)
     ctx.fillStyle = state.getFlag('elevatorUnlocked') ? '#1e3a8a' : '#27272a';
     ctx.fillRect(756, 126, 168, 270);
     ctx.strokeStyle = '#f4c95d';
@@ -523,22 +667,212 @@ export class SceneRenderer {
     this.drawNavSign(ctx, 36, 452, 220, 56, '<- #mod-sanctuary');
   }
 
-  drawGustavoPeek(ctx, _w, _h, time) {
+  drawGustavoPeek(ctx, state, time) {
+    const gPos = state?.run?.layout?.gustavoPos || { x: 50, y: 12, width: 11, height: 18 };
+    const gx = (gPos.x / 100) * 960;
+    const gy = (gPos.y / 100) * 540;
+    const gw = (gPos.width / 100) * 960;
+    const gh = (gPos.height / 100) * 540;
     const bob = Math.sin(time / 260) * 3;
     ctx.fillStyle = '#0f172a';
     ctx.beginPath();
-    ctx.roundRect(816, 190 + bob, 74, 114, 12);
+    ctx.roundRect(gx + 6, gy + 4 + bob, gw - 12, gh - 8, 12);
     ctx.fill();
     ctx.strokeStyle = '#facc15';
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.fillStyle = '#fde68a';
     ctx.beginPath();
-    ctx.arc(853, 226 + bob, 18, 0, Math.PI * 2);
+    ctx.arc(gx + gw / 2, gy + gh * 0.36 + bob, 16, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#facc15';
     ctx.font = 'bold 11px monospace';
-    ctx.fillText('GUSTAVO!', 824, 286 + bob);
+    ctx.textAlign = 'center';
+    ctx.fillText('GUSTAVO!', gx + gw / 2, gy + gh - 12 + bob);
+    ctx.textAlign = 'left';
+  }
+
+  drawKiichanSprite(ctx, cx, cy, time) {
+    const sway = Math.sin(time / 420) * 2.5;
+    const drawMiniStar = (sx, sy, outerR, innerR, color) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i += 1) {
+        const r = i % 2 === 0 ? outerR : innerR;
+        const angle = (i * Math.PI) / 4 - Math.PI / 2;
+        const px = sx + Math.cos(angle) * r;
+        const py = sy + Math.sin(angle) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+    };
+
+    // 1. Simple rounded fox tail behind the boxy torso (pink -> purple -> cream)
+    const tailGrad = ctx.createLinearGradient(cx + 14, cy + 16, cx + 38 + sway, cy + 44);
+    tailGrad.addColorStop(0, '#e85a77');
+    tailGrad.addColorStop(0.6, '#7e22ce');
+    tailGrad.addColorStop(1, '#fce7d6');
+    ctx.fillStyle = tailGrad;
+    ctx.beginPath();
+    ctx.ellipse(cx + 26 + sway, cy + 28, 16, 10, -0.35, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Boxy pink-to-purple back hair block behind head & shoulders
+    const hairGrad = ctx.createLinearGradient(cx, cy - 58, cx, cy + 26);
+    hairGrad.addColorStop(0, '#e85a77');
+    hairGrad.addColorStop(0.6, '#c026d3');
+    hairGrad.addColorStop(1, '#6d28d9');
+    ctx.fillStyle = hairGrad;
+    ctx.beginPath();
+    ctx.roundRect(cx - 28, cy - 50, 56, 74, 14);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 23, cy - 26);
+    ctx.lineTo(cx - 24, cy + 18);
+    ctx.moveTo(cx + 23, cy - 26);
+    ctx.lineTo(cx + 24, cy + 18);
+    ctx.stroke();
+
+    // 3. Boxy rounded torso (same 48x66 pill silhouette as drawCharacterSprite)
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(cx - 24, cy - 18, 48, 66, 10);
+    ctx.clip();
+
+    // Royal blue upper dress
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(cx - 24, cy - 18, 48, 36);
+
+    // Black high-neck collar band
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(cx - 24, cy - 18, 48, 9);
+
+    // Gold trim line
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(cx - 24, cy - 10, 48, 2);
+
+    // Aqua-cyan lower skirt band & white ruffle hem
+    ctx.fillStyle = '#67e8f9';
+    ctx.fillRect(cx - 24, cy + 18, 48, 22);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(cx - 24, cy + 40, 48, 8);
+
+    // Vertical dark-blue sash ribbon with gold tip on the right
+    ctx.fillStyle = '#1e3a8a';
+    ctx.fillRect(cx + 6, cy - 2, 9, 46);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(cx + 6, cy + 41, 9, 3);
+    ctx.restore();
+
+    // Simple chest bow + 4-point gold star brooch
+    ctx.fillStyle = '#2563eb';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 2);
+    ctx.lineTo(cx - 12, cy - 8);
+    ctx.lineTo(cx - 11, cy + 4);
+    ctx.closePath();
+    ctx.moveTo(cx, cy - 2);
+    ctx.lineTo(cx + 12, cy - 8);
+    ctx.lineTo(cx + 11, cy + 4);
+    ctx.closePath();
+    ctx.fill();
+    drawMiniStar(cx, cy - 2, 6, 2.2, '#facc15');
+
+    // 4. Triangular pink fox ears with dark tips & white inner triangles
+    ctx.fillStyle = '#e85a77';
+    ctx.beginPath();
+    ctx.moveTo(cx - 19, cy - 50);
+    ctx.lineTo(cx - 11, cy - 73);
+    ctx.lineTo(cx - 2, cy - 54);
+    ctx.moveTo(cx + 2, cy - 54);
+    ctx.lineTo(cx + 11, cy - 73);
+    ctx.lineTo(cx + 19, cy - 50);
+    ctx.fill();
+
+    // Dark brown ear tips
+    ctx.fillStyle = '#451a03';
+    ctx.beginPath();
+    ctx.moveTo(cx - 14, cy - 64);
+    ctx.lineTo(cx - 11, cy - 73);
+    ctx.lineTo(cx - 7, cy - 64);
+    ctx.moveTo(cx + 7, cy - 64);
+    ctx.lineTo(cx + 11, cy - 73);
+    ctx.lineTo(cx + 14, cy - 64);
+    ctx.fill();
+
+    // White inner ear triangles
+    ctx.fillStyle = '#fff1f2';
+    ctx.beginPath();
+    ctx.moveTo(cx - 15, cy - 52);
+    ctx.lineTo(cx - 11, cy - 63);
+    ctx.lineTo(cx - 6, cy - 54);
+    ctx.moveTo(cx + 6, cy - 54);
+    ctx.lineTo(cx + 11, cy - 63);
+    ctx.lineTo(cx + 15, cy - 52);
+    ctx.fill();
+
+    // 5. Round head (same r=20 at cy - 38 as drawCharacterSprite)
+    ctx.fillStyle = '#fff1eb';
+    ctx.beginPath();
+    ctx.arc(cx, cy - 38, 20, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Heterochromia eyes (red left, blue right)
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.arc(cx - 6.5, cy - 36, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#2563eb';
+    ctx.beginPath();
+    ctx.arc(cx + 6.5, cy - 36, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(cx - 7.5, cy - 37.5, 1.4, 1.4);
+    ctx.fillRect(cx + 5.5, cy - 37.5, 1.4, 1.4);
+
+    // Pink bangs cap + white hair streak + tiny gold star clips
+    ctx.fillStyle = '#e85a77';
+    ctx.beginPath();
+    ctx.arc(cx, cy - 41, 20, Math.PI * 1.02, Math.PI * 1.98);
+    ctx.lineTo(cx + 14, cy - 37);
+    ctx.lineTo(cx + 6, cy - 42);
+    ctx.lineTo(cx, cy - 34);
+    ctx.lineTo(cx - 6, cy - 42);
+    ctx.lineTo(cx - 14, cy - 37);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - 9, cy - 55);
+    ctx.lineTo(cx - 12, cy - 37);
+    ctx.stroke();
+
+    drawMiniStar(cx - 13, cy - 46, 3.3, 1.2, '#facc15');
+    drawMiniStar(cx + 11, cy - 46, 3.3, 1.2, '#facc15');
+
+    // Simple heart ahoge on top
+    ctx.strokeStyle = '#e85a77';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 58);
+    ctx.bezierCurveTo(cx - 6, cy - 68, cx + 1, cy - 68, cx + 1, cy - 61);
+    ctx.bezierCurveTo(cx + 1, cy - 68, cx + 8, cy - 66, cx + 2, cy - 58);
+    ctx.stroke();
+
+    // 6. Matching name tag pill (same position as drawCharacterSprite)
+    ctx.fillStyle = 'rgba(7, 13, 30, 0.84)';
+    ctx.fillRect(cx - 42, cy + 52, 84, 20);
+    ctx.fillStyle = '#fef3c7';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Kiichan', cx, cy + 66);
+    ctx.textAlign = 'left';
   }
 
   drawCharacterSprite(ctx, cx, cy, bodyColor, headColor, name, foxEars) {

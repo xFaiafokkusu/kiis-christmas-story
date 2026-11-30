@@ -28,7 +28,7 @@ export const DIALOGUES = {
     text: 'Henry? But he said he was just optimizing channel permissions! Why would we need a lockdown on Christmas Eve? Please help restore power to the Announcement Board!',
     firefoxNote: (state) =>
       state.loopCount > 1
-        ? `Welcome back to Loop ${state.loopCount}, player! Check your Journal (top HUD) for carried codes & items from past timelines.`
+        ? `Loop ${state.loopCount} active! Henry’s lockdown scrambled room layouts, item stashes, and security puzzles—explore fresh and check your Journal for carried codes!`
         : null,
   },
 
@@ -78,32 +78,68 @@ export const DIALOGUES = {
     text: 'STREAM SCHEDULE: Kiichan’s Holiday Extravaganza in 3 hours! Open channels: #memes-and-archive, #voice-lounge, and #stream-studio.',
   },
 
-  hub_rack_pickup: {
+  hub_cache_lights: {
     speaker: 'FAAC',
     portrait: '💡',
-    text: 'You gently unhook a strand of Festive Fairy Lights from the server rack without unplugging any live voice nodes.',
-    setFlags: { tookFairyLights: true },
+    text: 'Nice find! You unhook a strand of Festive Fairy Lights tucked away here. Combine them with a Broken Server Cable to restore #general power.',
     giveItem: 'festive_fairy_lights',
   },
 
-  hub_rack_done: {
-    speaker: 'FAAC',
-    portrait: '🎩',
-    text: 'The remaining fairy lights twinkle happily over the Discord racks.',
-  },
-
-  hub_cable_pickup: {
+  hub_cache_cable: {
     speaker: 'FAAC',
     portrait: '🔌',
-    text: 'You pull a Broken Server Cable out of the pixel snowdrift. Looks repairable with some festive fairy wiring.',
-    setFlags: { tookServerCable: true },
+    text: 'Aha! You pull a Broken Server Cable out of this spot. Pair it with Festive Fairy Lights in Crafting!',
     giveItem: 'broken_server_cable',
   },
 
-  hub_cable_done: {
+  hub_cache_bonus: {
+    speaker: 'FAAC',
+    portrait: '✨',
+    text: 'No wiring parts here, just a pocketful of loose holiday Stardust! Keep checking the other spots around #general.',
+    addStardust: 15,
+  },
+
+  hub_cache_empty: {
     speaker: 'FAAC',
     portrait: '🎩',
-    text: 'Only a snowy outline remains where the snapped cable sat.',
+    text: 'You already searched this spot clean.',
+  },
+
+  stash_found_vod: {
+    speaker: 'FAAC',
+    portrait: '📼',
+    text: 'Score! You discover an Old Stream VOD and a spare Holiday Ribbon tucked inside! Combine them in Crafting for Kiichan.',
+    giveItem: 'old_stream_vod',
+    onEnter: (state) => state.addItem('holiday_ribbon'),
+  },
+
+  stash_found_meme: {
+    speaker: 'FAAC',
+    portrait: '🖼️',
+    text: 'Hidden in the stash sits a pristine Rare Reaction Image! Pair it with your Stardust Pouch to craft an Underground Archive Pass.',
+    giveItem: 'rare_reaction_image',
+  },
+
+  stash_found_cocoa: {
+    speaker: 'FAAC',
+    portrait: '☕',
+    text: 'You uncover a steaming mug of Warm Cocoa and a Soft Blanket! Combine them to craft a Cozy Coaxing Kit.',
+    giveItem: 'warm_cocoa',
+    onEnter: (state) => state.addItem('soft_blanket'),
+  },
+
+  stash_found_bonus: {
+    speaker: 'FAAC',
+    portrait: '✨',
+    text: 'You spot a secret cache of Stardust and Fox Trust tucked neatly inside!',
+    addStardust: 20,
+    addFoxTrust: 5,
+  },
+
+  stash_empty: {
+    speaker: 'FAAC',
+    portrait: '🎩',
+    text: 'Nothing left in this stash—already cleared it out!',
   },
 
   statues_inspect_talk: {

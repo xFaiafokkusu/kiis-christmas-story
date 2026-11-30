@@ -1,3 +1,4 @@
+import { getHotspotBounds } from './RunRandomizer.js';
 import { SceneRenderer } from './SceneRenderer.js';
 
 const GUSTAVO_SCENES = new Set(['discord_hub', 'studio_locker', 'mod_sanctuary']);
@@ -61,14 +62,16 @@ export class SceneManager {
       this.audio.stopBackroomsLoop();
     }
 
-    // Roll dynamic Gustavo Easter egg behind server racks
-    if (!this.state.hasSecret('gustavo_spotted') && GUSTAVO_SCENES.has(sceneId)) {
-      const guaranteed = sceneId === 'studio_locker' || sceneId === 'mod_sanctuary';
-      if (guaranteed || Math.random() < 0.55) {
-        this.state.setFlag('gustavoPresentInScene', sceneId);
-      } else {
-        this.state.setFlag('gustavoPresentInScene', null);
-      }
+    // Roll dynamic Gustavo Easter egg behind server racks using this run's randomized spot
+    const targetGustavoScene = this.state.run?.layout?.gustavoScene || 'studio_locker';
+    if (!this.state.hasSecret('gustavo_spotted') && sceneId === targetGustavoScene) {
+      this.state.setFlag('gustavoPresentInScene', sceneId);
+    } else if (
+      !this.state.hasSecret('gustavo_spotted') &&
+      GUSTAVO_SCENES.has(sceneId) &&
+      Math.random() < 0.25
+    ) {
+      this.state.setFlag('gustavoPresentInScene', sceneId);
     } else {
       this.state.setFlag('gustavoPresentInScene', null);
     }
@@ -96,17 +99,23 @@ export class SceneManager {
 
     // Add dynamic Gustavo hotspot if present in this scene
     if (this.state.getFlag('gustavoPresentInScene') === this.activeScene.id) {
+      const gPos = this.state.run?.layout?.gustavoPos || {
+        x: 50,
+        y: 12,
+        width: 11,
+        height: 18,
+      };
       hotspots.push({
         id: 'gustavo_easter_egg',
-        label: 'Gustavo (Behind Rack)',
-        x: 84,
-        y: 34,
-        width: 10,
-        height: 24,
+        label: 'Gustavo (Peeking)',
+        x: gPos.x,
+        y: gPos.y,
+        width: gPos.width,
+        height: gPos.height,
         glitched: true,
         dialogueId: 'gustavo_encounter',
         faacInspect:
-          'FAAC: "Wait—is that Gustavo casually standing behind the server rack?! Inspect or talk to him before he vanishes!"',
+          'FAAC: "Wait—is that Gustavo casually peeking out from the shadows?! Inspect or talk to him before he vanishes!"',
       });
     }
 
@@ -115,21 +124,25 @@ export class SceneManager {
         continue;
       }
 
+      const bounds = getHotspotBounds(this.activeScene.id, hotspot, this.state);
+      const labelText =
+        typeof hotspot.label === 'function' ? hotspot.label(this.state) : hotspot.label;
+
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'hotspot';
       if (hotspot.glitched) {
         btn.classList.add('glitched-hotspot');
       }
-      btn.style.left = `${hotspot.x}%`;
-      btn.style.top = `${hotspot.y}%`;
-      btn.style.width = `${hotspot.width}%`;
-      btn.style.height = `${hotspot.height}%`;
-      btn.setAttribute('aria-label', hotspot.label);
+      btn.style.left = `${bounds.x}%`;
+      btn.style.top = `${bounds.y}%`;
+      btn.style.width = `${bounds.width}%`;
+      btn.style.height = `${bounds.height}%`;
+      btn.setAttribute('aria-label', labelText);
 
       const label = document.createElement('span');
       label.className = 'hotspot-label';
-      label.textContent = hotspot.label;
+      label.textContent = labelText;
       btn.appendChild(label);
 
       btn.addEventListener('click', () => {
@@ -151,12 +164,14 @@ export class SceneManager {
 
   triggerFaacInspect(hotspot) {
     if (!this.activeScene) return;
+    const labelText =
+      typeof hotspot.label === 'function' ? hotspot.label(this.state) : hotspot.label;
     const text =
       typeof hotspot.faacInspect === 'function'
         ? hotspot.faacInspect(this.state)
-        : hotspot.faacInspect || `FAAC: "That's ${hotspot.label}. Looks festive enough!"`;
+        : hotspot.faacInspect || `FAAC: "That's ${labelText}. Looks festive enough!"`;
     this.dialogue.showFaacInspect(
-      hotspot.label,
+      labelText,
       text,
       `${this.activeScene.id}:${hotspot.id}`
     );
@@ -181,9 +196,11 @@ export class SceneManager {
         return;
       }
 
+      const labelText =
+        typeof hotspot.label === 'function' ? hotspot.label(this.state) : hotspot.label;
       const itemName = this.items[selectedId]?.name || 'that item';
       this.dialogue.showQuickLine(
-        `FAAC: "Hmm, using ${itemName} on ${hotspot.label} doesn't seem to do anything here."`,
+        `FAAC: "Hmm, using ${itemName} on ${labelText} doesn't seem to do anything here."`,
         'FAAC',
         '🎩'
       );

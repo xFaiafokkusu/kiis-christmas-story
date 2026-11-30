@@ -1,13 +1,14 @@
+import { shuffle } from '../engine/RunRandomizer.js';
+
 /**
- * Discord Bot Override: 4x4 rotatable circuit conduit routing from [0,0] to [3,3]
- * without connecting into Henry's red Alert nodes.
+ * Discord Bot Override: procedurally generated 4x4 rotatable circuit conduit
+ * routing from [0,0] to [3,3] without connecting into Henry's red Alert nodes.
  */
 const DIR = { N: 1, E: 2, S: 4, W: 8 };
 
 const SHAPES = {
   straight: { mask: DIR.E | DIR.W, glyphs: ['─', '│', '─', '│'] },
   corner: { mask: DIR.S | DIR.E, glyphs: ['┌', '┐', '┘', '└'] },
-  cross: { mask: DIR.N | DIR.E | DIR.S | DIR.W, glyphs: ['┼', '┼', '┼', '┼'] },
 };
 
 function rotateMask(mask, rot) {
@@ -23,30 +24,71 @@ function rotateMask(mask, rot) {
   return m;
 }
 
+function generateSolvableCircuit() {
+  // Build a guaranteed non-self-intersecting path from (0,0) to (3,3)
+  const steps = shuffle(['E', 'E', 'E', 'S', 'S', 'S']);
+  const path = [{ r: 0, c: 0 }];
+  let cr = 0;
+  let cc = 0;
+  for (const s of steps) {
+    if (s === 'E') cc += 1;
+    else cr += 1;
+    path.push({ r: cr, c: cc });
+  }
+
+  const pathIndices = new Set(path.map((p) => p.r * 4 + p.c));
+  const cells = Array.from({ length: 16 }, () => ({
+    type: Math.random() < 0.45 ? 'straight' : 'corner',
+    rot: Math.floor(Math.random() * 4),
+  }));
+
+  for (let i = 0; i < path.length; i += 1) {
+    const cur = path[i];
+    const idx = cur.r * 4 + cur.c;
+    const prev = i > 0 ? path[i - 1] : null;
+    const next = i < path.length - 1 ? path[i + 1] : null;
+
+    let reqMask = 0;
+    const addDir = (other) => {
+      if (other.r < cur.r) reqMask |= DIR.N;
+      else if (other.r > cur.r) reqMask |= DIR.S;
+      else if (other.c > cur.c) reqMask |= DIR.E;
+      else if (other.c < cur.c) reqMask |= DIR.W;
+    };
+    if (prev) addDir(prev);
+    if (next) addDir(next);
+
+    const isStraight =
+      (reqMask === (DIR.N | DIR.S)) || (reqMask === (DIR.E | DIR.W));
+    const type = isStraight ? 'straight' : 'corner';
+    const solvedRot = [0, 1, 2, 3].find(
+      (r) => (rotateMask(SHAPES[type].mask, r) & reqMask) === reqMask
+    );
+    const wrongRots = [0, 1, 2, 3].filter((r) => r !== solvedRot);
+    const rot = wrongRots[Math.floor(Math.random() * wrongRots.length)];
+
+    cells[idx] = {
+      type,
+      rot,
+      start: idx === 0,
+      exit: idx === 15,
+    };
+  }
+
+  // Place 3-4 red Alert nodes strictly off the guaranteed solution path
+  const offPath = shuffle(
+    Array.from({ length: 16 }, (_, i) => i).filter((i) => !pathIndices.has(i))
+  );
+  const alertCount = Math.min(4, offPath.length);
+  for (let i = 0; i < alertCount; i += 1) {
+    cells[offPath[i]] = { alert: true };
+  }
+
+  return cells;
+}
+
 export function renderBotOverrideMinigame(container, { state, audio, toast, closeModal, refreshScene }) {
-  // Guaranteed solvable 4x4 layout:
-  // Path: (0,0)->(0,1)->(1,1)->(1,2)->(2,2)->(2,3)->(3,3)
-  const cells = [
-    { type: 'straight', rot: 1, start: true },
-    { type: 'corner', rot: 2 },
-    { alert: true },
-    { type: 'corner', rot: 0 },
-
-    { type: 'corner', rot: 1 },
-    { type: 'corner', rot: 0 },
-    { type: 'corner', rot: 3 },
-    { alert: true },
-
-    { type: 'straight', rot: 0 },
-    { alert: true },
-    { type: 'corner', rot: 1 },
-    { type: 'corner', rot: 2 },
-
-    { alert: true },
-    { type: 'straight', rot: 1 },
-    { type: 'straight', rot: 0 },
-    { type: 'corner', rot: 2, exit: true },
-  ];
+  const cells = generateSolvableCircuit();
 
   const getMask = (idx) => {
     const c = cells[idx];

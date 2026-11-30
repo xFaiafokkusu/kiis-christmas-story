@@ -1,9 +1,55 @@
+import { getExitDestination } from '../engine/RunRandomizer.js';
+
 /**
  * All 8 interconnected Discord/hybrid scenes, channel unlock gates,
  * percentage-positioned hotspots, and FAAC right-click inspection texts.
+ * Coordinates for randomized slots are resolved dynamically via RunRandomizer.js.
  */
 
 export const INITIAL_SCENE = 'discord_hub';
+
+const SCENE_LABELS = {
+  discord_hub: '#general',
+  meme_archive: '#memes-and-archive',
+  voice_lounge: '#voice-lounge',
+  studio_locker: '#stream-studio',
+};
+
+function interactHubCache(hotspotId, state, engine) {
+  const flag = `searched_${hotspotId}`;
+  if (state.getFlag(flag)) {
+    engine.dialogue.start('hub_cache_empty');
+    return;
+  }
+  state.setFlag(flag, true);
+  const reward = state.run?.layout?.hubCacheMap?.[hotspotId] || 'bonus_stardust';
+  if (reward === 'festive_fairy_lights') {
+    engine.dialogue.start('hub_cache_lights');
+  } else if (reward === 'broken_server_cable') {
+    engine.dialogue.start('hub_cache_cable');
+  } else {
+    engine.dialogue.start('hub_cache_bonus');
+  }
+}
+
+function interactWorldStash(hotspotId, state, engine) {
+  const flag = `searched_${hotspotId}`;
+  if (state.getFlag(flag)) {
+    engine.dialogue.start('stash_empty');
+    return;
+  }
+  state.setFlag(flag, true);
+  const reward = state.run?.layout?.worldStashMap?.[hotspotId] || 'stardust_bundle';
+  if (reward === 'vod_bundle') {
+    engine.dialogue.start('stash_found_vod');
+  } else if (reward === 'meme_bundle') {
+    engine.dialogue.start('stash_found_meme');
+  } else if (reward === 'cocoa_bundle') {
+    engine.dialogue.start('stash_found_cocoa');
+  } else {
+    engine.dialogue.start('stash_found_bonus');
+  }
+}
 
 export const SCENES = {
   discord_hub: {
@@ -16,10 +62,10 @@ export const SCENES = {
       {
         id: 'hub_kiichan',
         label: 'Kiichan',
-        x: 7,
+        x: 5,
         y: 44,
-        width: 14,
-        height: 40,
+        width: 13,
+        height: 36,
         getDialogueId: (state) => {
           if (state.getFlag('hubPowerRestored')) return 'kiichan_hub_powered';
           return 'kiichan_intro';
@@ -33,8 +79,8 @@ export const SCENES = {
       {
         id: 'hub_announcement_board',
         label: 'Announcement Board',
-        x: 25,
-        y: 18,
+        x: 22,
+        y: 16,
         width: 22,
         height: 32,
         getDialogueId: (state) =>
@@ -48,10 +94,10 @@ export const SCENES = {
       {
         id: 'hub_bq_grass_statues',
         label: 'BQ & sir Grass Statues',
-        x: 49,
-        y: 26,
-        width: 18,
-        height: 42,
+        x: 47,
+        y: 20,
+        width: 17,
+        height: 38,
         getDialogueId: () => 'statues_inspect_talk',
         faacInspect:
           'FAAC: "Solid gold statues of BQ & sir Grass—pillars of the old community. Legend says they channel the mythical Fox God role nobody has ever unlocked."',
@@ -59,34 +105,43 @@ export const SCENES = {
       {
         id: 'hub_server_rack',
         label: 'Fairy-Lit Server Rack',
-        x: 70,
-        y: 22,
+        x: 67,
+        y: 20,
         width: 13,
-        height: 44,
-        getDialogueId: (state) =>
-          state.getFlag('tookFairyLights') ? 'hub_rack_done' : 'hub_rack_pickup',
+        height: 42,
+        onInteract: (state, engine) => interactHubCache('hub_server_rack', state, engine),
         faacInspect:
-          'FAAC: "Someone wrapped festive fairy lights around live Discord routing blades. Cozy? Yes. OSHA-compliant? Absolutely not."',
+          'FAAC: "Someone stashed spare hardware around these Discord routing blades. Check all three hub spots—Henry scrambles where things land every lockdown."',
+      },
+      {
+        id: 'hub_gift_crate',
+        label: 'Holiday Supply Crate',
+        x: 83,
+        y: 28,
+        width: 13,
+        height: 22,
+        onInteract: (state, engine) => interactHubCache('hub_gift_crate', state, engine),
+        faacInspect:
+          'FAAC: "A festive parcel crate knocked sideways near the racks. Might hold fairy lights, a snapped cable, or spare Stardust!"',
       },
       {
         id: 'hub_cable_pile',
         label: 'Snowy Cable Pile',
-        x: 84,
-        y: 62,
-        width: 13,
-        height: 22,
-        getDialogueId: (state) =>
-          state.getFlag('tookServerCable') ? 'hub_cable_done' : 'hub_cable_pickup',
+        x: 83,
+        y: 56,
+        width: 14,
+        height: 21,
+        onInteract: (state, engine) => interactHubCache('hub_cable_pile', state, engine),
         faacInspect:
-          'FAAC: "A snapped Cat-6 cable half-buried in pixel snow. Pair it with something bright and conductive to jump-start the hub."',
+          'FAAC: "A snowdrift mound next to the router junction. Worth digging through for spare hub parts!"',
       },
       {
         id: 'hub_trapdoor',
         label: 'Lobby Trapdoor',
-        x: 31,
-        y: 66,
-        width: 15,
-        height: 18,
+        x: 39,
+        y: 63,
+        width: 14,
+        height: 15,
         glitched: true,
         onInteract: (state, engine) => {
           if (state.getFlag('trapdoorUnlocked')) {
@@ -102,41 +157,41 @@ export const SCENES = {
           }
         },
         faacInspect:
-          'FAAC: "Wait... a floor tile under #general is flickering with cyan code? Henry must have hidden a maintenance bypass hatch down there."',
+          'FAAC: "Wait... a floor tile under #general is sealed with an odd latch. Could be a maintenance bypass hatch."',
       },
       {
-        id: 'hub_to_memes',
-        label: 'Go to #memes-and-archive',
-        x: 1,
-        y: 82,
-        width: 24,
-        height: 14,
-        onInteract: (state, engine) => {
-          if (!state.getFlag('hubPowerRestored')) {
-            engine.dialogue.start('channel_locked_power');
-          } else {
-            engine.loadScene('meme_archive');
-          }
-        },
-        faacInspect:
-          'FAAC: "Stairs leading down to #memes-and-archive—aneno & grasshiro’s subterranean reaction vault."',
-      },
-      {
-        id: 'hub_to_voice',
-        label: 'Go to #voice-lounge',
-        x: 74,
-        y: 82,
+        id: 'hub_exit_left',
+        label: (state) => `Go to ${SCENE_LABELS[getExitDestination('discord_hub', 'left', state)]}`,
+        x: 2,
+        y: 83,
         width: 25,
-        height: 14,
+        height: 13,
         onInteract: (state, engine) => {
           if (!state.getFlag('hubPowerRestored')) {
             engine.dialogue.start('channel_locked_power');
           } else {
-            engine.loadScene('voice_lounge');
+            engine.loadScene(getExitDestination('discord_hub', 'left', state));
           }
         },
-        faacInspect:
-          'FAAC: "You can hear faint LoL soundboard clips drifting from #voice-lounge. bossman & gava are definitely awake."',
+        faacInspect: (state) =>
+          `FAAC: "Stairs leading over to ${SCENE_LABELS[getExitDestination('discord_hub', 'left', state)]}."`,
+      },
+      {
+        id: 'hub_exit_right',
+        label: (state) => `Go to ${SCENE_LABELS[getExitDestination('discord_hub', 'right', state)]}`,
+        x: 73,
+        y: 83,
+        width: 25,
+        height: 13,
+        onInteract: (state, engine) => {
+          if (!state.getFlag('hubPowerRestored')) {
+            engine.dialogue.start('channel_locked_power');
+          } else {
+            engine.loadScene(getExitDestination('discord_hub', 'right', state));
+          }
+        },
+        faacInspect: (state) =>
+          `FAAC: "Path leading directly to ${SCENE_LABELS[getExitDestination('discord_hub', 'right', state)]}."`,
       },
     ],
   },
@@ -151,10 +206,10 @@ export const SCENES = {
       {
         id: 'aneno_grasshiro_desk',
         label: 'aneno & grasshiro',
-        x: 10,
+        x: 8,
         y: 34,
-        width: 26,
-        height: 44,
+        width: 22,
+        height: 42,
         getDialogueId: () => 'aneno_grasshiro_talk',
         faacInspect:
           'FAAC: "grasshiro was an old head mod before the corporate reshuffle demoted him. Now he and aneno guard the finest reaction images in server history."',
@@ -162,9 +217,9 @@ export const SCENES = {
       {
         id: 'sans_kasako_stall',
         label: 'sans & kasako Stall',
-        x: 41,
-        y: 36,
-        width: 24,
+        x: 39,
+        y: 34,
+        width: 22,
         height: 42,
         getDialogueId: () => 'sans_kasako_talk',
         faacInspect:
@@ -172,37 +227,49 @@ export const SCENES = {
       },
       {
         id: 'archive_vod_shelf',
-        label: 'Vintage VOD & Ribbon Shelf',
+        label: 'Archival Shelf',
         x: 70,
-        y: 22,
+        y: 20,
         width: 22,
-        height: 36,
-        getDialogueId: (state) =>
-          state.getFlag('tookArchiveGiftParts') ? 'archive_shelf_empty' : 'archive_shelf_pickup',
+        height: 34,
+        onInteract: (state, engine) => interactWorldStash('archive_vod_shelf', state, engine),
         faacInspect:
-          'FAAC: "A VHS-styled backup of Kiichan’s very first Christmas stream! Tied neatly beside a spare holiday ribbon."',
+          'FAAC: "Shelves stuffed with stream backups and hidden stashes. Who knows what landed here this run!"',
       },
       {
         id: 'meme_crate',
-        label: 'Reaction Image Crate',
-        x: 72,
-        y: 62,
-        width: 20,
-        height: 22,
-        getDialogueId: (state) =>
-          state.getFlag('tookRareMeme') ? 'meme_crate_empty' : 'meme_crate_pickup',
+        label: 'Vault Storage Crate',
+        x: 70,
+        y: 58,
+        width: 22,
+        height: 20,
+        onInteract: (state, engine) => interactWorldStash('meme_crate', state, engine),
         faacInspect:
-          'FAAC: "Smug-fox reaction JPEGs compressed at 2009 quality. Worth their weight in Stardust down here."',
+          'FAAC: "A locked-down meme crate tucked under the archive shelf—worth rummaging through."',
       },
       {
         id: 'memes_back_hub',
-        label: 'Back to #general',
+        label: (state) => `Go to ${SCENE_LABELS[getExitDestination('meme_archive', 'back', state)]}`,
         x: 3,
         y: 83,
         width: 24,
         height: 13,
-        onInteract: (_state, engine) => engine.loadScene('discord_hub'),
-        faacInspect: 'FAAC: "Head back upstairs into the snowy town square of #general."',
+        onInteract: (state, engine) =>
+          engine.loadScene(getExitDestination('meme_archive', 'back', state)),
+        faacInspect: (state) =>
+          `FAAC: "Channel doorway connecting to ${SCENE_LABELS[getExitDestination('meme_archive', 'back', state)]}."`,
+      },
+      {
+        id: 'memes_side_exit',
+        label: (state) => `Go to ${SCENE_LABELS[getExitDestination('meme_archive', 'side', state)]}`,
+        x: 72,
+        y: 83,
+        width: 25,
+        height: 13,
+        onInteract: (state, engine) =>
+          engine.loadScene(getExitDestination('meme_archive', 'side', state)),
+        faacInspect: (state) =>
+          `FAAC: "Side corridor connecting to ${SCENE_LABELS[getExitDestination('meme_archive', 'side', state)]}."`,
       },
     ],
   },
@@ -217,10 +284,10 @@ export const SCENES = {
       {
         id: 'dj_bossman_gava',
         label: 'DJ bossman & gava',
-        x: 8,
-        y: 26,
-        width: 26,
-        height: 44,
+        x: 6,
+        y: 28,
+        width: 20,
+        height: 46,
         getDialogueId: () => 'bossman_gava_talk',
         faacInspect:
           'FAAC: "bossman keeps the Minecraft server humming on 20 TPS while gava casually cosplays the entire patch roster. They saw strange traffic entering the Mod Sanctuary."',
@@ -228,25 +295,24 @@ export const SCENES = {
       {
         id: 'tetrio_cabinet',
         label: 'TETR.IO Arcade Cabinet',
-        x: 38,
-        y: 30,
-        width: 17,
-        height: 44,
+        x: 29,
+        y: 28,
+        width: 20,
+        height: 46,
         getDialogueId: () => 'tetrio_cabinet_intro',
         faacInspect:
           'FAAC: "Striker & Vanity only respect raw stack speed. Clear 2 lines on this cabinet to print a verified TETR.IO High-Score Pass!"',
       },
       {
         id: 'lounge_snack_table',
-        label: 'Cocoa & Blanket Table',
-        x: 57,
-        y: 54,
-        width: 16,
-        height: 24,
-        getDialogueId: (state) =>
-          state.getFlag('tookCocoaBlanket') ? 'lounge_table_empty' : 'lounge_table_pickup',
+        label: 'Lounge Supply Table',
+        x: 52,
+        y: 46,
+        width: 20,
+        height: 28,
+        onInteract: (state, engine) => interactWorldStash('lounge_snack_table', state, engine),
         faacInspect:
-          'FAAC: "Steaming cocoa and a soft fox-embroidered blanket. Even the toughest enforcer mod has a weakness for warmth."',
+          'FAAC: "A snack-and-supply table in the corner of voice chat. Check what’s sitting on top!"',
       },
       {
         id: 'striker_vanity_gate',
@@ -271,24 +337,28 @@ export const SCENES = {
           'FAAC: "Striker—legendary editor of server slander videos—and Vanity, guardian of the velvet rope. Impress them with TETR.IO or a baffling disguise."',
       },
       {
-        id: 'voice_to_studio',
-        label: 'Go to #stream-studio',
-        x: 38,
-        y: 83,
-        width: 26,
-        height: 13,
-        onInteract: (_state, engine) => engine.loadScene('studio_locker'),
-        faacInspect: 'FAAC: "Connects straight into Kiichan’s broadcast lodge and Asset Locker."',
-      },
-      {
         id: 'voice_back_hub',
-        label: 'Back to #general',
-        x: 4,
+        label: (state) => `Go to ${SCENE_LABELS[getExitDestination('voice_lounge', 'back', state)]}`,
+        x: 3,
         y: 83,
         width: 24,
         height: 13,
-        onInteract: (_state, engine) => engine.loadScene('discord_hub'),
-        faacInspect: 'FAAC: "Step out of voice chat back into #general."',
+        onInteract: (state, engine) =>
+          engine.loadScene(getExitDestination('voice_lounge', 'back', state)),
+        faacInspect: (state) =>
+          `FAAC: "Channel doorway connecting to ${SCENE_LABELS[getExitDestination('voice_lounge', 'back', state)]}."`,
+      },
+      {
+        id: 'voice_to_studio',
+        label: (state) => `Go to ${SCENE_LABELS[getExitDestination('voice_lounge', 'side', state)]}`,
+        x: 37,
+        y: 83,
+        width: 27,
+        height: 13,
+        onInteract: (state, engine) =>
+          engine.loadScene(getExitDestination('voice_lounge', 'side', state)),
+        faacInspect: (state) =>
+          `FAAC: "Connects straight into ${SCENE_LABELS[getExitDestination('voice_lounge', 'side', state)]}."`,
       },
     ],
   },
@@ -303,21 +373,32 @@ export const SCENES = {
       {
         id: 'studio_lore_banners',
         label: 'Orlando & Kasako Lore Banners',
-        x: 7,
-        y: 16,
-        width: 21,
-        height: 36,
+        x: 5,
+        y: 15,
+        width: 20,
+        height: 34,
         getDialogueId: () => 'studio_banners_read',
         faacInspect:
           'FAAC: "Text banners crafted by Orlando and Kasako—preserving every inside joke from Kiichan’s streams in crisp ASCII."',
       },
       {
+        id: 'studio_supply_crate',
+        label: 'Studio Prop Locker',
+        x: 5,
+        y: 53,
+        width: 20,
+        height: 24,
+        onInteract: (state, engine) => interactWorldStash('studio_supply_crate', state, engine),
+        faacInspect:
+          'FAAC: "A festive wooden prop chest tucked below the lore banners. Always worth checking for supplies!"',
+      },
+      {
         id: 'stream_key_console',
         label: 'Stream Key Decryption Console',
-        x: 11,
-        y: 55,
-        width: 24,
-        height: 24,
+        x: 28,
+        y: 28,
+        width: 20,
+        height: 48,
         onInteract: (state, engine) => {
           if (state.getFlag('streamKeyDecrypted')) {
             engine.dialogue.start('stream_key_already_done');
@@ -334,10 +415,10 @@ export const SCENES = {
       {
         id: 'asset_locker_terminal',
         label: 'Asset Locker Terminal',
-        x: 41,
-        y: 30,
-        width: 24,
-        height: 44,
+        x: 51,
+        y: 28,
+        width: 20,
+        height: 48,
         onInteract: (state, engine) => {
           if (state.getFlag('assetLockerSorted')) {
             engine.dialogue.start('asset_locker_already_done');
@@ -351,10 +432,10 @@ export const SCENES = {
       {
         id: 'mod_bot_firewall',
         label: 'Automated Mod Bot Firewall',
-        x: 71,
+        x: 74,
         y: 28,
-        width: 22,
-        height: 46,
+        width: 20,
+        height: 48,
         onInteract: (state, engine) => {
           if (state.getFlag('botOverrideCleared')) {
             engine.dialogue.start('bot_firewall_cleared');
@@ -367,13 +448,27 @@ export const SCENES = {
       },
       {
         id: 'studio_back_voice',
-        label: 'Back to #voice-lounge',
-        x: 4,
+        label: (state) => `Go to ${SCENE_LABELS[getExitDestination('studio_locker', 'back', state)]}`,
+        x: 3,
         y: 83,
-        width: 26,
+        width: 25,
         height: 13,
-        onInteract: (_state, engine) => engine.loadScene('voice_lounge'),
-        faacInspect: 'FAAC: "Head back to #voice-lounge to check in with bossman & gava."',
+        onInteract: (state, engine) =>
+          engine.loadScene(getExitDestination('studio_locker', 'back', state)),
+        faacInspect: (state) =>
+          `FAAC: "Head through to ${SCENE_LABELS[getExitDestination('studio_locker', 'back', state)]}."`,
+      },
+      {
+        id: 'studio_to_hub',
+        label: (state) => `Go to ${SCENE_LABELS[getExitDestination('studio_locker', 'side', state)]}`,
+        x: 72,
+        y: 83,
+        width: 25,
+        height: 13,
+        onInteract: (state, engine) =>
+          engine.loadScene(getExitDestination('studio_locker', 'side', state)),
+        faacInspect: (state) =>
+          `FAAC: "Return link straight to ${SCENE_LABELS[getExitDestination('studio_locker', 'side', state)]}."`,
       },
     ],
   },
@@ -388,9 +483,9 @@ export const SCENES = {
       {
         id: 'miya_raeka_desk',
         label: 'Miya & Raeka (Lorekeepers)',
-        x: 7,
-        y: 36,
-        width: 23,
+        x: 6,
+        y: 34,
+        width: 21,
         height: 42,
         getDialogueId: () => 'miya_raeka_talk',
         faacInspect:
@@ -399,10 +494,10 @@ export const SCENES = {
       {
         id: 'orlando_nibarder_bench',
         label: 'Orlando & nibarder',
-        x: 33,
-        y: 44,
+        x: 30,
+        y: 34,
         width: 21,
-        height: 34,
+        height: 42,
         getDialogueId: () => 'orlando_nibarder_talk',
         faacInspect:
           'FAAC: "Orlando (Raeka’s manager and Kiichan lore scribe) and nibarder are frantically patching server infrastructure by hand."',
@@ -410,10 +505,10 @@ export const SCENES = {
       {
         id: 'faac_legacy_terminal',
         label: 'FAAC Legacy Terminal',
-        x: 57,
-        y: 24,
-        width: 17,
-        height: 44,
+        x: 54,
+        y: 22,
+        width: 21,
+        height: 42,
         glitched: true,
         getDialogueId: (state) => {
           if (state.loopCount >= 3 || state.hasItem('master_override_usb')) {
@@ -432,10 +527,10 @@ export const SCENES = {
       {
         id: 'glitched_floor_tile',
         label: 'Glitched Floor Tile',
-        x: 59,
-        y: 70,
-        width: 14,
-        height: 14,
+        x: 56,
+        y: 66,
+        width: 17,
+        height: 13,
         glitched: true,
         onInteract: (state, engine) => {
           const stats = state.getCompletionStats();
@@ -567,7 +662,7 @@ export const SCENES = {
       },
       {
         id: 'henry_console',
-        label: "Henry & Command Console",
+        label: 'Henry & Command Console',
         x: 52,
         y: 24,
         width: 34,
@@ -576,7 +671,11 @@ export const SCENES = {
           if (state.getFlag('serverOverrideComplete') && state.getFlag('seedAllied')) {
             return 'henry_run3_climax';
           }
-          if (state.getFlag('usedTrapdoorShortcut') || state.loopCount >= 2 || state.hasEnding('ending_a')) {
+          if (
+            state.getFlag('usedTrapdoorShortcut') ||
+            state.loopCount >= 2 ||
+            state.hasEnding('ending_a')
+          ) {
             return 'henry_run2_climax';
           }
           return 'henry_run1_deflection';

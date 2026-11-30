@@ -386,26 +386,46 @@ export class ModalsManager {
     const shop = SHOPS[shopId];
     if (!shop) return;
 
+    const discountedId = this.state.run?.layout?.shopDiscount?.[shopId];
+    const order = this.state.run?.layout?.shopOrder?.[shopId];
+    const orderedOffers = order
+      ? order
+          .map((id) => shop.offers.find((o) => o.id === id))
+          .filter(Boolean)
+          .concat(shop.offers.filter((o) => !order.includes(o.id)))
+      : shop.offers;
+
+    const getEffectiveCost = (offer) => {
+      if (offer.costType === 'stardust' && offer.id === discountedId) {
+        return Math.max(5, offer.cost - 5);
+      }
+      return offer.cost;
+    };
+
     this.open(shop.title, (body) => {
       const render = () => {
         body.innerHTML = `
           <p style="margin-top:0;color:#cbd5e1;">${shop.description}</p>
           <div class="shop-list">
-            ${shop.offers
+            ${orderedOffers
               .map((offer) => {
                 let costLabel = '';
                 let canAfford = false;
                 let owned = false;
+                const price = getEffectiveCost(offer);
+                const isSale = offer.costType === 'stardust' && offer.id === discountedId;
 
                 if (offer.giveItem && this.state.hasItem(offer.giveItem)) owned = true;
                 if (offer.giveCard && this.state.hasCard(offer.giveCard)) owned = true;
 
                 if (offer.costType === 'stardust') {
-                  costLabel = `${offer.cost} ✨ Stardust`;
-                  canAfford = this.state.stardust >= offer.cost;
+                  costLabel = isSale
+                    ? `<span style="color:#34d399;">SALE ${price} ✨</span> <s style="color:#64748b;">${offer.cost}</s>`
+                    : `${price} ✨ Stardust`;
+                  canAfford = this.state.stardust >= price;
                 } else if (offer.costType === 'foxTrust') {
-                  costLabel = `${offer.cost} 🦊 Fox Trust`;
-                  canAfford = this.state.foxTrust >= offer.cost;
+                  costLabel = `${price} 🦊 Fox Trust`;
+                  canAfford = this.state.foxTrust >= price;
                 } else if (offer.costType === 'item') {
                   const req = ITEMS[offer.costItem];
                   costLabel = `${req.icon} ${req.name}`;
@@ -430,9 +450,10 @@ export class ModalsManager {
           btn.addEventListener('click', () => {
             const offer = shop.offers.find((o) => o.id === btn.dataset.id);
             if (!offer) return;
+            const price = getEffectiveCost(offer);
 
-            if (offer.costType === 'stardust' && !this.state.spendStardust(offer.cost)) return;
-            if (offer.costType === 'foxTrust' && !this.state.spendFoxTrust(offer.cost)) return;
+            if (offer.costType === 'stardust' && !this.state.spendStardust(price)) return;
+            if (offer.costType === 'foxTrust' && !this.state.spendFoxTrust(price)) return;
             if (offer.costType === 'item' && !this.state.removeItem(offer.costItem)) return;
 
             if (offer.giveItem) this.state.addItem(offer.giveItem);

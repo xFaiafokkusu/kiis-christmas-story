@@ -1,36 +1,93 @@
+import { shuffle } from '../engine/RunRandomizer.js';
+
 /**
  * Voice Lounge Minigames:
- *  1) DJ bossman & gava's League & Community Trivia Quiz + Soundboard
+ *  1) DJ bossman & gava's Randomized League & Community Trivia Quiz + Soundboard
  *  2) Playable TETR.IO Mini-Sprint to unlock Striker & Vanity's Gate Pass
  */
 
+const TRIVIA_POOL = [
+  {
+    q: 'What does bossman famously keep running smoothly for the community?',
+    options: ['A Minecraft server', 'A toaster factory', 'A corporate spreadsheet'],
+    correct: 0,
+  },
+  {
+    q: 'In League of Legends, what neutral objective spawns in the river pit at 20:00?',
+    options: ['Baron Nashor', 'Snowman Scuttle', 'Gustavo Dragon'],
+    correct: 0,
+  },
+  {
+    q: 'What does the server’s infamous "Three Legs" moderation system represent?',
+    options: [
+      'Three strike lifelines before a permanent ban',
+      'Three dance emotes in #voice-lounge',
+      'Three extra monitors for Henry',
+    ],
+    correct: 0,
+  },
+  {
+    q: 'Which mythic Discord activity role did no user ever actually achieve?',
+    options: ['Supreme Mod', 'Fox God', 'VIP DJ'],
+    correct: 1,
+  },
+  {
+    q: 'Who are the two legendary community pillars immortalized as golden statues in #general?',
+    options: ['BQ & sir Grass', 'sans & kasako', 'Orlando & nibarder'],
+    correct: 0,
+  },
+  {
+    q: 'What is gava well known for in the community alongside co-hosting the Voice Lounge?',
+    options: ['Cosplaying', 'Mining obsidian IRL', 'Deleting patch notes'],
+    correct: 0,
+  },
+  {
+    q: 'Who used to create short "server slander" meme videos and now guards the Sanctuary gate?',
+    options: ['Striker', 'Henry', 'Seed'],
+    correct: 0,
+  },
+  {
+    q: 'In League of Legends, what spell lets champions blink a short distance across walls?',
+    options: ['Flash', 'Ignite', 'Teleport'],
+    correct: 0,
+  },
+  {
+    q: 'Which two lorekeepers guard the #mod-sanctuary archival terminals?',
+    options: ['Miya & Raeka', 'aneno & grasshiro', 'bossman & gava'],
+    correct: 0,
+  },
+  {
+    q: 'Who serves as Raeka’s manager and writes descriptive lore logs for Kiichan?',
+    options: ['Orlando', 'Striker', 'Henry'],
+    correct: 0,
+  },
+  {
+    q: 'Which shadowy background meme occasionally peeks out from behind server racks?',
+    options: ['Gustavo', 'Baron', 'Teemo'],
+    correct: 0,
+  },
+  {
+    q: 'In League of Legends, how many players are on each standard Summoner’s Rift team?',
+    options: ['5 players', '4 players', '6 players'],
+    correct: 0,
+  },
+];
+
 export function renderVoiceTrivia(container, { state, audio, toast, closeModal, refreshScene }) {
-  const questions = [
-    {
-      q: 'What does bossman famously keep running smoothly for the community?',
-      options: ['A Minecraft server', 'A toaster factory', 'A corporate spreadsheet'],
-      correct: 0,
-    },
-    {
-      q: 'In League of Legends, what neutral objective spawns in the river pit at 20:00?',
-      options: ['Baron Nashor', 'Snowman Scuttle', 'Gustavo Dragon'],
-      correct: 0,
-    },
-    {
-      q: 'What does the server’s infamous "Three Legs" moderation system represent?',
-      options: [
-        'Three strike lifelines before a permanent ban',
-        'Three dance emotes in #voice-lounge',
-        'Three extra monitors for Henry',
-      ],
-      correct: 0,
-    },
-    {
-      q: 'Which mythic Discord activity role did no user ever actually achieve?',
-      options: ['Supreme Mod', 'Fox God', 'VIP DJ'],
-      correct: 1,
-    },
-  ];
+  const buildQuestions = () =>
+    shuffle(TRIVIA_POOL)
+      .slice(0, 4)
+      .map((item) => {
+        const correctText = item.options[item.correct];
+        const shuffledOptions = shuffle(item.options);
+        return {
+          q: item.q,
+          options: shuffledOptions,
+          correct: shuffledOptions.indexOf(correctText),
+        };
+      });
+
+  let questions = buildQuestions();
 
   let qIdx = 0;
   let score = 0;
@@ -109,6 +166,7 @@ export function renderVoiceTrivia(container, { state, audio, toast, closeModal, 
     container.querySelector('#trivia-retry')?.addEventListener('click', () => {
       qIdx = 0;
       score = 0;
+      questions = buildQuestions();
       renderQuestion();
     });
     container.querySelector('#trivia-done').addEventListener('click', () => {
@@ -134,7 +192,22 @@ export function renderTetrioSprint(container, { state, audio, toast, closeModal,
     { shape: [[1, 1, 0], [0, 1, 1]], color: '#ef4444' },
   ];
 
-  let board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+  const buildBoard = () => {
+    const b = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+    const garbageRows = Math.min(2, Math.max(0, (state.loopCount || 1) - 1));
+    for (let i = 0; i < garbageRows; i += 1) {
+      const r = ROWS - 1 - i;
+      const holes = new Set(shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 3));
+      for (let c = 0; c < COLS; c += 1) {
+        if (!holes.has(c)) {
+          b[r][c] = '#475569';
+        }
+      }
+    }
+    return b;
+  };
+
+  let board = buildBoard();
   let bag = [];
   let lines = 0;
   let score = 0;
@@ -386,7 +459,7 @@ export function renderTetrioSprint(container, { state, audio, toast, closeModal,
   };
 
   const resetSprint = () => {
-    board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+    board = buildBoard();
     bag = [];
     lines = 0;
     score = 0;

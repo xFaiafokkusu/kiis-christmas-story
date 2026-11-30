@@ -3,27 +3,39 @@
  */
 
 export function renderServerOverride(container, { state, audio, toast, closeModal, refreshScene }) {
-  const targets = [72, 48, 86];
-  const sliders = [40, 20, 50];
-  const nodes = { grasshiro: false, bossman: false, miya: false };
+  const cfg = state.run?.layout?.overrideConfig || {
+    targets: [72, 48, 86],
+    requiredSigners: ['grasshiro', 'bossman', 'Miya'],
+    candidateSigners: ['grasshiro', 'bossman', 'Miya', 'Raeka', 'Orlando'],
+  };
+  const targets = cfg.targets;
+  const requiredSet = new Set(cfg.requiredSigners);
+  const sliders = [50, 50, 50];
+  const nodes = {};
+  cfg.candidateSigners.forEach((name) => {
+    nodes[name] = false;
+  });
 
   container.innerHTML = `
     <div class="minigame-wrap">
       <div class="panel-card">
         <strong>Phase 1 — Signal Triangulation</strong>
-        <span style="color:#94a3b8;">Align all 3 channel phases within ±5° (#general: 72°, #voice-lounge: 48°, #mod-sanctuary: 86°).</span>
-        <label>#general (<span id="ov-v0">40</span>°): <input id="ov-s0" type="range" min="0" max="100" value="40" style="width:100%" /></label>
-        <label>#voice-lounge (<span id="ov-v1">20</span>°): <input id="ov-s1" type="range" min="0" max="100" value="20" style="width:100%" /></label>
+        <span style="color:#94a3b8;">Align all 3 channel phases within ±5° (#general: ${targets[0]}°, #voice-lounge: ${targets[1]}°, #mod-sanctuary: ${targets[2]}°).</span>
+        <label>#general (<span id="ov-v0">50</span>°): <input id="ov-s0" type="range" min="0" max="100" value="50" style="width:100%" /></label>
+        <label>#voice-lounge (<span id="ov-v1">50</span>°): <input id="ov-s1" type="range" min="0" max="100" value="50" style="width:100%" /></label>
         <label>#mod-sanctuary (<span id="ov-v2">50</span>°): <input id="ov-s2" type="range" min="0" max="100" value="50" style="width:100%" /></label>
       </div>
 
       <div class="panel-card">
         <strong>Phase 2 — Decentralized Node Handshake</strong>
-        <span style="color:#94a3b8;">Authorize all 3 veteran community signers simultaneously:</span>
+        <span style="color:#94a3b8;">Authorize ONLY the 3 active community signers for this run: <strong>${cfg.requiredSigners.join(', ')}</strong></span>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn-secondary ov-node" data-node="grasshiro">Auth: grasshiro</button>
-          <button type="button" class="btn-secondary ov-node" data-node="bossman">Auth: bossman</button>
-          <button type="button" class="btn-secondary ov-node" data-node="miya">Auth: Miya</button>
+          ${cfg.candidateSigners
+            .map(
+              (name) =>
+                `<button type="button" class="btn-secondary ov-node" data-node="${name}">Auth: ${name}</button>`
+            )
+            .join('')}
         </div>
       </div>
 
@@ -63,19 +75,22 @@ export function renderServerOverride(container, { state, audio, toast, closeModa
   const statusEl = container.querySelector('#ov-status');
   container.querySelector('#ov-execute').addEventListener('click', () => {
     const p1 = sliders.every((val, i) => Math.abs(val - targets[i]) <= 5);
-    const p2 = Object.values(nodes).every(Boolean);
+    const activeSigners = Object.keys(nodes).filter((k) => nodes[k]);
+    const p2 =
+      activeSigners.length === requiredSet.size &&
+      activeSigners.every((k) => requiredSet.has(k));
     const code = container.querySelector('#ov-code').value.trim().toUpperCase();
     const p3 = state.hasItem('master_override_usb') && code === 'FAAC-1998-ORIG';
 
     if (!p1) {
       audio.playLegLost();
-      statusEl.textContent = 'Phase 1 failed: Align waveforms within ±5° of 72°, 48°, 86°.';
+      statusEl.textContent = `Phase 1 failed: Align waveforms within ±5° of ${targets[0]}°, ${targets[1]}°, ${targets[2]}°.`;
       statusEl.style.color = '#fda4af';
       return;
     }
     if (!p2) {
       audio.playLegLost();
-      statusEl.textContent = 'Phase 2 failed: Enable all 3 decentralized community nodes.';
+      statusEl.textContent = `Phase 2 failed: Enable ONLY ${cfg.requiredSigners.join(', ')}.`;
       statusEl.style.color = '#fda4af';
       return;
     }

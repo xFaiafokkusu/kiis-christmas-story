@@ -1,32 +1,33 @@
 /**
- * Stream Key Decryption: match Kiichan's 3-band voice frequency curve before timeout.
+ * Stream Key Decryption: match Kiichan's randomized 3-band voice frequency curve before timeout.
  */
 export function renderStreamKeyMinigame(container, { state, audio, toast, closeModal, refreshScene }) {
-  const target = [68, 42, 81];
-  const values = [30, 75, 25];
+  const target = state.run?.layout?.streamKeyTargets || [68, 42, 81];
+  const initial = state.run?.layout?.streamKeyInitial || [30, 75, 25];
+  const values = [...initial];
   let timeLeft = 45;
   let timerId = null;
 
   container.innerHTML = `
     <div class="minigame-wrap">
       <div class="minigame-bar">
-        <span>Match Kiichan's 3 voice frequency bands within ±6 Hz.</span>
+        <span>Tune the cyan wave to match Kiichan's gold frequency curve across all 3 bands.</span>
         <strong id="sk-timer">Time: 45s</strong>
       </div>
       <canvas id="sk-canvas" width="680" height="170" style="width:100%;background:#070c18;border:1px solid #38bdf8;border-radius:8px;"></canvas>
       <div class="panel-card">
-        <label>Low Warmth (<span id="sk-v0">30</span> Hz / Target ${target[0]}):
+        <label>Low Warmth (<span id="sk-v0">${values[0]}</span> Hz — <span id="sk-b0">Tuning...</span>):
           <input id="sk-s0" type="range" min="10" max="100" value="${values[0]}" style="width:100%" />
         </label>
-        <label>Mid Clarity (<span id="sk-v1">75</span> Hz / Target ${target[1]}):
+        <label>Mid Clarity (<span id="sk-v1">${values[1]}</span> Hz — <span id="sk-b1">Tuning...</span>):
           <input id="sk-s1" type="range" min="10" max="100" value="${values[1]}" style="width:100%" />
         </label>
-        <label>High Sparkle (<span id="sk-v2">25</span> Hz / Target ${target[2]}):
+        <label>High Sparkle (<span id="sk-v2">${values[2]}</span> Hz — <span id="sk-b2">Tuning...</span>):
           <input id="sk-s2" type="range" min="10" max="100" value="${values[2]}" style="width:100%" />
         </label>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-        <span id="sk-status" style="color:#94a3b8;">Adjust all 3 sliders to lock waveform.</span>
+        <span id="sk-status" style="color:#94a3b8;">Adjust all 3 sliders until every band locks.</span>
         <button id="sk-lock" type="button" class="btn-primary">Lock Stream Key</button>
       </div>
     </div>
@@ -38,13 +39,33 @@ export function renderStreamKeyMinigame(container, { state, audio, toast, closeM
   const statusEl = container.querySelector('#sk-status');
   const lockBtn = container.querySelector('#sk-lock');
 
+  const isBandLocked = (idx) => Math.abs(values[idx] - target[idx]) <= 6;
+  const isAligned = () => [0, 1, 2].every((idx) => isBandLocked(idx));
+
+  const updateBadges = () => {
+    [0, 1, 2].forEach((idx) => {
+      const badge = container.querySelector(`#sk-b${idx}`);
+      const diff = Math.abs(values[idx] - target[idx]);
+      if (diff <= 6) {
+        badge.textContent = 'LOCKED';
+        badge.style.color = '#34d399';
+      } else if (diff <= 16) {
+        badge.textContent = 'WARM';
+        badge.style.color = '#fde047';
+      } else {
+        badge.textContent = 'COLD';
+        badge.style.color = '#94a3b8';
+      }
+    });
+  };
+
   const drawWaves = () => {
     const w = canvas.width;
     const h = canvas.height;
     ctx.clearRect(0, 0, w, h);
 
     // Target wave (gold dashed)
-    ctx.strokeStyle = 'rgba(244, 201, 93, 0.75)';
+    ctx.strokeStyle = 'rgba(244, 201, 93, 0.78)';
     ctx.lineWidth = 2;
     ctx.setLineDash([6, 4]);
     ctx.beginPath();
@@ -78,9 +99,6 @@ export function renderStreamKeyMinigame(container, { state, audio, toast, closeM
     ctx.stroke();
   };
 
-  const isAligned = () =>
-    values.every((val, idx) => Math.abs(val - target[idx]) <= 6);
-
   [0, 1, 2].forEach((idx) => {
     const slider = container.querySelector(`#sk-s${idx}`);
     const label = container.querySelector(`#sk-v${idx}`);
@@ -88,11 +106,12 @@ export function renderStreamKeyMinigame(container, { state, audio, toast, closeM
       values[idx] = Number(slider.value);
       label.textContent = String(values[idx]);
       drawWaves();
+      updateBadges();
       if (isAligned()) {
         statusEl.textContent = 'Resonance locked! Click "Lock Stream Key"!';
         statusEl.style.color = '#34d399';
       } else {
-        statusEl.textContent = 'Keep tuning the cyan wave to match the gold curve.';
+        statusEl.textContent = 'Keep tuning until all 3 bands show LOCKED.';
         statusEl.style.color = '#94a3b8';
       }
     });
@@ -101,7 +120,7 @@ export function renderStreamKeyMinigame(container, { state, audio, toast, closeM
   lockBtn.addEventListener('click', () => {
     if (!isAligned()) {
       audio.playLegLost();
-      statusEl.textContent = 'Bands out of tolerance! Align within ±6 Hz of each target.';
+      statusEl.textContent = 'Bands out of tolerance! Align every band to LOCKED.';
       statusEl.style.color = '#fda4af';
       return;
     }
@@ -119,16 +138,15 @@ export function renderStreamKeyMinigame(container, { state, audio, toast, closeM
     timeLeft -= 1;
     timerEl.textContent = `Time: ${timeLeft}s`;
     if (timeLeft <= 0) {
-      window.clearInterval(timerId);
-      timerId = null;
+      timeLeft = 45;
       audio.playLegLost();
       statusEl.textContent = 'Server timeout! Resetting timer so you can try again.';
       statusEl.style.color = '#fda4af';
-      timeLeft = 45;
     }
   }, 1000);
 
   drawWaves();
+  updateBadges();
 
   return () => {
     if (timerId !== null) window.clearInterval(timerId);

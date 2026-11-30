@@ -1,3 +1,5 @@
+import { generateRunLayout } from './RunRandomizer.js';
+
 const STORAGE_KEY = 'kiichan_christmas_crisis_v1';
 
 const REQUIRED_ENDINGS = ['ending_a', 'ending_b', 'ending_c'];
@@ -20,13 +22,14 @@ export class GameState {
     this.onChange = onChange || (() => {});
     this.onTimeoutBan = onTimeoutBan || (() => {});
 
-    this.run = this.createFreshRun();
     this.meta = this.createFreshMeta();
+    this.run = this.createFreshRun();
   }
 
   createFreshRun() {
     return {
       currentScene: this.initialScene,
+      visitedScenes: [this.initialScene],
       inventory: [],
       selectedItem: null,
       equippedCosmetic: null,
@@ -34,6 +37,7 @@ export class GameState {
       stardust: 30,
       foxTrust: 10,
       flags: {},
+      layout: generateRunLayout(this.meta?.loopCount || 1),
     };
   }
 
@@ -150,6 +154,12 @@ export class GameState {
 
   setScene(sceneId) {
     this.run.currentScene = sceneId;
+    if (!Array.isArray(this.run.visitedScenes)) {
+      this.run.visitedScenes = [this.initialScene];
+    }
+    if (!this.run.visitedScenes.includes(sceneId)) {
+      this.run.visitedScenes.push(sceneId);
+    }
     this.run.selectedItem = null;
     this.save();
     this.onChange();
@@ -371,14 +381,6 @@ export class GameState {
       const parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object') return false;
 
-      if (parsed.run && typeof parsed.run === 'object') {
-        this.run = {
-          ...this.createFreshRun(),
-          ...parsed.run,
-          inventory: Array.isArray(parsed.run.inventory) ? parsed.run.inventory : [],
-          flags: parsed.run.flags && typeof parsed.run.flags === 'object' ? parsed.run.flags : {},
-        };
-      }
       if (parsed.meta && typeof parsed.meta === 'object') {
         this.meta = {
           ...this.createFreshMeta(),
@@ -389,6 +391,27 @@ export class GameState {
           discoveredCards: Array.isArray(parsed.meta.discoveredCards) ? parsed.meta.discoveredCards : [],
           secretsFound: Array.isArray(parsed.meta.secretsFound) ? parsed.meta.secretsFound : [],
           inspectedObjects: Array.isArray(parsed.meta.inspectedObjects) ? parsed.meta.inspectedObjects : [],
+        };
+      }
+      if (parsed.run && typeof parsed.run === 'object') {
+        const fresh = this.createFreshRun();
+        this.run = {
+          ...fresh,
+          ...parsed.run,
+          inventory: Array.isArray(parsed.run.inventory) ? parsed.run.inventory : [],
+          visitedScenes: Array.isArray(parsed.run.visitedScenes)
+            ? parsed.run.visitedScenes
+            : [parsed.run.currentScene || this.initialScene],
+          flags: parsed.run.flags && typeof parsed.run.flags === 'object' ? parsed.run.flags : {},
+          layout:
+            parsed.run.layout &&
+            parsed.run.layout.hubCacheMap &&
+            parsed.run.layout.worldStashMap &&
+            parsed.run.layout.roomSlotOrder &&
+            parsed.run.layout.hubExits &&
+            parsed.run.layout.overrideConfig
+              ? parsed.run.layout
+              : fresh.layout,
         };
       }
       return true;

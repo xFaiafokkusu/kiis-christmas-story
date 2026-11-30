@@ -1,3 +1,48 @@
+const KIICHAN_PORTRAIT_SVG = `
+<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <linearGradient id="kiiHair" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e85a77"/>
+      <stop offset="65%" stop-color="#c026d3"/>
+      <stop offset="100%" stop-color="#6d28d9"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="8" fill="#1e293b"/>
+  <!-- Back hair -->
+  <path d="M14 26 Q8 46 12 64 L52 64 Q56 46 50 26 Z" fill="url(#kiiHair)"/>
+  <!-- Fox ears -->
+  <polygon points="15,24 17,4 27,18" fill="#e85a77"/>
+  <polygon points="17,11 17,4 21,11" fill="#451a03"/>
+  <polygon points="18,22 19,11 24,18" fill="#fff1f2"/>
+  <polygon points="49,24 47,4 37,18" fill="#e85a77"/>
+  <polygon points="47,11 47,4 43,11" fill="#451a03"/>
+  <polygon points="46,22 45,11 40,18" fill="#fff1f2"/>
+  <!-- Heart ahoge -->
+  <path d="M32 14 C27 6 33 6 33 11 C33 6 39 8 34 14" fill="none" stroke="#e85a77" stroke-width="2" stroke-linecap="round"/>
+  <!-- Black collar & blue dress + bow -->
+  <rect x="26" y="42" width="12" height="10" fill="#111827"/>
+  <path d="M18 50 L46 50 L50 64 L14 64 Z" fill="#1d4ed8" stroke="#f59e0b" stroke-width="1.5"/>
+  <polygon points="32,54 20,48 21,60" fill="#2563eb"/>
+  <polygon points="32,54 44,48 43,60" fill="#2563eb"/>
+  <polygon points="32,49 34,53 38,54 34,55 32,59 30,55 26,54 30,53" fill="#facc15"/>
+  <!-- Face -->
+  <circle cx="32" cy="29" r="14" fill="#fff1eb"/>
+  <circle cx="23" cy="33" r="2.6" fill="#f472b6" opacity="0.35"/>
+  <circle cx="41" cy="33" r="2.6" fill="#f472b6" opacity="0.35"/>
+  <!-- Heterochromia eyes (red left, blue right) -->
+  <circle cx="26" cy="30" r="3" fill="#dc2626"/>
+  <circle cx="38" cy="30" r="3" fill="#2563eb"/>
+  <circle cx="25" cy="29" r="1" fill="#ffffff"/>
+  <circle cx="37" cy="29" r="1" fill="#ffffff"/>
+  <path d="M30 36 Q32 38 34 36" fill="none" stroke="#be123c" stroke-width="1.2" stroke-linecap="round"/>
+  <!-- Front pink bangs, white strand, gold star hairpins -->
+  <path d="M17 28 Q18 14 32 14 Q46 14 47 28 L42 22 L37 26 L32 19 L27 26 L22 22 Z" fill="#e85a77"/>
+  <path d="M24 16 Q20 22 21 29" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+  <polygon points="22,19 23,21 25,22 23,23 22,25 21,23 19,22 21,21" fill="#facc15"/>
+  <polygon points="41,19 42,21 44,22 42,23 41,25 40,23 38,22 40,21" fill="#facc15"/>
+</svg>
+`;
+
 /**
  * Handles typewriter dialogue trees, FAAC right-click inspections,
  * and glitched Firefox 4th-wall meta pop-ups.
@@ -125,7 +170,11 @@ export class DialogueManager {
 
     this.el.box.classList.remove('hidden');
     this.el.speaker.textContent = node.speaker || 'Narrator';
-    this.el.portrait.textContent = node.portrait || '🦊';
+    if ((node.speaker || '').startsWith('Kiichan') || node.portrait === 'kiichan') {
+      this.el.portrait.innerHTML = KIICHAN_PORTRAIT_SVG;
+    } else {
+      this.el.portrait.textContent = node.portrait || '🦊';
+    }
     this.el.choices.innerHTML = '';
     this.el.choices.classList.add('hidden');
     this.el.continueHint.classList.add('hidden');

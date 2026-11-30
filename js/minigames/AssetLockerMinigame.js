@@ -1,38 +1,80 @@
+import { shuffle } from '../engine/RunRandomizer.js';
+
 /**
- * Asset Locker Sorting: time-attack categorizing of corrupt holiday files
- * into Overlays, Emotes, or Lore Logs using FAAC meta-tags.
+ * Asset Locker Sorting: randomized time-attack categorizing of holiday files
+ * into Overlays, Emotes, or Lore Logs.
  */
+const FILE_POOL = [
+  { name: 'snowfall_frame_v4.png', tag: '[OVERLAY]', target: 'Overlays' },
+  { name: 'festive_border_gold.svg', tag: '[OVERLAY]', target: 'Overlays' },
+  { name: 'cozy_chat_box_frame.png', tag: '[OVERLAY]', target: 'Overlays' },
+  { name: 'holiday_cam_mask.svg', tag: '[OVERLAY]', target: 'Overlays' },
+  { name: 'xmas_snow_vignette.png', tag: '[OVERLAY]', target: 'Overlays' },
+  { name: 'stream_starting_soon.svg', tag: '[OVERLAY]', target: 'Overlays' },
+
+  { name: 'kii_smug_fox.webp', tag: '[EMOTE]', target: 'Emotes' },
+  { name: 'gustavo_stare_64.gif', tag: '[EMOTE]', target: 'Emotes' },
+  { name: 'faac_sip_tea.webp', tag: '[EMOTE]', target: 'Emotes' },
+  { name: 'seed_armor_bonk.gif', tag: '[EMOTE]', target: 'Emotes' },
+  { name: 'raeka_dragon_wave.webp', tag: '[EMOTE]', target: 'Emotes' },
+  { name: 'striker_slander_pog.gif', tag: '[EMOTE]', target: 'Emotes' },
+
+  { name: 'orlando_stream_log.txt', tag: '[LORE]', target: 'Lore Logs' },
+  { name: 'kasako_friend_notes.md', tag: '[LORE]', target: 'Lore Logs' },
+  { name: 'grasshiro_mod_history.txt', tag: '[LORE]', target: 'Lore Logs' },
+  { name: 'fox_god_mythos.md', tag: '[LORE]', target: 'Lore Logs' },
+  { name: 'miya_sanctuary_index.txt', tag: '[LORE]', target: 'Lore Logs' },
+  { name: 'bossman_mc_changelog.md', tag: '[LORE]', target: 'Lore Logs' },
+];
+
 export function renderAssetLockerMinigame(container, { state, audio, toast, closeModal, refreshScene }) {
-  const files = [
-    { name: 'snowfall_frame_v4.png', tag: '[OVERLAY]', target: 'Overlays' },
-    { name: 'kii_smug_fox.webp', tag: '[EMOTE]', target: 'Emotes' },
-    { name: 'orlando_stream_log.txt', tag: '[LORE]', target: 'Lore Logs' },
-    { name: 'festive_border_gold.svg', tag: '[OVERLAY]', target: 'Overlays' },
-    { name: 'gustavo_stare_64.gif', tag: '[EMOTE]', target: 'Emotes' },
-    { name: 'kasako_friend_notes.md', tag: '[LORE]', target: 'Lore Logs' },
-  ];
+  const loop = state.loopCount || 1;
+  const dealCount = Math.min(8, 5 + loop);
+
+  const buildBatch = () => {
+    const batch = shuffle(FILE_POOL)
+      .slice(0, dealCount)
+      .map((f) => ({ ...f }));
+    if (loop >= 2) {
+      const corruptIndices = shuffle(batch.map((_, i) => i)).slice(0, 2);
+      for (const ci of corruptIndices) {
+        batch[ci].tag = '[CORRUPT TAG — Check file extension!]';
+      }
+    }
+    return batch;
+  };
+
+  let files = buildBatch();
+  const folderButtons = shuffle([
+    { folder: 'Overlays', label: '🖼️ Overlays' },
+    { folder: 'Emotes', label: '🦊 Emotes' },
+    { folder: 'Lore Logs', label: '📜 Lore Logs' },
+  ]);
 
   let idx = 0;
-  let timeLeft = 35;
+  let timeLeft = 38;
   let timerId = null;
 
   container.innerHTML = `
     <div class="minigame-wrap">
       <div class="minigame-bar">
-        <span>Sort all ${files.length} files using FAAC's meta-tags!</span>
-        <strong id="al-timer">Time: 35s</strong>
+        <span>Sort all ${files.length} randomized files using tags or filenames!</span>
+        <strong id="al-timer">Time: ${timeLeft}s</strong>
       </div>
       <div class="panel-card" style="text-align:center;padding:16px;">
         <div id="al-progress" style="color:#94a3b8;font-size:12px;">File 1 of ${files.length}</div>
         <div id="al-tag" style="color:#fbbf24;font-family:monospace;font-size:12px;"></div>
         <div id="al-filename" style="font-size:17px;font-weight:700;color:#f8fafc;margin:6px 0;"></div>
         <div style="display:flex;justify-content:center;gap:10px;margin-top:8px;">
-          <button type="button" class="btn-secondary al-folder" data-folder="Overlays">🖼️ Overlays</button>
-          <button type="button" class="btn-secondary al-folder" data-folder="Emotes">🦊 Emotes</button>
-          <button type="button" class="btn-secondary al-folder" data-folder="Lore Logs">📜 Lore Logs</button>
+          ${folderButtons
+            .map(
+              (b) =>
+                `<button type="button" class="btn-secondary al-folder" data-folder="${b.folder}">${b.label}</button>`
+            )
+            .join('')}
         </div>
       </div>
-      <div id="al-status" style="color:#94a3b8;text-align:center;">Match each file's tag to its folder.</div>
+      <div id="al-status" style="color:#94a3b8;text-align:center;">Match each file to its folder.</div>
     </div>
   `;
 
@@ -72,7 +114,7 @@ export function renderAssetLockerMinigame(container, { state, audio, toast, clos
         showCurrent();
       } else {
         audio.playLegLost();
-        statusEl.textContent = 'Wrong folder! Check the FAAC meta-tag.';
+        statusEl.textContent = 'Wrong folder! Check the tag or file extension (.png/.webp/.txt).';
         statusEl.style.color = '#fda4af';
       }
     });
@@ -82,10 +124,11 @@ export function renderAssetLockerMinigame(container, { state, audio, toast, clos
     timeLeft -= 1;
     timerEl.textContent = `Time: ${timeLeft}s`;
     if (timeLeft <= 0) {
-      timeLeft = 35;
+      timeLeft = 38;
       idx = 0;
+      files = buildBatch();
       audio.playLegLost();
-      statusEl.textContent = 'Locker cache timed out—restarting batch!';
+      statusEl.textContent = 'Locker cache timed out—dealing a new batch!';
       statusEl.style.color = '#fda4af';
       showCurrent();
     }

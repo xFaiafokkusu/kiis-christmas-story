@@ -145,21 +145,26 @@ function renderInventory() {
 
 function renderChannels() {
   els.channelList.innerHTML = '';
+  const visited = new Set(state.run.visitedScenes || [INITIAL_SCENE]);
   for (const scene of Object.values(SCENES)) {
     const unlocked = typeof scene.isUnlocked === 'function' ? scene.isUnlocked(state) : true;
     if ((scene.id === 'trapdoor_tunnel' || scene.id === 'backrooms') && !unlocked) {
       continue;
     }
+    const discovered = visited.has(scene.id) || scene.id === INITIAL_SCENE;
+    const accessible = unlocked && discovered;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'channel-item';
     if (state.currentScene === scene.id) {
       btn.classList.add('active');
     }
-    btn.disabled = !unlocked;
-    btn.innerHTML = `<span>${scene.channelName}</span><span>${unlocked ? (state.currentScene === scene.id ? '●' : '') : '🔒'}</span>`;
+    btn.disabled = !accessible;
+    const label = unlocked && !discovered ? '#??? (Explore room exits)' : scene.channelName;
+    const statusIcon = !unlocked ? '🔒' : !discovered ? '🧭' : state.currentScene === scene.id ? '●' : '';
+    btn.innerHTML = `<span>${label}</span><span>${statusIcon}</span>`;
     btn.addEventListener('click', () => {
-      if (!unlocked || dialogueManager.isOpen) return;
+      if (!accessible || dialogueManager.isOpen) return;
       audio.playClick();
       els.channelDrawer.classList.add('hidden');
       sceneManager.loadScene(scene.id);
