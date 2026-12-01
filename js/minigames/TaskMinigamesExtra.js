@@ -1,0 +1,340 @@
+/**
+ * Arcade / Goose Goose Duck style task minigames:
+ *  5) renderClearSpam
+ *  6) renderFuelCocoa
+ *  7) renderUploadOverlays
+ *  8) renderCleanVent
+ */
+
+export function renderClearSpam(container, { audio, toast, closeModal, onComplete }) {
+  const SPAM_TAGS = ['[AUTO_MOD]', '[KPI_AD]', '[LOCK_BOT]', '[NO_FUN]', '[SPAM_99]', '[CORP_BOT]', '[TIMEOUT]'];
+  const DECOY_EMOTES = ['🦊', '🎄', '☕'];
+  const TARGET_SWATS = 7;
+
+  let swatted = 0;
+  let rafId = null;
+
+  container.innerHTML = `
+    <div class="minigame-wrap">
+      <div class="minigame-bar">
+        <span>Click all <strong>7 red spam bots</strong>! Don't bonk the friendly emotes!</span>
+        <strong id="spam-count">0 / ${TARGET_SWATS} Purged</strong>
+      </div>
+      <div class="spam-arena" id="spam-arena"></div>
+      <div id="spam-status" style="text-align:center;color:#94a3b8;">Swat the red corporate spam bots!</div>
+    </div>
+  `;
+
+  const arena = container.querySelector('#spam-arena');
+  const countEl = container.querySelector('#spam-count');
+  const statusEl = container.querySelector('#spam-status');
+
+  const entities = [];
+
+  SPAM_TAGS.forEach((label) => {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'spam-entity spam-bot';
+    el.textContent = label;
+    arena.appendChild(el);
+
+    const ent = {
+      el,
+      isSpam: true,
+      alive: true,
+      x: 10 + Math.random() * 72,
+      y: 10 + Math.random() * 72,
+      vx: (Math.random() < 0.5 ? -1 : 1) * (0.28 + Math.random() * 0.28),
+      vy: (Math.random() < 0.5 ? -1 : 1) * (0.24 + Math.random() * 0.25),
+    };
+    el.addEventListener('click', () => {
+      if (!ent.alive) return;
+      ent.alive = false;
+      el.remove();
+      swatted += 1;
+      audio.playPickup();
+      countEl.textContent = `${swatted} / ${TARGET_SWATS} Purged`;
+      statusEl.textContent = 'Bot purged!';
+      statusEl.style.color = '#34d399';
+      if (swatted >= TARGET_SWATS) {
+        audio.playSuccess();
+        onComplete?.();
+        toast('Spam bots cleared!');
+        closeModal();
+      }
+    });
+    entities.push(ent);
+  });
+
+  DECOY_EMOTES.forEach((label) => {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'spam-entity spam-friend';
+    el.textContent = label;
+    arena.appendChild(el);
+
+    const ent = {
+      el,
+      isSpam: false,
+      alive: true,
+      x: 12 + Math.random() * 70,
+      y: 12 + Math.random() * 70,
+      vx: (Math.random() < 0.5 ? -1 : 1) * 0.22,
+      vy: (Math.random() < 0.5 ? -1 : 1) * 0.22,
+    };
+    el.addEventListener('click', () => {
+      audio.playLegLost();
+      statusEl.textContent = "Careful—that's a friendly community emote!";
+      statusEl.style.color = '#fde047';
+    });
+    entities.push(ent);
+  });
+
+  const tick = () => {
+    for (const ent of entities) {
+      if (!ent.alive) continue;
+      ent.x += ent.vx;
+      ent.y += ent.vy;
+      if (ent.x <= 2 || ent.x >= 80) ent.vx *= -1;
+      if (ent.y <= 4 || ent.y >= 80) ent.vy *= -1;
+      ent.el.style.left = `${ent.x}%`;
+      ent.el.style.top = `${ent.y}%`;
+    }
+    rafId = window.requestAnimationFrame(tick);
+  };
+  rafId = window.requestAnimationFrame(tick);
+
+  return () => {
+    if (rafId !== null) window.cancelAnimationFrame(rafId);
+  };
+}
+
+export function renderFuelCocoa(container, { audio, toast, closeModal, onComplete }) {
+  let cup = 1;
+  let level = 0;
+  let pouring = false;
+  let rafId = null;
+  let lastTime = performance.now();
+
+  container.innerHTML = `
+    <div class="minigame-wrap">
+      <div class="minigame-bar">
+        <span>Hold <strong>POUR</strong> to fill the mug into the green band (68%–86%)!</span>
+        <strong id="cocoa-cup">Mug 1 / 2</strong>
+      </div>
+      <div class="panel-card" style="align-items:center;gap:12px;">
+        <div class="cocoa-gauge">
+          <div class="cocoa-target"></div>
+          <div class="cocoa-fill" id="cocoa-fill" style="height:0%;"></div>
+        </div>
+        <div id="cocoa-pct" style="font-family:monospace;color:#fde047;">0%</div>
+        <button id="cocoa-pour" type="button" class="btn-primary">HOLD TO POUR (or Space)</button>
+      </div>
+      <div id="cocoa-status" style="text-align:center;color:#94a3b8;">Release inside the green zone! Overfilling spills.</div>
+    </div>
+  `;
+
+  const cupEl = container.querySelector('#cocoa-cup');
+  const fillEl = container.querySelector('#cocoa-fill');
+  const pctEl = container.querySelector('#cocoa-pct');
+  const pourBtn = container.querySelector('#cocoa-pour');
+  const statusEl = container.querySelector('#cocoa-status');
+
+  const updateView = () => {
+    fillEl.style.height = `${Math.min(100, level)}%`;
+    pctEl.textContent = `${Math.round(level)}%`;
+  };
+
+  const stopPouring = () => {
+    if (!pouring) return;
+    pouring = false;
+    if (level >= 68 && level <= 86) {
+      audio.playPickup();
+      if (cup >= 2) {
+        audio.playSuccess();
+        onComplete?.();
+        toast('Hot cocoa brewed to perfection!');
+        closeModal();
+        return;
+      }
+      cup += 1;
+      level = 0;
+      cupEl.textContent = `Mug ${cup} / 2`;
+      statusEl.textContent = 'First mug served! Now fill the second mug.';
+      statusEl.style.color = '#34d399';
+      updateView();
+    } else if (level < 68) {
+      statusEl.textContent = 'Needs a bit more cocoa—keep pouring into the green zone!';
+      statusEl.style.color = '#fde047';
+    }
+  };
+
+  const startPouring = () => {
+    pouring = true;
+    audio.playClick();
+  };
+
+  pourBtn.addEventListener('pointerdown', startPouring);
+  window.addEventListener('pointerup', stopPouring);
+
+  const onKeyDown = (e) => {
+    if (e.code === 'Space' && !e.repeat) {
+      e.preventDefault();
+      e.stopPropagation();
+      startPouring();
+    }
+  };
+  const onKeyUp = (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      e.stopPropagation();
+      stopPouring();
+    }
+  };
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+
+  const tick = (now) => {
+    const dt = Math.min(0.08, (now - lastTime) / 1000);
+    lastTime = now;
+
+    if (pouring) {
+      level += dt * 46;
+      if (level > 86) {
+        pouring = false;
+        level = 0;
+        audio.playLegLost();
+        statusEl.textContent = 'SPILLED! Too full—starting that mug over.';
+        statusEl.style.color = '#fda4af';
+      }
+      updateView();
+    }
+    rafId = window.requestAnimationFrame(tick);
+  };
+  rafId = window.requestAnimationFrame(tick);
+
+  return () => {
+    window.removeEventListener('pointerup', stopPouring);
+    window.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('keyup', onKeyUp);
+    if (rafId !== null) window.cancelAnimationFrame(rafId);
+  };
+}
+
+export function renderUploadOverlays(container, { audio, toast, closeModal, onComplete }) {
+  let progress = 16;
+  let finished = false;
+
+  container.innerHTML = `
+    <div class="minigame-wrap">
+      <div class="minigame-bar">
+        <span>Henry is throttling bandwidth! Click green <strong>⚡ Signal Boosts</strong> to reach 100%!</span>
+        <strong id="up-pct">16%</strong>
+      </div>
+      <div style="background:#090d1a;border:1px solid #38bdf8;border-radius:8px;height:20px;overflow:hidden;">
+        <div id="up-bar" style="width:16%;height:100%;background:linear-gradient(90deg,#22d3ee,#34d399);transition:width 0.12s linear;"></div>
+      </div>
+      <div class="spam-arena" id="up-arena"></div>
+      <div style="text-align:center;color:#94a3b8;font-size:12px;">Click signal nodes quickly before upload speed decays!</div>
+    </div>
+  `;
+
+  const pctEl = container.querySelector('#up-pct');
+  const barEl = container.querySelector('#up-bar');
+  const arena = container.querySelector('#up-arena');
+
+  const updateBar = () => {
+    const p = Math.max(0, Math.min(100, Math.round(progress)));
+    pctEl.textContent = `${p}%`;
+    barEl.style.width = `${p}%`;
+  };
+
+  const spawnNode = () => {
+    if (finished) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'spam-entity boost-node';
+    btn.textContent = '⚡ +18%';
+    btn.style.left = `${8 + Math.random() * 72}%`;
+    btn.style.top = `${10 + Math.random() * 68}%`;
+    arena.appendChild(btn);
+
+    const expire = window.setTimeout(() => btn.remove(), 2200);
+    btn.addEventListener('click', () => {
+      if (finished) return;
+      window.clearTimeout(expire);
+      btn.remove();
+      progress = Math.min(100, progress + 18);
+      audio.playPickup();
+      updateBar();
+      if (progress >= 100) {
+        finished = true;
+        audio.playSuccess();
+        onComplete?.();
+        toast('Holiday overlay pack uploaded!');
+        closeModal();
+      }
+    });
+  };
+
+  const drainId = window.setInterval(() => {
+    if (finished) return;
+    progress = Math.max(5, progress - 2.4);
+    updateBar();
+  }, 400);
+
+  const spawnId = window.setInterval(spawnNode, 680);
+  spawnNode();
+  spawnNode();
+
+  return () => {
+    window.clearInterval(drainId);
+    window.clearInterval(spawnId);
+  };
+}
+
+export function renderCleanVent(container, { audio, toast, closeModal, onComplete }) {
+  const debris = [
+    { label: '❄️ Frost Shard', kind: 'frost', x: 10, y: 14 },
+    { label: '📄 "KPI ONLY"', kind: 'note', x: 54, y: 12 },
+    { label: '🧊 Ice Chunk', kind: 'frost', x: 28, y: 42 },
+    { label: '📄 "NO EMOTES"', kind: 'note', x: 64, y: 46 },
+    { label: '❄️ Snow Clump', kind: 'frost', x: 14, y: 68 },
+    { label: '📄 "LOCK_24/7"', kind: 'note', x: 46, y: 72 },
+    { label: '🧊 Frozen Tape', kind: 'frost', x: 74, y: 24 },
+  ];
+  let remaining = debris.length;
+
+  container.innerHTML = `
+    <div class="minigame-wrap">
+      <div class="minigame-bar">
+        <span>Click every frost crystal & corporate sticky note to clear the vent grate!</span>
+        <strong id="vent-count">${remaining} Left</strong>
+      </div>
+      <div class="vent-grate" id="vent-grate">
+        ${debris
+          .map(
+            (d, i) =>
+              `<button type="button" class="vent-debris ${d.kind}" data-idx="${i}" style="left:${d.x}%;top:${d.y}%;">${d.label}</button>`
+          )
+          .join('')}
+      </div>
+    </div>
+  `;
+
+  const countEl = container.querySelector('#vent-count');
+  container.querySelectorAll('.vent-debris').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      btn.remove();
+      remaining -= 1;
+      audio.playPickup();
+      countEl.textContent = `${remaining} Left`;
+      if (remaining === 0) {
+        audio.playSuccess();
+        onComplete?.();
+        toast('Emote vent cleared!');
+        closeModal();
+      }
+    });
+  });
+}

@@ -1,3 +1,10 @@
+import { TASK_MINIGAME_META } from '../engine/RunRandomizer.js';
+
+function stationTitle(state, stationId, fallback) {
+  const mgId = state?.run?.layout?.stationTasks?.[stationId];
+  return (mgId && TASK_MINIGAME_META[mgId]?.title) || fallback;
+}
+
 /**
  * Narrative scripts, branching choices, community NPC cameos,
  * Firefox Sequence Break reactions, and all 3 Timeline Endings + Backrooms.
@@ -386,6 +393,14 @@ export const DIALOGUES = {
     },
     choices: [
       {
+        text: 'Present Broadcast Audit Clearance (Archive Task + Voice Trivia)',
+        condition: (state) =>
+          state.run?.layout?.endingRoute === 'sanctuary_audit' &&
+          Boolean(state.getFlag('archiveTaskDone')) &&
+          Boolean(state.getFlag('voiceTriviaRunDone')),
+        next: 'gate_open_audit',
+      },
+      {
         text: 'Present TETR.IO High-Score Pass',
         condition: (state) => state.hasItem('tetrio_pass'),
         next: 'gate_open_tetrio',
@@ -407,10 +422,18 @@ export const DIALOGUES = {
     ],
   },
 
+  gate_open_audit: {
+    speaker: 'Striker & Vanity',
+    portrait: '📋',
+    text: 'Vanity scans your Audit Protocol clearance: "Archive task AND Voice Lounge Trivia cleared! Alright, right into #mod-sanctuary."',
+    setFlags: { sanctuaryGateOpen: true },
+    gotoScene: 'mod_sanctuary',
+  },
+
   gate_open_tetrio: {
     speaker: 'Striker & Vanity',
     portrait: '🧱',
-    text: 'Striker: "Clean 4-line sprint! Okay, that’s going in the next server slander highlight reel." Vanity steps aside—#mod-sanctuary is open!',
+    text: 'Striker: "Clean sprint! Okay, that’s going in the next server slander highlight reel." Vanity steps aside—#mod-sanctuary is open!',
     setFlags: { sanctuaryGateOpen: true },
     gotoScene: 'mod_sanctuary',
   },
@@ -432,6 +455,30 @@ export const DIALOGUES = {
     gotoScene: 'mod_sanctuary',
   },
 
+  /* ---------------- #memes-and-archive Task Panel ---------------- */
+  archive_task_prompt: {
+    speaker: 'Archive Maintenance Panel',
+    portrait: '🛠️',
+    text: (state) =>
+      `A server task node is blinking red here: "${stationTitle(state, 'archive_task_panel', 'Archive Maintenance')}". Complete it to help clear Henry’s lockdown!`,
+    choices: [
+      {
+        text: 'Start Task',
+        openMinigame: 'station:archive_task_panel',
+      },
+      {
+        text: 'Not now',
+        next: null,
+      },
+    ],
+  },
+
+  archive_task_done: {
+    speaker: 'Archive Maintenance Panel',
+    portrait: '✅',
+    text: 'The #memes-and-archive maintenance panel glows steady green.',
+  },
+
   /* ---------------- #stream-studio ---------------- */
   studio_banners_read: {
     speaker: 'Orlando & Kasako Banners',
@@ -441,12 +488,14 @@ export const DIALOGUES = {
   },
 
   stream_key_prompt: {
-    speaker: 'Stream Key Console',
+    speaker: 'Broadcast Terminal 01',
     portrait: '🎙️',
-    text: (state) =>
-      state.hasItem('restored_master_key')
-        ? 'You hold a Restored Master Key! You can either bypass decryption immediately or play the waveform puzzle.'
-        : 'Henry scrambled Kiichan’s voice frequency across 3 audio bands. Align the waves before timeout!',
+    text: (state) => {
+      const taskName = stationTitle(state, 'stream_key_console', 'Stream Key Decryption');
+      return state.hasItem('restored_master_key')
+        ? `This terminal requires "${taskName}". Since you hold a Restored Master Key, you can bypass it immediately or play the task!`
+        : `Henry’s lockdown assigned "${taskName}" to this broadcast console. Clear it to recover broadcast integrity!`;
+    },
     choices: [
       {
         text: 'Bypass with Restored Master Key',
@@ -454,8 +503,8 @@ export const DIALOGUES = {
         next: 'stream_key_instant_bypass',
       },
       {
-        text: 'Launch Stream Key Decryption',
-        openMinigame: 'stream_key',
+        text: 'Start Task',
+        openMinigame: 'station:stream_key_console',
       },
       {
         text: 'Cancel',
@@ -467,25 +516,31 @@ export const DIALOGUES = {
   stream_key_instant_bypass: {
     speaker: 'Firefox',
     portrait: '💻',
-    text: 'Restored Master Key accepted! Timeline shortcut engaged—the 3-band voice stream key snaps straight back into place.',
+    text: 'Restored Master Key accepted! Shortcut engaged—this broadcast terminal snaps straight online.',
     setFlags: { streamKeyDecrypted: true },
+    onEnter: (state, ctx) => {
+      if (state.checkRouteCompletion()) {
+        ctx.toast('All 4 Lockdown Tasks Complete! #admin-tower is now unlocked!');
+      }
+    },
     addStardust: 15,
   },
 
   stream_key_already_done: {
-    speaker: 'Stream Key Console',
+    speaker: 'Broadcast Terminal 01',
     portrait: '✅',
-    text: 'Kiichan’s voice frequency is locked cleanly on-air. Ready for broadcast!',
+    text: 'Broadcast Terminal 01 is locked cleanly on-air. Ready for Christmas stream!',
   },
 
   asset_locker_prompt: {
     speaker: 'Asset Locker Terminal',
     portrait: '🗂️',
-    text: 'Holiday overlay files are corrupted into unsorted piles! Categorize them using FAAC’s meta-tags before time runs out.',
+    text: (state) =>
+      `The Asset Locker terminal is waiting on task: "${stationTitle(state, 'asset_locker_terminal', 'Asset Locker Sorting')}". Complete it to recover holiday files and mod fragments!`,
     choices: [
       {
-        text: 'Start Asset Locker Sorting',
-        openMinigame: 'asset_locker',
+        text: 'Start Task',
+        openMinigame: 'station:asset_locker_terminal',
       },
       {
         text: 'Not yet',
@@ -497,17 +552,18 @@ export const DIALOGUES = {
   asset_locker_already_done: {
     speaker: 'Asset Locker Terminal',
     portrait: '✅',
-    text: 'All festive stream overlays, emotes, and lore logs are cleanly sorted.',
+    text: 'Asset Locker Terminal is cleared and synced.',
   },
 
   bot_firewall_prompt: {
     speaker: 'Mod Bot Firewall',
     portrait: '🤖',
-    text: 'Automated moderation packets patrol this junction. Rotate the circuit conduits to bypass the firewall without hitting red Alert nodes!',
+    text: (state) =>
+      `Automated moderation sensors locked this junction behind "${stationTitle(state, 'mod_bot_firewall', 'Discord Bot Override')}". Clear it to bypass the firewall!`,
     choices: [
       {
-        text: 'Launch Discord Bot Override',
-        openMinigame: 'bot_override',
+        text: 'Start Task',
+        openMinigame: 'station:mod_bot_firewall',
       },
       {
         text: 'Step back',
@@ -519,7 +575,30 @@ export const DIALOGUES = {
   bot_firewall_cleared: {
     speaker: 'Mod Bot Firewall',
     portrait: '✅',
-    text: 'Packets routed silently past Henry’s bot sensors.',
+    text: 'Firewall cleared—packets flow cleanly past Henry’s bot sensors.',
+  },
+
+  sanctuary_task_prompt: {
+    speaker: 'Sanctuary Audit Console',
+    portrait: '🛡️',
+    text: (state) =>
+      `Sanctuary audit protocol requires: "${stationTitle(state, 'sanctuary_task_panel', 'Sanctuary Terminal')}". Complete it to unlock Admin Tower clearance!`,
+    choices: [
+      {
+        text: 'Start Task',
+        openMinigame: 'station:sanctuary_task_panel',
+      },
+      {
+        text: 'Not now',
+        next: null,
+      },
+    ],
+  },
+
+  sanctuary_task_done: {
+    speaker: 'Sanctuary Audit Console',
+    portrait: '✅',
+    text: 'Sanctuary audit task complete.',
   },
 
   /* ---------------- #mod-sanctuary ---------------- */

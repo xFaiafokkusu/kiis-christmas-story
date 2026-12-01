@@ -10,6 +10,7 @@ import { ModalsManager } from './ui/ModalsManager.js';
 const els = {
   sceneTitle: document.getElementById('scene-title'),
   loopBadge: document.getElementById('loop-badge'),
+  tasksDisplay: document.getElementById('tasks-display'),
   legsDisplay: document.getElementById('legs-display'),
   stardustDisplay: document.getElementById('stardust-display'),
   foxtrustDisplay: document.getElementById('foxtrust-display'),
@@ -85,6 +86,9 @@ function renderHud() {
   els.btnJournal.title = isMetaRevealed
     ? "Firefox's Memory Journal"
     : 'Investigation Journal & Tasks';
+  const tp = state.getTaskProgress();
+  els.tasksDisplay.textContent = `📋 ${tp.done}/${tp.total}`;
+  els.tasksDisplay.title = `${tp.routeTitle}: ${tp.done}/${tp.total} tasks complete`;
   els.legsDisplay.textContent = `🦵 ${state.legs}/3`;
   els.stardustDisplay.textContent = `✨ ${state.stardust}`;
   els.foxtrustDisplay.textContent = `🦊 ${state.foxTrust}`;
@@ -151,7 +155,10 @@ function renderChannels() {
     if ((scene.id === 'trapdoor_tunnel' || scene.id === 'backrooms') && !unlocked) {
       continue;
     }
-    const discovered = visited.has(scene.id) || scene.id === INITIAL_SCENE;
+    const discovered =
+      visited.has(scene.id) ||
+      scene.id === INITIAL_SCENE ||
+      ((scene.id === 'admin_tower' || scene.id === 'mod_sanctuary') && unlocked);
     const accessible = unlocked && discovered;
     const btn = document.createElement('button');
     btn.type = 'button';

@@ -87,7 +87,10 @@ function generateSolvableCircuit() {
   return cells;
 }
 
-export function renderBotOverrideMinigame(container, { state, audio, toast, closeModal, refreshScene }) {
+export function renderBotOverrideMinigame(
+  container,
+  { state, audio, toast, closeModal, refreshScene, onComplete }
+) {
   const cells = generateSolvableCircuit();
 
   const getMask = (idx) => {
@@ -199,12 +202,16 @@ export function renderBotOverrideMinigame(container, { state, audio, toast, clos
     }
 
     audio.playSuccess();
-    state.setFlag('botOverrideCleared', true);
-    state.addItem('mod_badge');
-    state.addItem('glitch_dust');
-    state.addStardust(15);
-    toast('Firewall bypassed! +Mod Badge Fragment, +Glitch Dust, +15 Stardust');
-    refreshScene();
+    if (onComplete) {
+      onComplete();
+    } else {
+      state.setFlag('botOverrideCleared', true);
+      state.addItem('mod_badge');
+      state.addItem('glitch_dust');
+      state.addStardust(15);
+      toast('Firewall bypassed! +Mod Badge Fragment, +Glitch Dust, +15 Stardust');
+      refreshScene();
+    }
     closeModal();
   });
 

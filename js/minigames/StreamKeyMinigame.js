@@ -1,7 +1,10 @@
 /**
  * Stream Key Decryption: match Kiichan's randomized 3-band voice frequency curve before timeout.
  */
-export function renderStreamKeyMinigame(container, { state, audio, toast, closeModal, refreshScene }) {
+export function renderStreamKeyMinigame(
+  container,
+  { state, audio, toast, closeModal, refreshScene, onComplete }
+) {
   const target = state.run?.layout?.streamKeyTargets || [68, 42, 81];
   const initial = state.run?.layout?.streamKeyInitial || [30, 75, 25];
   const values = [...initial];
@@ -125,12 +128,16 @@ export function renderStreamKeyMinigame(container, { state, audio, toast, closeM
       return;
     }
     audio.playSuccess();
-    state.setFlag('streamKeyDecrypted', true);
-    state.addItem('memory_crystal');
-    state.addStardust(20);
-    state.unlockCard('card_kiichan_eve');
-    toast('Stream Key decrypted! +Memory Crystal & +20 Stardust');
-    refreshScene();
+    if (onComplete) {
+      onComplete();
+    } else {
+      state.setFlag('streamKeyDecrypted', true);
+      state.addItem('memory_crystal');
+      state.addStardust(20);
+      state.unlockCard('card_kiichan_eve');
+      toast('Stream Key decrypted! +Memory Crystal & +20 Stardust');
+      refreshScene();
+    }
     closeModal();
   });
 

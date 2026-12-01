@@ -281,6 +281,41 @@ export class GameState {
     return false;
   }
 
+  getTaskProgress() {
+    const layout = this.run.layout || {};
+    const routeTasks = Array.isArray(layout.routeTasks) ? layout.routeTasks : [];
+    const evaluated = routeTasks.map((t) => {
+      let done = false;
+      if (t.flagKey) {
+        done = Boolean(this.getFlag(t.flagKey));
+      } else if (t.itemKey) {
+        done = this.hasItem(t.itemKey) || Boolean(this.getFlag('sanctuaryGateOpen'));
+      }
+      return { ...t, done };
+    });
+    const done = evaluated.filter((t) => t.done).length;
+    return {
+      done,
+      total: evaluated.length,
+      tasks: evaluated,
+      routeId: layout.endingRoute || 'broadcast_overload',
+      routeTitle: layout.endingRouteTitle || 'Broadcast Overload Protocol',
+    };
+  }
+
+  checkRouteCompletion() {
+    const tp = this.getTaskProgress();
+    if (tp.total > 0 && tp.done >= tp.total && !this.getFlag('routeTasksComplete')) {
+      this.setFlag('routeTasksComplete', true);
+      this.setFlag('elevatorUnlocked', true);
+      if (tp.routeId === 'power_cascade') {
+        this.setFlag('sanctuaryGateOpen', true);
+      }
+      return true;
+    }
+    return false;
+  }
+
   getCompletionStats() {
     const endingsCount = REQUIRED_ENDINGS.filter((e) => this.hasEnding(e)).length;
     const cardsCount = this.meta.discoveredCards.length;
@@ -409,7 +444,9 @@ export class GameState {
             parsed.run.layout.worldStashMap &&
             parsed.run.layout.roomSlotOrder &&
             parsed.run.layout.hubExits &&
-            parsed.run.layout.overrideConfig
+            parsed.run.layout.overrideConfig &&
+            parsed.run.layout.stationTasks &&
+            parsed.run.layout.routeTasks
               ? parsed.run.layout
               : fresh.layout,
         };

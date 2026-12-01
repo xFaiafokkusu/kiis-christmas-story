@@ -73,7 +73,10 @@ const TRIVIA_POOL = [
   },
 ];
 
-export function renderVoiceTrivia(container, { state, audio, toast, closeModal, refreshScene }) {
+export function renderVoiceTrivia(
+  container,
+  { state, audio, toast, closeModal, refreshScene, onRouteCheck }
+) {
   const buildQuestions = () =>
     shuffle(TRIVIA_POOL)
       .slice(0, 4)
@@ -145,11 +148,13 @@ export function renderVoiceTrivia(container, { state, audio, toast, closeModal, 
     const passed = score >= 3;
     if (passed) {
       audio.playSuccess();
+      state.setFlag('voiceTriviaRunDone', true);
       state.unlockSecret('voice_trivia_cleared');
       state.unlockCard('card_bossman_gava');
       state.addStardust(25);
       state.addFoxTrust(10);
       toast('Trivia cleared! +bossman & gava Card, +25 Stardust, +10 Fox Trust');
+      onRouteCheck?.();
     }
     container.innerHTML = `
       <div class="panel-card" style="text-align:center;padding:18px;">
@@ -178,7 +183,10 @@ export function renderVoiceTrivia(container, { state, audio, toast, closeModal, 
   renderQuestion();
 }
 
-export function renderTetrioSprint(container, { state, audio, toast, closeModal, refreshScene }) {
+export function renderTetrioSprint(
+  container,
+  { state, audio, toast, closeModal, refreshScene, onRouteCheck }
+) {
   const COLS = 10;
   const ROWS = 16;
   const SIZE = 20;
@@ -317,6 +325,7 @@ export function renderTetrioSprint(container, { state, audio, toast, closeModal,
       state.addItem('tetrio_pass');
       state.addStardust(20);
       toast('TETR.IO High-Score Pass printed! +20 Stardust');
+      onRouteCheck?.();
       refreshScene();
       winCloseTimer = window.setTimeout(() => closeModal(), 650);
       return;

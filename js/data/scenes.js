@@ -1,4 +1,9 @@
-import { getExitDestination } from '../engine/RunRandomizer.js';
+import { getExitDestination, TASK_MINIGAME_META } from '../engine/RunRandomizer.js';
+
+function getStationLabel(state, stationId, fallback) {
+  const mgId = state?.run?.layout?.stationTasks?.[stationId];
+  return (mgId && TASK_MINIGAME_META[mgId]?.title) || fallback;
+}
 
 /**
  * All 8 interconnected Discord/hybrid scenes, channel unlock gates,
@@ -204,6 +209,23 @@ export const SCENES = {
     isUnlocked: (state) => Boolean(state.getFlag('hubPowerRestored')),
     hotspots: [
       {
+        id: 'archive_task_panel',
+        label: (state) => `Task: ${getStationLabel(state, 'archive_task_panel', 'Archive Maintenance')}`,
+        x: 8,
+        y: 8,
+        width: 24,
+        height: 15,
+        onInteract: (state, engine) => {
+          if (state.getFlag('archiveTaskDone')) {
+            engine.dialogue.start('archive_task_done');
+          } else {
+            engine.dialogue.start('archive_task_prompt');
+          }
+        },
+        faacInspect: (state) =>
+          `FAAC: "An auxiliary maintenance panel wired into #memes-and-archive (${getStationLabel(state, 'archive_task_panel', 'Task')})."`,
+      },
+      {
         id: 'aneno_grasshiro_desk',
         label: 'aneno & grasshiro',
         x: 8,
@@ -394,7 +416,7 @@ export const SCENES = {
       },
       {
         id: 'stream_key_console',
-        label: 'Stream Key Decryption Console',
+        label: (state) => `Task: ${getStationLabel(state, 'stream_key_console', 'Stream Key Console')}`,
         x: 28,
         y: 28,
         width: 20,
@@ -409,12 +431,12 @@ export const SCENES = {
         onUseItem: {
           restored_master_key: 'stream_key_instant_bypass',
         },
-        faacInspect:
-          'FAAC: "Match Kiichan’s 3-band voice frequency here—unless you have a Restored Master Key handy."',
+        faacInspect: (state) =>
+          `FAAC: "Broadcast console running: ${getStationLabel(state, 'stream_key_console', 'Stream Key Decryption')} — or use a Restored Master Key."`,
       },
       {
         id: 'asset_locker_terminal',
-        label: 'Asset Locker Terminal',
+        label: (state) => `Task: ${getStationLabel(state, 'asset_locker_terminal', 'Asset Locker Terminal')}`,
         x: 51,
         y: 28,
         width: 20,
@@ -426,12 +448,12 @@ export const SCENES = {
             engine.dialogue.start('asset_locker_prompt');
           }
         },
-        faacInspect:
-          'FAAC: "Henry scrambled the holiday overlays, emotes, and lore logs into one messy bucket. Sort them fast before the cache times out!"',
+        faacInspect: (state) =>
+          `FAAC: "Studio locker terminal running: ${getStationLabel(state, 'asset_locker_terminal', 'Asset Locker Sorting')}."`,
       },
       {
         id: 'mod_bot_firewall',
-        label: 'Automated Mod Bot Firewall',
+        label: (state) => `Task: ${getStationLabel(state, 'mod_bot_firewall', 'Mod Bot Firewall')}`,
         x: 74,
         y: 28,
         width: 20,
@@ -443,8 +465,8 @@ export const SCENES = {
             engine.dialogue.start('bot_firewall_prompt');
           }
         },
-        faacInspect:
-          'FAAC: "Route packets cleanly around Henry’s red alert nodes. Trip a tripwire and you’ll lose one of your three Legs!"',
+        faacInspect: (state) =>
+          `FAAC: "Security junction running: ${getStationLabel(state, 'mod_bot_firewall', 'Discord Bot Override')}."`,
       },
       {
         id: 'studio_back_voice',
@@ -480,6 +502,23 @@ export const SCENES = {
     theme: 'mod_sanctuary',
     isUnlocked: (state) => Boolean(state.getFlag('sanctuaryGateOpen')),
     hotspots: [
+      {
+        id: 'sanctuary_task_panel',
+        label: (state) => `Task: ${getStationLabel(state, 'sanctuary_task_panel', 'Sanctuary Terminal')}`,
+        x: 6,
+        y: 8,
+        width: 24,
+        height: 15,
+        onInteract: (state, engine) => {
+          if (state.getFlag('sanctuaryTaskDone')) {
+            engine.dialogue.start('sanctuary_task_done');
+          } else {
+            engine.dialogue.start('sanctuary_task_prompt');
+          }
+        },
+        faacInspect: (state) =>
+          `FAAC: "A sanctuary audit terminal running: ${getStationLabel(state, 'sanctuary_task_panel', 'Task')}."`,
+      },
       {
         id: 'miya_raeka_desk',
         label: 'Miya & Raeka (Lorekeepers)',

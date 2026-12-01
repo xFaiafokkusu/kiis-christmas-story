@@ -1,8 +1,31 @@
 import { CRAFTING_RECIPES, ITEMS, SHOPS, TRADING_CARDS } from '../data/items.js';
+import { TASK_MINIGAME_META } from '../engine/RunRandomizer.js';
 import { renderAssetLockerMinigame } from '../minigames/AssetLockerMinigame.js';
 import { renderBotOverrideMinigame } from '../minigames/BotOverrideMinigame.js';
 import { renderKeypadModal, renderServerOverride } from '../minigames/OverrideMinigame.js';
 import { renderStreamKeyMinigame } from '../minigames/StreamKeyMinigame.js';
+import {
+  renderCalibrateDistributor,
+  renderCardSwipe,
+  renderSimonMemory,
+  renderWirePatch,
+} from '../minigames/TaskMinigames.js';
+import {
+  renderCleanVent,
+  renderClearSpam,
+  renderFuelCocoa,
+  renderUploadOverlays,
+} from '../minigames/TaskMinigamesExtra.js';
+import {
+  renderBalanceThermostat,
+  renderMatchEmotes,
+  renderNumberPad,
+  renderPrimeLights,
+  renderStabilizeCamera,
+  renderTuneRadio,
+  renderWhackGremlins,
+  renderWrapPresents,
+} from '../minigames/TaskMinigamesParty.js';
 import { renderTetrioSprint, renderVoiceTrivia } from '../minigames/VoiceLoungeMinigames.js';
 
 /**
@@ -117,6 +140,7 @@ export class ModalsManager {
   }
 
   getActiveTasks(isMetaRevealed) {
+    const tp = this.state.getTaskProgress();
     const tasks = [
       {
         done: Boolean(this.state.getFlag('hubPowerRestored')),
@@ -125,33 +149,24 @@ export class ModalsManager {
     ];
 
     if (this.state.getFlag('hubPowerRestored')) {
-      tasks.push(
-        {
-          done: Boolean(this.state.getFlag('sanctuaryGateOpen')),
-          label: 'Get past Striker & Vanity in #voice-lounge to access #mod-sanctuary.',
-        },
-        {
-          done: Boolean(this.state.getFlag('streamKeyDecrypted')),
-          label: "Decrypt Kiichan's Stream Key in #stream-studio.",
-        },
-        {
-          done: Boolean(this.state.getFlag('assetLockerSorted')),
-          label: "Sort the corrupt holiday overlays in #stream-studio's Asset Locker.",
-        },
-        {
-          done: Boolean(this.state.getFlag('botOverrideCleared')),
-          label: 'Bypass the Automated Mod Bot Firewall in #stream-studio.',
-        }
-      );
-    }
+      for (const rt of tp.tasks) {
+        const title =
+          rt.customTitle ||
+          TASK_MINIGAME_META[rt.minigameId]?.title ||
+          rt.minigameId;
+        tasks.push({
+          done: rt.done,
+          label: `[${tp.routeTitle}] ${title} in ${rt.sceneLabel}.`,
+        });
+      }
 
-    if (this.state.getFlag('sanctuaryGateOpen')) {
-      tasks.push({
-        done: Boolean(
-          this.state.getFlag('elevatorUnlocked') || this.state.getFlag('officeHatchUnlocked')
-        ),
-        label: 'Gain clearance for the Admin Tower Elevator in #mod-sanctuary.',
-      });
+      if (tp.routeId === 'sanctuary_audit' && !this.state.getFlag('sanctuaryGateOpen')) {
+        tasks.push({
+          done: Boolean(this.state.getFlag('sanctuaryGateOpen')),
+          label:
+            'Enter #mod-sanctuary (clear Archive Task + Voice Lounge Trivia, or use a TETR.IO / Admin / Disguise pass).',
+        });
+      }
     }
 
     if (this.state.getFlag('elevatorUnlocked') || this.state.getFlag('officeHatchUnlocked')) {
@@ -476,7 +491,61 @@ export class ModalsManager {
     });
   }
 
+  checkRouteAndNotify() {
+    if (this.state.checkRouteCompletion()) {
+      this.audio.playSuccess();
+      const tp = this.state.getTaskProgress();
+      this.toast(
+        tp.routeId === 'power_cascade'
+          ? '4/4 Tasks Complete! Open # Channels for #mod-sanctuary & #admin-tower!'
+          : '4/4 Lockdown Tasks Complete! Open # Channels to enter #admin-tower!'
+      );
+    }
+  }
+
+  completeStationTask(stationId) {
+    if (stationId === 'stream_key_console') {
+      this.state.setFlag('streamKeyDecrypted', true);
+      this.state.addItem('memory_crystal');
+      this.state.addStardust(20);
+      this.state.unlockCard('card_kiichan_eve');
+      this.toast('Terminal 01 cleared! +Memory Crystal & +20 Stardust');
+    } else if (stationId === 'asset_locker_terminal') {
+      this.state.setFlag('assetLockerSorted', true);
+      this.state.addItem('mod_badge');
+      this.state.addItem('glitch_dust');
+      this.state.addStardust(20);
+      this.toast('Locker terminal cleared! +Mod Badge Fragment, +Glitch Dust, +20 Stardust');
+    } else if (stationId === 'mod_bot_firewall') {
+      this.state.setFlag('botOverrideCleared', true);
+      this.state.addItem('mod_badge');
+      this.state.addItem('glitch_dust');
+      this.state.addStardust(15);
+      this.toast('Security node cleared! +Mod Badge Fragment, +Glitch Dust, +15 Stardust');
+    } else if (stationId === 'archive_task_panel') {
+      this.state.setFlag('archiveTaskDone', true);
+      this.state.addStardust(15);
+      this.state.addFoxTrust(5);
+      this.toast('Archive task complete! +15 Stardust & +5 Fox Trust');
+    } else if (stationId === 'sanctuary_task_panel') {
+      this.state.setFlag('sanctuaryTaskDone', true);
+      this.state.addStardust(20);
+      this.state.addFoxTrust(5);
+      this.toast('Sanctuary audit complete! +20 Stardust & +5 Fox Trust');
+    }
+
+    this.checkRouteAndNotify();
+    this.refreshScene();
+  }
+
   openMinigame(minigameId) {
+    let resolvedId = minigameId;
+    let stationId = null;
+    if (minigameId.startsWith('station:')) {
+      stationId = minigameId.slice('station:'.length);
+      resolvedId = this.state.run?.layout?.stationTasks?.[stationId] || 'wire_patch';
+    }
+
     const context = {
       state: this.state,
       audio: this.audio,
@@ -485,6 +554,8 @@ export class ModalsManager {
       closeModal: () => this.close(),
       refreshScene: this.refreshScene,
       loadScene: this.loadScene,
+      onRouteCheck: () => this.checkRouteAndNotify(),
+      onComplete: stationId ? () => this.completeStationTask(stationId) : null,
     };
 
     const titles = {
@@ -494,10 +565,26 @@ export class ModalsManager {
       voice_trivia: 'Voice Lounge Trivia — bossman & gava',
       tetrio: 'TETR.IO Sprint Cabinet',
       server_override: 'Multi-Tiered Server Override Console',
+      wire_patch: 'Fix Server Wiring',
+      card_swipe: 'Mod ID Card Swipe',
+      simon_memory: 'Server Reactor Sequence',
+      calibrate_distributor: 'Sync Holiday Bitrate',
+      clear_spam: 'Purge Spam Bots',
+      fuel_cocoa: 'Brew Holiday Cocoa',
+      upload_overlays: 'Upload Holiday Pack',
+      clean_vent: 'Defrost Emote Vent',
+      number_pad: 'Unlock Server Manifold',
+      prime_lights: 'Light Holiday Tree',
+      match_emotes: 'Match Community Emotes',
+      stabilize_camera: 'Center VTuber Tracker',
+      tune_radio: 'Tune North Pole Radio',
+      wrap_presents: 'Wrap Community Gifts',
+      whack_gremlins: 'Bonk Chat Gremlins',
+      balance_thermostat: 'Defrost Server Thermostat',
     };
 
-    this.open(titles[minigameId] || 'Minigame', (body) => {
-      switch (minigameId) {
+    this.open(titles[resolvedId] || 'Minigame', (body) => {
+      switch (resolvedId) {
         case 'stream_key':
           return renderStreamKeyMinigame(body, context);
         case 'bot_override':
@@ -510,6 +597,38 @@ export class ModalsManager {
           return renderTetrioSprint(body, context);
         case 'server_override':
           return renderServerOverride(body, context);
+        case 'wire_patch':
+          return renderWirePatch(body, context);
+        case 'card_swipe':
+          return renderCardSwipe(body, context);
+        case 'simon_memory':
+          return renderSimonMemory(body, context);
+        case 'calibrate_distributor':
+          return renderCalibrateDistributor(body, context);
+        case 'clear_spam':
+          return renderClearSpam(body, context);
+        case 'fuel_cocoa':
+          return renderFuelCocoa(body, context);
+        case 'upload_overlays':
+          return renderUploadOverlays(body, context);
+        case 'clean_vent':
+          return renderCleanVent(body, context);
+        case 'number_pad':
+          return renderNumberPad(body, context);
+        case 'prime_lights':
+          return renderPrimeLights(body, context);
+        case 'match_emotes':
+          return renderMatchEmotes(body, context);
+        case 'stabilize_camera':
+          return renderStabilizeCamera(body, context);
+        case 'tune_radio':
+          return renderTuneRadio(body, context);
+        case 'wrap_presents':
+          return renderWrapPresents(body, context);
+        case 'whack_gremlins':
+          return renderWhackGremlins(body, context);
+        case 'balance_thermostat':
+          return renderBalanceThermostat(body, context);
         default:
           return null;
       }

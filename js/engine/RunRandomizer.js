@@ -27,12 +27,34 @@ const SIGNER_POOL = [
   'gava',
 ];
 
+export const TASK_MINIGAME_META = {
+  wire_patch: { title: 'Fix Server Wiring', shortLabel: 'WIRE PATCH' },
+  card_swipe: { title: 'Mod ID Card Swipe', shortLabel: 'CARD SWIPE' },
+  simon_memory: { title: 'Server Reactor Sequence', shortLabel: 'REACTOR SYNC' },
+  calibrate_distributor: { title: 'Sync Holiday Bitrate', shortLabel: 'BITRATE SYNC' },
+  clear_spam: { title: 'Purge Spam Bots', shortLabel: 'PURGE SPAM' },
+  fuel_cocoa: { title: 'Brew Holiday Cocoa', shortLabel: 'BREW COCOA' },
+  upload_overlays: { title: 'Upload Holiday Pack', shortLabel: 'UPLOAD PACK' },
+  clean_vent: { title: 'Defrost Emote Vent', shortLabel: 'CLEAR VENT' },
+  number_pad: { title: 'Unlock Server Manifold', shortLabel: 'MANIFOLD 1-10' },
+  prime_lights: { title: 'Light Holiday Tree', shortLabel: 'TREE LIGHTS' },
+  match_emotes: { title: 'Match Community Emotes', shortLabel: 'EMOTE PAIRS' },
+  stabilize_camera: { title: 'Center VTuber Tracker', shortLabel: 'CAM TRACKER' },
+  tune_radio: { title: 'Tune North Pole Radio', shortLabel: 'RADIO TUNE' },
+  wrap_presents: { title: 'Wrap Community Gifts', shortLabel: 'WRAP GIFTS' },
+  whack_gremlins: { title: 'Bonk Chat Gremlins', shortLabel: 'BONK GREMLIN' },
+  balance_thermostat: { title: 'Defrost Server Thermostat', shortLabel: 'THERMOSTAT' },
+  stream_key: { title: 'Stream Key Decryption', shortLabel: 'STREAM KEY' },
+  asset_locker: { title: 'Asset Locker Sorting', shortLabel: 'SORT ASSETS' },
+  bot_override: { title: 'Discord Bot Override', shortLabel: 'BOT CIRCUIT' },
+};
+
 const GUSTAVO_SPOTS = {
   discord_hub: { x: 6, y: 20, width: 11, height: 20 },
-  meme_archive: { x: 56, y: 12, width: 11, height: 18 },
+  meme_archive: { x: 84, y: 6, width: 11, height: 14 },
   voice_lounge: { x: 62, y: 12, width: 11, height: 18 },
   studio_locker: { x: 50, y: 8, width: 11, height: 18 },
-  mod_sanctuary: { x: 30, y: 12, width: 11, height: 18 },
+  mod_sanctuary: { x: 80, y: 6, width: 11, height: 14 },
 };
 
 export function generateRunLayout(loopCount = 1) {
@@ -85,6 +107,145 @@ export function generateRunLayout(loopCount = 1) {
   const anenoSaleCandidates = ['buy_glitch_dust', 'buy_card_aneno'];
   const sansSaleCandidates = ['buy_maid_outfit', 'buy_gustavo_portrait', 'buy_card_bq'];
 
+  // Assign 5 distinct randomized Among Us / Goose Goose Duck style tasks to the 5 terminals
+  const pickedTasks = shuffle(Object.keys(TASK_MINIGAME_META)).slice(0, 5);
+  const stationTasks = {
+    archive_task_panel: pickedTasks[0],
+    stream_key_console: pickedTasks[1],
+    asset_locker_terminal: pickedTasks[2],
+    mod_bot_firewall: pickedTasks[3],
+    sanctuary_task_panel: pickedTasks[4],
+  };
+
+  // Pick 1 of 3 Lockdown Protocols determining the 4/4 task route to #admin-tower
+  const routes = ['broadcast_overload', 'sanctuary_audit', 'power_cascade'];
+  const endingRoute = routes[randInt(0, routes.length - 1)];
+
+  let endingRouteTitle = 'Broadcast Overload Protocol';
+  let routeTasks = [];
+
+  if (endingRoute === 'broadcast_overload') {
+    endingRouteTitle = 'Broadcast Overload Protocol';
+    routeTasks = [
+      {
+        id: 'task_archive',
+        stationId: 'archive_task_panel',
+        sceneId: 'meme_archive',
+        sceneLabel: '#memes-and-archive',
+        minigameId: stationTasks.archive_task_panel,
+        flagKey: 'archiveTaskDone',
+      },
+      {
+        id: 'task_stream',
+        stationId: 'stream_key_console',
+        sceneId: 'studio_locker',
+        sceneLabel: '#stream-studio',
+        minigameId: stationTasks.stream_key_console,
+        flagKey: 'streamKeyDecrypted',
+      },
+      {
+        id: 'task_asset',
+        stationId: 'asset_locker_terminal',
+        sceneId: 'studio_locker',
+        sceneLabel: '#stream-studio',
+        minigameId: stationTasks.asset_locker_terminal,
+        flagKey: 'assetLockerSorted',
+      },
+      {
+        id: 'task_bot',
+        stationId: 'mod_bot_firewall',
+        sceneId: 'studio_locker',
+        sceneLabel: '#stream-studio',
+        minigameId: stationTasks.mod_bot_firewall,
+        flagKey: 'botOverrideCleared',
+      },
+    ];
+  } else if (endingRoute === 'sanctuary_audit') {
+    endingRouteTitle = 'Sanctuary Audit Protocol';
+    routeTasks = [
+      {
+        id: 'task_archive',
+        stationId: 'archive_task_panel',
+        sceneId: 'meme_archive',
+        sceneLabel: '#memes-and-archive',
+        minigameId: stationTasks.archive_task_panel,
+        flagKey: 'archiveTaskDone',
+      },
+      {
+        id: 'task_stream',
+        stationId: 'stream_key_console',
+        sceneId: 'studio_locker',
+        sceneLabel: '#stream-studio',
+        minigameId: stationTasks.stream_key_console,
+        flagKey: 'streamKeyDecrypted',
+      },
+      {
+        id: 'task_asset',
+        stationId: 'asset_locker_terminal',
+        sceneId: 'studio_locker',
+        sceneLabel: '#stream-studio',
+        minigameId: stationTasks.asset_locker_terminal,
+        flagKey: 'assetLockerSorted',
+      },
+      {
+        id: 'task_sanctuary',
+        stationId: 'sanctuary_task_panel',
+        sceneId: 'mod_sanctuary',
+        sceneLabel: '#mod-sanctuary',
+        minigameId: stationTasks.sanctuary_task_panel,
+        flagKey: 'sanctuaryTaskDone',
+      },
+    ];
+  } else {
+    endingRouteTitle = 'Server Power Cascade';
+    const useTetrio = Math.random() < 0.5;
+    routeTasks = [
+      {
+        id: 'task_archive',
+        stationId: 'archive_task_panel',
+        sceneId: 'meme_archive',
+        sceneLabel: '#memes-and-archive',
+        minigameId: stationTasks.archive_task_panel,
+        flagKey: 'archiveTaskDone',
+      },
+      {
+        id: 'task_stream',
+        stationId: 'stream_key_console',
+        sceneId: 'studio_locker',
+        sceneLabel: '#stream-studio',
+        minigameId: stationTasks.stream_key_console,
+        flagKey: 'streamKeyDecrypted',
+      },
+      {
+        id: 'task_bot',
+        stationId: 'mod_bot_firewall',
+        sceneId: 'studio_locker',
+        sceneLabel: '#stream-studio',
+        minigameId: stationTasks.mod_bot_firewall,
+        flagKey: 'botOverrideCleared',
+      },
+      useTetrio
+        ? {
+            id: 'task_tetrio',
+            stationId: 'tetrio_cabinet',
+            sceneId: 'voice_lounge',
+            sceneLabel: '#voice-lounge',
+            minigameId: 'tetrio',
+            customTitle: 'Win TETR.IO High-Score Pass',
+            itemKey: 'tetrio_pass',
+          }
+        : {
+            id: 'task_trivia',
+            stationId: 'dj_bossman_gava',
+            sceneId: 'voice_lounge',
+            sceneLabel: '#voice-lounge',
+            minigameId: 'voice_trivia',
+            customTitle: 'Pass Voice Lounge Trivia',
+            flagKey: 'voiceTriviaRunDone',
+          },
+    ];
+  }
+
   return {
     seedLoop: loopCount,
     hubCacheMap,
@@ -94,6 +255,10 @@ export function generateRunLayout(loopCount = 1) {
     hubExits,
     streamKeyTargets,
     streamKeyInitial,
+    stationTasks,
+    endingRoute,
+    endingRouteTitle,
+    routeTasks,
     overrideConfig: {
       targets: overrideTargets,
       requiredSigners,

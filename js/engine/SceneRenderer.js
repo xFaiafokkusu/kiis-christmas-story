@@ -1,4 +1,8 @@
-import { getExitDestination, getHotspotBounds } from './RunRandomizer.js';
+import {
+  getExitDestination,
+  getHotspotBounds,
+  TASK_MINIGAME_META,
+} from './RunRandomizer.js';
 
 const SCENE_NAV_LABELS = {
   discord_hub: '#general',
@@ -230,6 +234,19 @@ export class SceneRenderer {
     ctx.lineWidth = 3;
     ctx.strokeRect(22, 22, w - 44, h - 44);
 
+    // Archive Task Panel (x:8%, y:8%, w:24%, h:15%)
+    const archTaskId = state?.run?.layout?.stationTasks?.archive_task_panel;
+    const archDone = Boolean(state.getFlag('archiveTaskDone'));
+    const archLabel = (archTaskId && TASK_MINIGAME_META[archTaskId]?.shortLabel) || 'TASK';
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(76, 44, 230, 80);
+    ctx.strokeStyle = archDone ? '#34d399' : '#22d3ee';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(76, 44, 230, 80);
+    ctx.fillStyle = archDone ? '#6ee7b7' : '#a5f3fc';
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText(archDone ? '[TASK DONE]' : `[TASK: ${archLabel}]`, 92, 90);
+
     // aneno & grasshiro counter
     const desk = this.pxBounds(
       'meme_archive',
@@ -418,13 +435,15 @@ export class SceneRenderer {
       { x: 28, y: 28, width: 20, height: 48 },
       state
     );
+    const skTaskId = state?.run?.layout?.stationTasks?.stream_key_console;
+    const skLabel = (skTaskId && TASK_MINIGAME_META[skTaskId]?.shortLabel) || 'STREAM KEY';
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(sk.x + 6, sk.y + 12, sk.w - 12, sk.h - 24);
     ctx.strokeStyle = state.getFlag('streamKeyDecrypted') ? '#34d399' : '#38bdf8';
     ctx.strokeRect(sk.x + 6, sk.y + 12, sk.w - 12, sk.h - 24);
-    ctx.fillStyle = '#bae6fd';
-    ctx.font = 'bold 12px sans-serif';
-    ctx.fillText('STREAM KEY', sk.x + 44, sk.y + 46);
+    ctx.fillStyle = state.getFlag('streamKeyDecrypted') ? '#6ee7b7' : '#bae6fd';
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText(state.getFlag('streamKeyDecrypted') ? '[DONE]' : skLabel, sk.x + 26, sk.y + 46);
     ctx.beginPath();
     ctx.strokeStyle = '#f4c95d';
     ctx.lineWidth = 2;
@@ -442,15 +461,17 @@ export class SceneRenderer {
       { x: 51, y: 28, width: 20, height: 48 },
       state
     );
+    const alTaskId = state?.run?.layout?.stationTasks?.asset_locker_terminal;
+    const alLabel = (alTaskId && TASK_MINIGAME_META[alTaskId]?.shortLabel) || 'SORT ASSETS';
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(al.x + 6, al.y + 12, al.w - 12, al.h - 24);
     ctx.strokeStyle = state.getFlag('assetLockerSorted') ? '#34d399' : '#f59e0b';
     ctx.strokeRect(al.x + 6, al.y + 12, al.w - 12, al.h - 24);
     ctx.fillStyle = '#fef3c7';
-    ctx.font = 'bold 13px sans-serif';
-    ctx.fillText('ASSET LOCKER', al.x + 38, al.y + 62);
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText('LOCKER TERMINAL', al.x + 28, al.y + 56);
     ctx.fillStyle = state.getFlag('assetLockerSorted') ? '#34d399' : '#fbbf24';
-    ctx.fillText(state.getFlag('assetLockerSorted') ? '[SORTED]' : '[CORRUPT FILES]', al.x + 34, al.y + 114);
+    ctx.fillText(state.getFlag('assetLockerSorted') ? '[DONE]' : `[${alLabel}]`, al.x + 28, al.y + 108);
 
     // Automated Mod Bot Firewall (shuffled slot)
     const bot = this.pxBounds(
@@ -459,13 +480,16 @@ export class SceneRenderer {
       { x: 74, y: 28, width: 20, height: 48 },
       state
     );
+    const botTaskId = state?.run?.layout?.stationTasks?.mod_bot_firewall;
+    const botLabel = (botTaskId && TASK_MINIGAME_META[botTaskId]?.shortLabel) || 'BOT CIRCUIT';
     ctx.fillStyle = '#111827';
     ctx.fillRect(bot.x + 6, bot.y + 12, bot.w - 12, bot.h - 24);
     ctx.strokeStyle = state.getFlag('botOverrideCleared') ? '#34d399' : '#f43f5e';
     ctx.strokeRect(bot.x + 6, bot.y + 12, bot.w - 12, bot.h - 24);
     ctx.fillStyle = state.getFlag('botOverrideCleared') ? '#6ee7b7' : '#fda4af';
-    ctx.font = 'bold 13px monospace';
-    ctx.fillText('BOT FIREWALL', bot.x + 38, bot.y + 66);
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText('SECURITY NODE', bot.x + 28, bot.y + 56);
+    ctx.fillText(state.getFlag('botOverrideCleared') ? '[DONE]' : `[${botLabel}]`, bot.x + 28, bot.y + 108);
 
     const backDest = SCENE_NAV_LABELS[getExitDestination('studio_locker', 'back', state)];
     const sideDest = SCENE_NAV_LABELS[getExitDestination('studio_locker', 'side', state)];
@@ -486,6 +510,19 @@ export class SceneRenderer {
     ctx.moveTo(laserX, 0);
     ctx.lineTo(laserX, 396);
     ctx.stroke();
+
+    // Sanctuary Audit Task Panel (x:6%, y:8%, w:24%, h:15%)
+    const sancTaskId = state?.run?.layout?.stationTasks?.sanctuary_task_panel;
+    const sancDone = Boolean(state.getFlag('sanctuaryTaskDone'));
+    const sancLabel = (sancTaskId && TASK_MINIGAME_META[sancTaskId]?.shortLabel) || 'AUDIT';
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(58, 44, 230, 80);
+    ctx.strokeStyle = sancDone ? '#34d399' : '#facc15';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(58, 44, 230, 80);
+    ctx.fillStyle = sancDone ? '#6ee7b7' : '#fef08a';
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText(sancDone ? '[AUDIT DONE]' : `[AUDIT: ${sancLabel}]`, 74, 90);
 
     // Miya & Raeka (shuffled slot)
     const mr = this.pxBounds(

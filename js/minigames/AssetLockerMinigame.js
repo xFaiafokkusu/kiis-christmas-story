@@ -27,7 +27,10 @@ const FILE_POOL = [
   { name: 'bossman_mc_changelog.md', tag: '[LORE]', target: 'Lore Logs' },
 ];
 
-export function renderAssetLockerMinigame(container, { state, audio, toast, closeModal, refreshScene }) {
+export function renderAssetLockerMinigame(
+  container,
+  { state, audio, toast, closeModal, refreshScene, onComplete }
+) {
   const loop = state.loopCount || 1;
   const dealCount = Math.min(8, 5 + loop);
 
@@ -100,12 +103,16 @@ export function renderAssetLockerMinigame(container, { state, audio, toast, clos
         if (idx >= files.length) {
           if (timerId !== null) window.clearInterval(timerId);
           audio.playSuccess();
-          state.setFlag('assetLockerSorted', true);
-          state.addItem('mod_badge');
-          state.addItem('glitch_dust');
-          state.addStardust(20);
-          toast('Asset Locker restored! +Mod Badge Fragment, +Glitch Dust, +20 Stardust');
-          refreshScene();
+          if (onComplete) {
+            onComplete();
+          } else {
+            state.setFlag('assetLockerSorted', true);
+            state.addItem('mod_badge');
+            state.addItem('glitch_dust');
+            state.addStardust(20);
+            toast('Asset Locker restored! +Mod Badge Fragment, +Glitch Dust, +20 Stardust');
+            refreshScene();
+          }
           closeModal();
           return;
         }
