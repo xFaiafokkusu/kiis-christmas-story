@@ -263,10 +263,10 @@ export const TRADING_CARDS = [
   },
   {
     id: 'card_bossman_gava',
-    name: 'bossman & gava — Lounge DJs',
+    name: 'bossman & gava — Server Legends',
     rarity: 'gold signed',
-    lore: 'Minecraft server wizardry meets top-tier cosplay & LoL trivia.',
-    ascii: ' ♪ ♫ ♪\n [DJ] [COS]\n |________|',
+    lore: 'Minecraft server wizardry in VC meets top-tier cosplay strictly in text chat.',
+    ascii: ' ♪ ♫ ♪\n [DJ] [TXT]\n |________|',
   },
   {
     id: 'card_firefox_glitch',

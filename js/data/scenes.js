@@ -226,6 +226,17 @@ export const SCENES = {
           `FAAC: "An auxiliary maintenance panel wired into #memes-and-archive (${getStationLabel(state, 'archive_task_panel', 'Task')})."`,
       },
       {
+        id: 'gava_cosplay_corner',
+        label: 'gava (Cosplay Text Nook)',
+        x: 39,
+        y: 6,
+        width: 22,
+        height: 13,
+        getDialogueId: () => 'gava_text_chat_talk',
+        faacInspect:
+          'FAAC: "gava’s cozy text-only cosplay corner in #memes-and-archive. Strictly allergic to joining VCs—pure keyboard commentary only."',
+      },
+      {
         id: 'aneno_grasshiro_desk',
         label: 'aneno & grasshiro',
         x: 8,
@@ -305,14 +316,14 @@ export const SCENES = {
     hotspots: [
       {
         id: 'dj_bossman_gava',
-        label: 'DJ bossman & gava',
+        label: 'DJ bossman',
         x: 6,
         y: 28,
         width: 20,
         height: 46,
         getDialogueId: () => 'bossman_gava_talk',
         faacInspect:
-          'FAAC: "bossman keeps the Minecraft server humming on 20 TPS while gava casually cosplays the entire patch roster. They saw strange traffic entering the Mod Sanctuary."',
+          'FAAC: "bossman keeps the Minecraft server humming on 20 TPS and spotted strange traffic entering the Mod Sanctuary."',
       },
       {
         id: 'tetrio_cabinet',
@@ -740,7 +751,7 @@ export const SCENES = {
     channelName: '#the-backrooms [???]',
     title: 'The Backrooms — 100% Secret Digital Labyrinth',
     theme: 'backrooms',
-    isUnlocked: (state) => Boolean(state.meta.backroomsUnlocked),
+    isUnlocked: (state) => Boolean(state.meta.backroomsUnlocked && state.getCompletionStats().readyForBackrooms),
     hotspots: [
       {
         id: 'backrooms_chat_logs',
@@ -777,14 +788,14 @@ export const SCENES = {
       },
       {
         id: 'backrooms_credits_podium',
-        label: 'Ultimate Credits Roll',
+        label: '100% Ending Screen & Special Thanks',
         x: 78,
         y: 34,
         width: 17,
         height: 42,
         getDialogueId: () => 'backrooms_credits_play',
         faacInspect:
-          'FAAC: "The final hidden pedestal—honoring everyone who makes Kiichan’s community shine."',
+          'FAAC: "The final pedestal at the end of everything—unlocking the true 100% Ending Screen, Title, and Special Thanks to everyone who helped make this project happen!"',
       },
       {
         id: 'backrooms_exit',

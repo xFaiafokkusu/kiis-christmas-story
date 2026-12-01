@@ -48,6 +48,8 @@ const els = {
   modalTitle: document.getElementById('modal-title'),
   modalBody: document.getElementById('modal-body'),
   modalClose: document.getElementById('modal-close'),
+  disclaimerOverlay: document.getElementById('disclaimer-overlay'),
+  btnDisclaimerPlay: document.getElementById('btn-disclaimer-play'),
 };
 
 const audio = new AudioManager();
@@ -287,6 +289,10 @@ els.btnAudio.addEventListener('click', () => {
 
 // Keyboard shortcuts
 window.addEventListener('keydown', (event) => {
+  if (!els.disclaimerOverlay.classList.contains('hidden')) {
+    return;
+  }
+
   if (!els.modalBackdrop.classList.contains('hidden')) {
     if (event.key === 'Escape') {
       modalsManager.close();
@@ -333,9 +339,16 @@ renderHud();
 renderInventory();
 renderChannels();
 
-if (!state.getFlag('introSeen')) {
-  state.setFlag('introSeen', true);
-  dialogueManager.start('kiichan_intro');
+if (els.btnDisclaimerPlay) {
+  els.btnDisclaimerPlay.addEventListener('click', () => {
+    audio.playClick();
+    els.disclaimerOverlay.classList.add('hidden');
+    if (!state.getFlag('introSeen')) {
+      state.setFlag('introSeen', true);
+      dialogueManager.start('kiichan_intro');
+    }
+  });
+  els.btnDisclaimerPlay.focus();
 }
 
 state.notifyParent('kiis-game:ready', { scene: startScene });

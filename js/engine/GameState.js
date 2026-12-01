@@ -4,7 +4,7 @@ const STORAGE_KEY = 'kiichan_christmas_crisis_v1';
 
 const REQUIRED_ENDINGS = ['ending_a', 'ending_b', 'ending_c'];
 const TOTAL_TRADING_CARDS = 8;
-const REQUIRED_SECRETS = ['gustavo_spotted', 'fox_god_blessing', 'maid_charm_used', 'voice_trivia_cleared'];
+const REQUIRED_SECRETS = ['gustavo_spotted', 'antonio_visited', 'fox_god_blessing', 'maid_charm_used', 'voice_trivia_cleared'];
 
 /**
  * Separates single-loop `run` state from persistent `meta` timeline state.
@@ -334,7 +334,8 @@ export class GameState {
     const readyForBackrooms =
       endingsCount === REQUIRED_ENDINGS.length &&
       cardsCount >= TOTAL_TRADING_CARDS &&
-      secretsCount === REQUIRED_SECRETS.length;
+      secretsCount === REQUIRED_SECRETS.length &&
+      inspectCount >= inspectGoal;
 
     return {
       percent,

@@ -321,14 +321,45 @@ export const DIALOGUES = {
     text: 'Only expired 2020 reaction drafts left at the bottom of the crate.',
   },
 
+  gava_text_chat_talk: {
+    speaker: 'gava (text chat)',
+    portrait: '🎭',
+    onEnter: (state) => {
+      if (!state.getFlag('gavaTextTipped')) {
+        state.setFlag('gavaTextTipped', true);
+        state.addStardust(10);
+      }
+    },
+    text: (state) =>
+      state.equippedCosmetic === 'maid_outfit'
+        ? '*typing furiously in #memes-and-archive* "OMG Kiichan!! That Maid Outfit is S-tier cosplay!! I never hop in VC, so take this text-chat hype and +10 Stardust!"'
+        : '*typing in #memes-and-archive* "Heya Kiichan! You won’t catch me in #voice-lounge—I’m a strict text-chat lurker & cosplayer. Saw weird corporate logs slipping past #voice-lounge toward Mod Sanctuary though!"',
+    choices: [
+      {
+        text: 'Ask about cosplay & the Voice Lounge',
+        next: 'gava_cosplay_tips',
+      },
+      {
+        text: 'Catch you in text chat!',
+        next: null,
+      },
+    ],
+  },
+
+  gava_cosplay_tips: {
+    speaker: 'gava (text chat)',
+    portrait: '🎭',
+    text: '*sends 4 reaction stickers* "Rule #1: never turn the mic on in VC. Rule #2: tell bossman in #voice-lounge I said hi, and remember Miya & Raeka guard the Mod Sanctuary terminals if his trivia asks!"',
+  },
+
   /* ---------------- #voice-lounge ---------------- */
   bossman_gava_talk: {
-    speaker: 'bossman & gava',
+    speaker: 'bossman',
     portrait: '🎧',
     text: (state) =>
       state.equippedCosmetic === 'maid_outfit'
-        ? 'gava: "OMG that Maid Outfit is S-tier cosplay! You’ve got my instant respect!" bossman: "We caught strange traffic heading through Striker & Vanity’s gate. Ready for League & community trivia?"'
-        : 'bossman: "We haven’t seen the overlays, Kiichan, but the Minecraft server audio logs caught weird traffic passing through the Mod Sanctuary gates." gava: "If you want past Striker and Vanity, answer our League trivia or beat TETR.IO!"',
+        ? 'bossman: "Whoa, that Maid Outfit would definitely earn an S-tier react from gava back in text chat! Ready for some solo DJ booth League & community trivia?"'
+        : 'bossman: "I haven’t seen the overlays, Kiichan, but the Minecraft server audio logs caught weird traffic passing through the Mod Sanctuary gates. Answer my trivia or beat TETR.IO to get past Striker & Vanity!"',
     choices: [
       {
         text: 'Play Voice Lounge Trivia Quiz',
@@ -714,7 +745,7 @@ export const DIALOGUES = {
     portrait: '💻',
     text: (state) => {
       const s = state.getCompletionStats();
-      return `Whoa—this yellow tile leads straight into The Backrooms! Locked until 100% completion across all timelines & secrets (currently ${s.percent}%: ${s.endingsCount}/${s.endingsTotal} endings, ${s.cardsCount}/${s.cardsTotal} cards, ${s.secretsCount}/${s.secretsTotal} secrets).`;
+      return `Whoa—this yellow tile leads straight into The Backrooms! Locked until 100% completion across all timelines & secrets (currently ${s.percent}%: ${s.endingsCount}/${s.endingsTotal} endings, ${s.cardsCount}/${s.cardsTotal} cards, ${s.secretsCount}/${s.secretsTotal} secrets, ${s.inspectCount}/${s.inspectGoal} FAAC inspections).`;
     },
   },
 
@@ -953,6 +984,37 @@ export const DIALOGUES = {
     },
   },
 
+  /* ---------------- Dynamic ANTonio Easter Egg ---------------- */
+  antonio_encounter: {
+    speaker: 'ANTonio',
+    portrait: '🐜',
+    unlockSecret: 'antonio_visited',
+    onEnter: (state, api) => {
+      const visits = (state.getFlag('antonioVisits') || 0) + 1;
+      state.setFlag('antonioVisits', visits);
+      if (!state.getFlag('antonioGiftedRun')) {
+        state.setFlag('antonioGiftedRun', true);
+        state.addStardust(15);
+        state.addFoxTrust(5);
+        api?.toast?.('ANTonio gifted +15 ✨ Stardust & +5 🦊 Fox Trust!');
+      }
+      state.setFlag('antonioPresentInScene', null);
+    },
+    text: (state) => {
+      const visits = state.getFlag('antonioVisits') || 1;
+      if (visits <= 1) {
+        return "*tiny antenna wave* Hi Kiichan!! I'm ANTonio! I scurry over from time to time just to check on you and cheer for the Christmas stream. Here's a shiny Stardust crumb I carried all the way here!";
+      }
+      const repeatLines = [
+        "*wiggles antennae* Just visiting Kiichan again! I brought one (1) festive cookie crumb. Don't spend it all at sans & kasako's stall!",
+        "*waves all six legs* Good news, Kiichan—Henry's corporate bots tried to schedule my ant hill, so I unplugged their router cord!",
+        '*tiny salute* Checking in on my favorite fox! If you see Gustavo peeking behind a server rack, tell him ANTonio says hi!',
+        "*scurries in a festive circle* Six legs means I can never get timeout-banned down to zero! You've got this, Kiichan!",
+      ];
+      return repeatLines[(visits - 2) % repeatLines.length];
+    },
+  },
+
   /* ---------------- #the-backrooms ---------------- */
   backrooms_logs_read: {
     speaker: 'Floating Chat Logs',
@@ -969,13 +1031,14 @@ export const DIALOGUES = {
   backrooms_ascii_read: {
     speaker: 'ASCII Art Gallery',
     portrait: '🖼️',
-    text: '  /\\_/\\   GUSTAVO WATCHES\n ( ✦.✦ )  FROM BEHIND\n  > 🎄 <  THE SERVER RACKS',
+    text: '  /\\_/\\   GUSTAVO WATCHES\n ( ✦.✦ )  FROM BEHIND THE RACKS\n  > 🎄 <  \\o/  ANTONIO SAYS HI! 🐜',
   },
 
   backrooms_credits_play: {
-    speaker: 'Ultimate Credits Roll',
+    speaker: '100% True Finale',
     portrait: '🏆',
-    text: 'STARRING: Kiichan, FAAC, Firefox, Seed, Henry | COMMUNITY CAST: aneno, grasshiro, Striker, Vanity, bossman, gava, Miya, Raeka, Orlando, nibarder, sans, kasako, BQ, sir Grass & Gustavo. Thank you for saving Christmas!',
+    text: '100% COMPLETION CONFIRMED! The humming yellow lights of The Backrooms fade into warm golden starlight as the curtain rises on the True Grand Finale...',
+    triggerEnding: 'ending_backrooms',
     onEnter: (state) => {
       state.notifyParent('kiis-game:backrooms-credits', { completion: 100 });
     },

@@ -79,6 +79,9 @@ export class SceneRenderer {
     if (state.getFlag('gustavoPresentInScene') === scene.id) {
       this.drawGustavoPeek(ctx, state, time);
     }
+    if (state.getFlag('antonioPresentInScene') === scene.id) {
+      this.drawAntonioVisit(ctx, state, time);
+    }
   }
 
   drawDiscordHub(ctx, w, h, state, time) {
@@ -247,6 +250,25 @@ export class SceneRenderer {
     ctx.font = 'bold 12px monospace';
     ctx.fillText(archDone ? '[TASK DONE]' : `[TASK: ${archLabel}]`, 92, 90);
 
+    // gava text-chat cosplay corner (x:39%, y:6%, w:22%, h:13%)
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(374, 32, 211, 70);
+    ctx.strokeStyle = '#a855f7';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(374, 32, 211, 70);
+    ctx.save();
+    ctx.translate(418, 64);
+    ctx.scale(0.5, 0.5);
+    this.drawCharacterSprite(ctx, 0, 0, '#a855f7', '#f5d0fe', 'gava', false);
+    ctx.restore();
+    ctx.fillStyle = '#e9d5ff';
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText('COSPLAY TEXT NOOK', 456, 56);
+    ctx.fillStyle = '#c084fc';
+    ctx.font = '10px monospace';
+    ctx.fillText('[#text-chat only]', 456, 74);
+    ctx.fillText('(never joins VC)', 456, 90);
+
     // aneno & grasshiro counter
     const desk = this.pxBounds(
       'meme_archive',
@@ -325,7 +347,7 @@ export class SceneRenderer {
       ctx.fillRect(42 + i * 40, 26, 26, barH);
     }
 
-    // DJ bossman & gava booth
+    // DJ bossman booth
     const booth = this.pxBounds(
       'voice_lounge',
       'dj_bossman_gava',
@@ -336,8 +358,7 @@ export class SceneRenderer {
     ctx.fillRect(booth.x + 4, booth.y + 104, booth.w - 8, 126);
     ctx.strokeStyle = '#6366f1';
     ctx.strokeRect(booth.x + 4, booth.y + 104, booth.w - 8, 126);
-    this.drawCharacterSprite(ctx, booth.cx - 42, booth.y + 72, '#22c55e', '#bbf7d0', 'bossman', false);
-    this.drawCharacterSprite(ctx, booth.cx + 42, booth.y + 72, '#a855f7', '#f5d0fe', 'gava', false);
+    this.drawCharacterSprite(ctx, booth.cx, booth.y + 72, '#22c55e', '#bbf7d0', 'bossman', false);
 
     // TETR.IO Arcade Cabinet
     const tet = this.pxBounds(
@@ -642,26 +663,26 @@ export class SceneRenderer {
     ctx.strokeRect(44, 34, w - 88, 340);
 
     // Seed (x:14%, y:30%, w:24%, h:48%)
-    ctx.fillStyle = state.getFlag('seedAllied') ? 'rgba(52, 211, 153, 0.14)' : 'rgba(244, 63, 94, 0.14)';
+    ctx.fillStyle = state.getFlag('seedAllied') ? 'rgba(34, 197, 94, 0.22)' : 'rgba(22, 163, 74, 0.14)';
     ctx.fillRect(138, 166, 220, 244);
     this.drawCharacterSprite(
       ctx,
       248,
       284,
-      state.getFlag('seedAllied') ? '#10b981' : '#e11d48',
-      '#fecdd3',
+      state.getFlag('seedAllied') ? '#22c55e' : '#16a34a',
+      '#dcfce7',
       state.getFlag('seedAllied') ? 'Seed (Ally)' : 'Seed (Mod Armor)',
       false
     );
 
     // Henry & Automated Command Console (x:52%, y:24%, w:34%, h:54%)
-    ctx.fillStyle = '#1e1b4b';
+    ctx.fillStyle = '#450a0a';
     ctx.fillRect(504, 136, 316, 276);
-    ctx.strokeStyle = Math.sin(time / 250) > 0 ? '#818cf8' : '#f43f5e';
+    ctx.strokeStyle = Math.sin(time / 250) > 0 ? '#ef4444' : '#991b1b';
     ctx.lineWidth = 3;
     ctx.strokeRect(504, 136, 316, 276);
-    this.drawCharacterSprite(ctx, 662, 250, '#475569', '#e2e8f0', 'Henry', false);
-    ctx.fillStyle = '#a5b4fc';
+    this.drawCharacterSprite(ctx, 662, 250, '#dc2626', '#fecaca', 'Henry', false);
+    ctx.fillStyle = '#fca5a5';
     ctx.font = 'bold 12px monospace';
     ctx.fillText('AUTOMATED CORP STREAM CONSOLE', 540, 366);
 
@@ -726,6 +747,89 @@ export class SceneRenderer {
     ctx.font = 'bold 11px monospace';
     ctx.textAlign = 'center';
     ctx.fillText('GUSTAVO!', gx + gw / 2, gy + gh - 12 + bob);
+    ctx.textAlign = 'left';
+  }
+
+  drawAntonioVisit(ctx, state, time) {
+    const aPos = state?.getFlag?.('antonioPos') || { x: 29, y: 82, width: 12, height: 13 };
+    const ax = (aPos.x / 100) * 960;
+    const ay = (aPos.y / 100) * 540;
+    const aw = (aPos.width / 100) * 960;
+    const ah = (aPos.height / 100) * 540;
+    const scurry = Math.sin(time / 520) * 12;
+    const cx = ax + aw / 2 + scurry;
+    const cy = ay + ah * 0.45;
+    const facing = Math.cos(time / 520) >= 0 ? 1 : -1;
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 12, 22, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Six animated little ant legs
+    ctx.strokeStyle = '#431407';
+    ctx.lineWidth = 2;
+    for (let i = -1; i <= 1; i += 1) {
+      const wiggle = Math.sin(time / 65 + i * 2.1) * 3;
+      const lx = cx + i * 7;
+      ctx.beginPath();
+      ctx.moveTo(lx, cy + 2);
+      ctx.lineTo(lx - 5, cy + 10 + wiggle);
+      ctx.moveTo(lx, cy + 2);
+      ctx.lineTo(lx + 5, cy + 10 - wiggle);
+      ctx.stroke();
+    }
+
+    // Abdomen, thorax, head
+    ctx.fillStyle = '#7c2d12';
+    ctx.beginPath();
+    ctx.ellipse(cx - facing * 13, cy - 1, 9, 6.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#9a3412';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 6.5, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ea580c';
+    ctx.beginPath();
+    ctx.arc(cx + facing * 10, cy - 2, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Eyes & curved antennae
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(cx + facing * 12, cy - 3.5, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#7c2d12';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(cx + facing * 12, cy - 7);
+    ctx.quadraticCurveTo(cx + facing * 17, cy - 15, cx + facing * 21, cy - 12);
+    ctx.moveTo(cx + facing * 9, cy - 7);
+    ctx.quadraticCurveTo(cx + facing * 12, cy - 16, cx + facing * 16, cy - 14);
+    ctx.stroke();
+
+    // Tiny festive Santa cap
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.moveTo(cx + facing * 5, cy - 7);
+    ctx.lineTo(cx + facing * 15, cy - 7);
+    ctx.lineTo(cx + facing * 8, cy - 16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(cx + facing * 5 - (facing < 0 ? 10 : 0), cy - 8, 10, 2.5);
+    ctx.beginPath();
+    ctx.arc(cx + facing * 8, cy - 16, 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Nameplate
+    ctx.fillStyle = 'rgba(7, 13, 30, 0.86)';
+    ctx.fillRect(cx - 28, cy + 14, 56, 15);
+    ctx.fillStyle = '#fdba74';
+    ctx.font = 'bold 10px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('ANTonio', cx, cy + 25);
     ctx.textAlign = 'left';
   }
 

@@ -44,12 +44,13 @@ Serve over HTTP (ES Modules require an HTTP server rather than `file://`):
 
 ## Hosting & Embedding on the Advent Calendar Site
 
-1. Push to `main` and enable **Settings → Pages → Source: GitHub Actions** (configured in [.github/workflows/pages.yml](./.github/workflows/pages.yml)).
-2. Embed via direct `<iframe>` or `embed.js`:
+1. Ensure the repository is **Public** (or on GitHub Pro/Team/Enterprise if private).
+2. In your GitHub repo, open **Settings → Pages → Build and deployment → Source** and select **GitHub Actions** (not *Deploy from a branch*), then push to `main` or manually run **Actions → Deploy to GitHub Pages**.
+3. Embed via direct `<iframe>` or `embed.js`:
 
 ```html
 <div id="kiis-christmas-game" style="max-width: 960px;"></div>
-<script src="https://<your-username>.github.io/kiis-christmas-story/embed.js"></script>
+<script src="https://xfaiafokkusu.github.io/kiis-christmas-story/embed.js"></script>
 <script>
   window.addEventListener('kiis-game-complete', (event) => {
     console.log("Player achieved Kiichan's True Ending!", event.detail);

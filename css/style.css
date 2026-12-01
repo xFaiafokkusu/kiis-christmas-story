@@ -1411,3 +1411,211 @@ body {
   align-items: center;
   gap: 4px;
 }
+
+/* Pre-game Satire & Fiction Disclaimer Overlay */
+#disclaimer-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: radial-gradient(circle at top, rgba(30, 41, 59, 0.96), rgba(7, 11, 23, 0.98));
+  backdrop-filter: blur(6px);
+}
+
+.disclaimer-card {
+  width: min(640px, 94%);
+  max-height: 92%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 24px 28px;
+  background: rgba(15, 23, 42, 0.96);
+  border: 2px solid var(--accent-gold);
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78);
+}
+
+.disclaimer-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(244, 201, 93, 0.16);
+  border: 1px solid rgba(244, 201, 93, 0.55);
+  color: var(--accent-gold);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.disclaimer-title {
+  margin: 2px 0 0;
+  font-size: clamp(20px, 2.6vw, 28px);
+  color: #fef08a;
+  letter-spacing: 0.02em;
+}
+
+.disclaimer-subtitle {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--accent-cyan);
+}
+
+.disclaimer-body {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-main);
+  max-width: 540px;
+}
+
+.disclaimer-fine-print {
+  margin: 4px 0 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(9, 13, 26, 0.75);
+  border: 1px dashed rgba(148, 163, 184, 0.35);
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-muted);
+  max-width: 520px;
+}
+
+.disclaimer-actions {
+  margin-top: 8px;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.disclaimer-play-btn {
+  min-width: 168px;
+  padding: 10px 28px;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  box-shadow: 0 8px 20px rgba(244, 201, 93, 0.28);
+}
+
+.disclaimer-play-btn:hover {
+  filter: brightness(1.08);
+}
+
+/* 100% Backrooms Ending Screen & Special Thanks */
+.backrooms-ending-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ending-title-banner {
+  text-align: center;
+  padding: 16px 14px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(161, 98, 7, 0.36), rgba(30, 41, 59, 0.92));
+  border: 2px solid #facc15;
+}
+
+.ending-overline {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #fde047;
+}
+
+.ending-game-title {
+  margin: 6px 0 2px;
+  font-size: clamp(19px, 2.4vw, 26px);
+  color: #fef9c3;
+  letter-spacing: 0.04em;
+}
+
+.ending-subtitle {
+  margin: 0;
+  font-size: 12px;
+  color: #a5f3fc;
+  font-weight: 600;
+}
+
+.ending-epilogue {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #e2e8f0;
+}
+
+.ending-stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.ending-stat-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  color: #fef08a;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.thanks-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.thanks-heading {
+  margin: 0;
+  font-size: 13px;
+  color: #22d3ee;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.thanks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.thanks-card {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.thanks-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: #f4c95d;
+}
+
+.thanks-role {
+  font-size: 12px;
+  line-height: 1.4;
+  color: #cbd5e1;
+}
+
+.ending-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}

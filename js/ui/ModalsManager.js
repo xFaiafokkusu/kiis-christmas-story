@@ -28,6 +28,25 @@ import {
 } from '../minigames/TaskMinigamesParty.js';
 import { renderTetrioSprint, renderVoiceTrivia } from '../minigames/VoiceLoungeMinigames.js';
 
+const SPECIAL_THANKS = [
+  {
+    name: 'Kiichan',
+    role: 'Inspiration, heart of the story & star of the Christmas stream',
+  },
+  {
+    name: 'Project Contributors & Helpers',
+    role: 'Everyone who helped brainstorm ideas, share community lore, fine-tune characters & Easter eggs, playtest builds, and give feedback throughout the project',
+  },
+  {
+    name: 'Community Cast & Lorekeepers',
+    role: 'Firefox, FAAC, Orlando, nibarder, Miya, Raeka, aneno, grasshiro, bossman, gava, Striker, Vanity, sans, kasako, BQ, sir Grass, Gustavo & ANTonio 🐜',
+  },
+  {
+    name: 'You, the Player',
+    role: 'Thank you for exploring every randomized timeline and reaching 100% completion!',
+  },
+];
+
 /**
  * Coordinates all modal overlays: Crafting Bench, Firefox's Memory Journal,
  * Community Shops, Minigames, Code Keypads, Timeout Bans, and Timeline Endings.
@@ -342,10 +361,10 @@ export class ModalsManager {
                 <strong>100% Backrooms Unlock Checklist (${stats.percent}%)</strong>
                 <div>Endings: ${stats.endingsCount}/${stats.endingsTotal}</div>
                 <div>Trading Cards: ${stats.cardsCount}/${stats.cardsTotal}</div>
-                <div>Secrets (Gustavo, Fox God Blessing, Maid Charm, Voice Trivia): ${stats.secretsCount}/${stats.secretsTotal}</div>
+                <div>Secrets (Gustavo, ANTonio, Fox God Blessing, Maid Charm, Voice Trivia): ${stats.secretsCount}/${stats.secretsTotal}</div>
                 <div>FAAC Right-Click Inspections: ${stats.inspectCount}/${stats.inspectGoal}</div>
                 <div style="color:${stats.readyForBackrooms ? '#facc15' : '#94a3b8'};font-weight:700;">
-                  ${stats.readyForBackrooms ? '★ Backrooms Ready! Inspect the Glitched Floor Tile behind the FAAC Terminal in #mod-sanctuary!' : 'Complete all endings, cards, and secrets to unlock the glitched tile behind the FAAC Terminal.'}
+                  ${stats.readyForBackrooms ? '★ Backrooms Ready! Inspect the Glitched Floor Tile behind the FAAC Terminal in #mod-sanctuary!' : 'Complete all endings, cards, secrets, and FAAC inspections (100%) to unlock the glitched tile behind the FAAC Terminal.'}
                 </div>
               </div>
               <div class="panel-card">
@@ -562,7 +581,7 @@ export class ModalsManager {
       stream_key: 'Stream Key Decryption',
       bot_override: 'Discord Bot Override',
       asset_locker: 'Asset Locker Sorting',
-      voice_trivia: 'Voice Lounge Trivia — bossman & gava',
+      voice_trivia: 'Voice Lounge Trivia — DJ bossman',
       tetrio: 'TETR.IO Sprint Cabinet',
       server_override: 'Multi-Tiered Server Override Console',
       wire_patch: 'Fix Server Wiring',
@@ -666,6 +685,81 @@ export class ModalsManager {
   }
 
   openEnding(endingId) {
+    if (endingId === 'ending_backrooms') {
+      const stats = this.state.getCompletionStats();
+      this.audio.playSuccess();
+      this.state.notifyParent('kiis-game:ending', { endingId: 'ending_backrooms', completion: 100 });
+      this.state.notifyParent('kiis-game:backrooms-credits', { completion: 100 });
+      this.state.notifyParent('kiis-game:complete', { endingId: 'ending_backrooms', completion: 100 });
+
+      this.open('100% True Finale — The Backrooms', (body) => {
+        body.innerHTML = `
+          <div class="backrooms-ending-screen">
+            <div class="ending-title-banner">
+              <div class="ending-overline">★ 100% COMPLETE — TRUE BACKROOMS FINALE ★</div>
+              <h2 class="ending-game-title">KIICHAN'S CHRISTMAS CRISIS</h2>
+              <p class="ending-subtitle">Holiday Mystery &amp; Community Edition</p>
+            </div>
+
+            <p class="ending-epilogue">
+              Every timeline untangled, every hidden secret uncovered, and even The Backrooms behind FAAC’s terminal conquered.
+              Kiichan’s Christmas stream shines brighter than ever—and now the whole community celebrates at the finish line!
+            </p>
+
+            <div class="ending-stats-row">
+              <span class="ending-stat-pill">🔄 Loops: ${this.state.loopCount}</span>
+              <span class="ending-stat-pill">🏆 Completion: ${stats.percent}%</span>
+              <span class="ending-stat-pill">🎬 Endings: ${stats.endingsCount}/${stats.endingsTotal}</span>
+              <span class="ending-stat-pill">🃏 Cards: ${stats.cardsCount}/${stats.cardsTotal}</span>
+              <span class="ending-stat-pill">✨ Secrets: ${stats.secretsCount}/${stats.secretsTotal}</span>
+              <span class="ending-stat-pill">🦊 Inspections: ${stats.inspectCount}/${stats.inspectGoal}</span>
+            </div>
+
+            <div class="panel-card">
+              <strong style="color:#f4c95d;">Starring &amp; Community Cast</strong>
+              <p style="margin:0;color:#cbd5e1;">
+                <strong>STARRING:</strong> Kiichan, FAAC, Firefox, Seed &amp; Henry<br/>
+                <strong>COMMUNITY CAST:</strong> aneno, grasshiro, Striker, Vanity, bossman, gava, Miya, Raeka, Orlando, nibarder, sans, kasako, BQ, sir Grass, Gustavo &amp; ANTonio 🐜
+              </p>
+            </div>
+
+            <div class="thanks-section">
+              <h3 class="thanks-heading">Special Thanks to Everyone Who Helped During This Project</h3>
+              <div class="thanks-grid">
+                ${SPECIAL_THANKS.map(
+                  (entry) => `
+                  <div class="thanks-card">
+                    <div class="thanks-name">${entry.name}</div>
+                    <div class="thanks-role">${entry.role}</div>
+                  </div>
+                `
+                ).join('')}
+              </div>
+            </div>
+
+            <div class="ending-actions">
+              <button id="end-stay-backrooms" type="button" class="btn-secondary">Stay in The Backrooms</button>
+              <button id="end-new-loop" type="button" class="btn-primary">Start Another Randomized Loop</button>
+            </div>
+          </div>
+        `;
+
+        body.querySelector('#end-stay-backrooms').addEventListener('click', () => {
+          this.audio.playClick();
+          this.close();
+        });
+
+        body.querySelector('#end-new-loop').addEventListener('click', () => {
+          this.audio.playClick();
+          this.state.triggerTimelineReset('ending_backrooms');
+          this.close();
+          this.loadScene('discord_hub');
+          this.dialogue.start('kiichan_intro');
+        });
+      });
+      return;
+    }
+
     const info = {
       ending_a: {
         title: 'Ending A: The Mod Enforcer Scapegoat',
@@ -680,7 +774,7 @@ export class ModalsManager {
       ending_c: {
         title: 'Ending C: The Ultimate Holiday Miracle (True Ending!)',
         desc: 'With Seed redeemed, FAAC’s legacy override firing, BQ & sir Grass radiating Fox God energy, and Firefox shattering the frame, Kiichan’s legendary Christmas stream goes live with the whole community!',
-        nextHint: 'Check Firefox’s Memory Journal for 100% completion to unlock The Backrooms behind FAAC’s terminal!',
+        nextHint: 'Achieve 100% completion in Firefox’s Memory Journal to unlock The Backrooms endgame & True Credits Finale behind FAAC’s terminal!',
       },
     }[endingId];
 

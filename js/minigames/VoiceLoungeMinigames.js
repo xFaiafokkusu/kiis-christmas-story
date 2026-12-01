@@ -37,7 +37,7 @@ const TRIVIA_POOL = [
     correct: 0,
   },
   {
-    q: 'What is gava well known for in the community alongside co-hosting the Voice Lounge?',
+    q: 'What is gava well known for in the community (strictly in text channels, never VC)?',
     options: ['Cosplaying', 'Mining obsidian IRL', 'Deleting patch notes'],
     correct: 0,
   },
@@ -53,7 +53,7 @@ const TRIVIA_POOL = [
   },
   {
     q: 'Which two lorekeepers guard the #mod-sanctuary archival terminals?',
-    options: ['Miya & Raeka', 'aneno & grasshiro', 'bossman & gava'],
+    options: ['Miya & Raeka', 'aneno & grasshiro', 'bossman & Striker'],
     correct: 0,
   },
   {
@@ -159,7 +159,7 @@ export function renderVoiceTrivia(
     container.innerHTML = `
       <div class="panel-card" style="text-align:center;padding:18px;">
         <h3 style="margin:0;color:${passed ? '#34d399' : '#fda4af'};">
-          ${passed ? 'gava & bossman: "S-Tier Lore Master!"' : 'bossman: "Close—brush up and try again!"'}
+          ${passed ? 'bossman: "S-Tier Lore Master!"' : 'bossman: "Close—brush up and try again!"'}
         </h3>
         <p>You scored <strong>${score}/${questions.length}</strong>.</p>
         <div style="display:flex;justify-content:center;gap:8px;">

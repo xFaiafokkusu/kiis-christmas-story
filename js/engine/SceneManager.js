@@ -2,10 +2,19 @@ import { getHotspotBounds } from './RunRandomizer.js';
 import { SceneRenderer } from './SceneRenderer.js';
 
 const GUSTAVO_SCENES = new Set(['discord_hub', 'studio_locker', 'mod_sanctuary']);
+const ANTONIO_SCENES = new Set([
+  'discord_hub',
+  'meme_archive',
+  'voice_lounge',
+  'studio_locker',
+  'mod_sanctuary',
+]);
+const ANTONIO_HUB_POS = { x: 29, y: 82, width: 12, height: 13 };
+const ANTONIO_ROOM_POS = { x: 44, y: 83, width: 12, height: 12 };
 
 /**
  * Manages scene loading, hotspot rendering, Left-Click interactions,
- * Right-Click FAAC inspections, and dynamic Gustavo spawns.
+ * Right-Click FAAC inspections, and dynamic Gustavo / ANTonio spawns.
  */
 export class SceneManager {
   /**
@@ -30,9 +39,34 @@ export class SceneManager {
     this.renderer = new SceneRenderer();
     this.activeScene = null;
     this.inspectMode = false;
+    this.antonioIdleTicks = 0;
 
     this.rafId = null;
     this.startLoop();
+    this.startAntonioTimer();
+  }
+
+  startAntonioTimer() {
+    window.setInterval(() => {
+      if (this.activeScene?.id !== 'discord_hub' || this.dialogue.isOpen) {
+        return;
+      }
+      if (this.state.getFlag('antonioPresentInScene') === 'discord_hub') {
+        this.antonioIdleTicks += 1;
+        if (this.antonioIdleTicks >= 2) {
+          this.antonioIdleTicks = 0;
+          this.state.setFlag('antonioPresentInScene', null);
+          this.renderHotspots();
+        }
+        return;
+      }
+      if (!this.state.hasSecret('antonio_visited') || Math.random() < 0.55) {
+        this.antonioIdleTicks = 0;
+        this.state.setFlag('antonioPos', ANTONIO_HUB_POS);
+        this.state.setFlag('antonioPresentInScene', 'discord_hub');
+        this.renderHotspots();
+      }
+    }, 16000);
   }
 
   setInspectMode(enabled) {
@@ -76,6 +110,25 @@ export class SceneManager {
       this.state.setFlag('gustavoPresentInScene', null);
     }
 
+    // Roll periodic ANTonio visit (an ant who drops by to visit Kiichan)
+    this.antonioIdleTicks = 0;
+    const isHub = sceneId === 'discord_hub';
+    const shouldGuaranteeAntonioHub =
+      isHub &&
+      !this.state.hasSecret('antonio_visited') &&
+      (this.state.getFlag('hubPowerRestored') ||
+        (this.state.run.visitedScenes?.length || 0) >= 2);
+    if (
+      shouldGuaranteeAntonioHub ||
+      (isHub && Math.random() < 0.4) ||
+      (!isHub && ANTONIO_SCENES.has(sceneId) && Math.random() < 0.2)
+    ) {
+      this.state.setFlag('antonioPos', isHub ? ANTONIO_HUB_POS : ANTONIO_ROOM_POS);
+      this.state.setFlag('antonioPresentInScene', sceneId);
+    } else {
+      this.state.setFlag('antonioPresentInScene', null);
+    }
+
     this.activeScene = scene;
     this.el.title.textContent = scene.title;
     this.dialogue.hideFaacInspect();
@@ -116,6 +169,22 @@ export class SceneManager {
         dialogueId: 'gustavo_encounter',
         faacInspect:
           'FAAC: "Wait—is that Gustavo casually peeking out from the shadows?! Inspect or talk to him before he vanishes!"',
+      });
+    }
+
+    // Add dynamic ANTonio hotspot if visiting this scene
+    if (this.state.getFlag('antonioPresentInScene') === this.activeScene.id) {
+      const aPos = this.state.getFlag('antonioPos') || ANTONIO_HUB_POS;
+      hotspots.push({
+        id: 'antonio_easter_egg',
+        label: 'ANTonio (Visiting Ant)',
+        x: aPos.x,
+        y: aPos.y,
+        width: aPos.width,
+        height: aPos.height,
+        dialogueId: 'antonio_encounter',
+        faacInspect:
+          'FAAC: "Oh, that’s ANTonio! A friendly little ant who drops by to visit Kiichan from time to time. Very polite, zero legs lost—actually has six of them."',
       });
     }
 

@@ -10,7 +10,9 @@
  *   data-src="https://.../index.html"    Explicit game URL (inferred automatically from script src)
  */
 (function () {
-  const currentScript = document.currentScript;
+  const currentScript =
+    document.currentScript ||
+    document.querySelector('script[src*="embed.js"]');
   const targetSelector =
     currentScript?.getAttribute('data-target') || '#kiis-christmas-game';
 
@@ -75,6 +77,16 @@
         const readyEvent = new CustomEvent('kiis-game-ready', { detail: data });
         container.dispatchEvent(readyEvent);
         window.dispatchEvent(readyEvent);
+      } else if (data.event === 'kiis-game:ending') {
+        const endingEvent = new CustomEvent('kiis-game-ending', { detail: data });
+        container.dispatchEvent(endingEvent);
+        window.dispatchEvent(endingEvent);
+      } else if (data.event === 'kiis-game:backrooms-credits') {
+        const creditsEvent = new CustomEvent('kiis-game-backrooms-credits', {
+          detail: data,
+        });
+        container.dispatchEvent(creditsEvent);
+        window.dispatchEvent(creditsEvent);
       } else if (data.event === 'kiis-game:complete') {
         const completeEvent = new CustomEvent('kiis-game-complete', {
           detail: data,
