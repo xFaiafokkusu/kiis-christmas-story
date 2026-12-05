@@ -86,6 +86,15 @@ const TRIVIA_POOL = [
     options: ['No—he is not a mod, he just helps a ton!', 'Yes—Supreme Head Mod', 'He is Henry’s backup AI'],
     correct: 0,
   },
+  {
+    q: 'During the server Easter Egg hunt, what happens when bacon tells you to DM Seed for egg hints?',
+    options: [
+      'An infinite misinformation loop (Seed → Henry → bacon forever!)',
+      'Seed hands over the master egg map',
+      'Henry spawns 50 free eggs in #general',
+    ],
+    correct: 0,
+  },
 ];
 
 export function renderVoiceTrivia(

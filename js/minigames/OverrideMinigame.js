@@ -166,7 +166,7 @@ export function renderKeypadModal(
       <div class="panel-card">
         <strong>${cfg.title}</strong>
         <span style="color:#94a3b8;">
-          ${known ? "Check Firefox's Memory Journal for recorded codes." : 'Enter the exact authorization string.'}
+          ${known ? 'Check !codes in #kiichu-bot for recorded codes.' : 'Enter the exact authorization string.'}
         </span>
         <input id="kp-input" class="keypad-input" placeholder="${cfg.placeholder}" />
       </div>

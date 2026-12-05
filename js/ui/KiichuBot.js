@@ -1,4 +1,4 @@
-import { TRADING_CARDS } from '../data/items.js';
+import { ITEMS, TRADING_CARDS } from '../data/items.js';
 import { TASK_MINIGAME_META } from '../engine/RunRandomizer.js';
 
 const GACHA_POOL = [
@@ -29,10 +29,12 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
           '!tasks',
           '!stardust',
           '!collection',
+          '!codes',
           '!dailies',
           '!pull 1',
           '!leaderboard',
           '!banner',
+          '!eggs',
           '!cheats',
         ]
           .map(
@@ -90,18 +92,77 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
       <div class="kb-muted">Here are the available commands and how to use them:</div>
       <div><code>!dailies [user]</code> — Claim your daily stardust!</div>
       <div><code>!pull [1 or 10]</code> — Spend stardust to pull 1 or 10 community memes.</div>
-      <div><code>!collection [user]</code> — View your unlocked Trading Card collection.</div>
+      <div><code>!collection [user]</code> — View your unlocked Trading Card album &amp; lore.</div>
+      <div><code>!codes</code> — View timelines, recorded passcodes &amp; carryover relics.</div>
       <div><code>!stardust</code> — Check your current stardust &amp; Fox Trust balance.</div>
-      <div><code>!profile [user]</code> — View your full investigation stats, Legs &amp; 100% progress!</div>
-      <div><code>!tasks</code> — Inspect active lockdown route &amp; objective checklist.</div>
+      <div><code>!profile [user]</code> — View full stats, Legs &amp; 100% Backrooms checklist!</div>
+      <div><code>!tasks</code> — Inspect active lockdown route &amp; known clues.</div>
       <div><code>!leaderboard [pulls, stardust, streak, current] [page]</code> — Check server rankings.</div>
       <div><code>!autorecycle</code> / <code>!bulkrecycle</code> — Manage duplicate gacha drops.</div>
       <div><code>!banner [1,2,etc.]</code> — View the current holiday banners!</div>
       <div><code>!linktwitch</code> — Check Twitch integration status.</div>
       <div><code>!claim [Code]</code> — Redeem a special secret or community meme code!</div>
+      <div><code>!eggs</code> / <code>!dm [Seed|Henry|bacon]</code> — Server Easter Egg hunt hints!</div>
       <div><code>!cheats</code> — Access totally legitimate, 100% helpful "cheats".</div>
+      <div><code>!reset</code> — Wipe all save data and restart fresh from Loop 1.</div>
       `
     );
+  };
+
+  const showEggLoopStep = (target) => {
+    const hops = (state.getFlag('eggHuntLoops') || 0) + 1;
+    state.setFlag('eggHuntLoops', hops);
+
+    const steps = {
+      bacon: {
+        title: 'bacon 🍣 — Easter Egg Tip',
+        color: '#22c55e',
+        msg: 'Fun fact if you DM Seed he will give you hints of locations of eggs we have hidden all over the server 😅',
+        btnText: 'DM Seed for egg hints',
+        next: 'seed',
+      },
+      seed: {
+        title: 'Forwarded DM from Seed 🛡️',
+        color: '#16a34a',
+        msg: 'Ah yes, you have done well reaching this far. If you managed to message me, it means you have fallen victim to the classic blunder of misinformation. You must retrace your steps and inquire upon the original source of information (i.e. ask Henry for hints.) Good luck on your ventures.',
+        btnText: 'DM Henry for egg hints',
+        next: 'henry',
+      },
+      henry: {
+        title: 'DM from Henry 💼',
+        color: '#dc2626',
+        msg: 'Ah yes, you have done well reaching this far. If you managed to message me, it means you have fallen victim to the classic blunder of misinformation. You must retrace your steps and inquire upon the original source of information. (i.e ask bacon for hints.) Good luck on your ventures.',
+        btnText: 'Ask bacon for egg hints',
+        next: 'bacon',
+      },
+    };
+
+    const s = steps[target] || steps.bacon;
+    const cycles = Math.floor(hops / 3);
+    const metaNote =
+      hops >= 6 && hops % 3 === 0
+        ? `<div class="kb-muted" style="color:#22d3ee;margin-top:4px;">💻 Firefox: "You’ve looped Bacon → Seed → Henry ${cycles} full times. Spoiler: there is STILL no real answer!"</div>`
+        : '';
+
+    pushBotEmbed(
+      s.title,
+      `
+      <div style="border-left:3px solid ${s.color};padding-left:8px;">${s.msg}</div>
+      ${metaNote}
+      <div style="margin-top:6px;">
+        <button type="button" class="btn-secondary kb-egg-next" data-next="${s.next}">${s.btnText}</button>
+      </div>
+      `
+    );
+    if (hops >= 6 && hops % 3 === 0) {
+      toast(`Loop #${cycles}! Still no real Easter Egg answer!`);
+    }
+    const btn = logEl.lastElementChild?.querySelector('.kb-egg-next');
+    btn?.addEventListener('click', () => {
+      audio.playClick();
+      pushUserMsg(`!dm ${btn.dataset.next}`);
+      showEggLoopStep(btn.dataset.next);
+    });
   };
 
   const runCommand = (rawInput) => {
@@ -124,15 +185,48 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
       const tp = state.getTaskProgress();
       const targetUser = parts[1] ? escapeHtml(parts[1]) : 'Kiichan';
       pushBotEmbed(
-        `Profile — ${targetUser} (Loop ${state.loopCount})`,
+        `Profile & 100% Checklist — ${targetUser} (Loop ${state.loopCount})`,
         `
+        <div>🦊 <strong>Bio:</strong> Vibrant, enthusiastic, often gremlin-like, and always super receptive to her viewers!</div>
         <div>🦵 <strong>Legs Remaining:</strong> ${state.legs}/3 <span class="kb-muted">(0/3 = Permanent Save Wipe!)</span></div>
         <div>📋 <strong>Active Route:</strong> ${tp.routeTitle} (<strong>${tp.done}/${tp.total}</strong> tasks)</div>
         <div>✨ <strong>Stardust:</strong> ${state.stardust} | 🦊 <strong>Fox Trust:</strong> ${state.foxTrust}</div>
         <div>🎬 <strong>Endings:</strong> ${stats.endingsCount}/${stats.endingsTotal} | 🃏 <strong>Cards:</strong> ${stats.cardsCount}/${stats.cardsTotal}</div>
-        <div>🔍 <strong>Secrets:</strong> ${stats.secretsCount}/${stats.secretsTotal} | 🧚 <strong>Navi-FAAC Inspections:</strong> ${stats.inspectCount}/${stats.inspectGoal}</div>
-        <div>🏆 <strong>100% Completion:</strong> <strong>${stats.percent}%</strong> ${stats.readyForBackrooms ? '— ★ Backrooms tile unlocked in #mod-sanctuary!' : ''}</div>
+        <div>🔍 <strong>Secrets (Gustavo, ANTonio, Fox God Blessing, Maid Charm, Voice Trivia):</strong> ${stats.secretsCount}/${stats.secretsTotal}</div>
+        <div>🧚 <strong>FAAC Right-Click Inspections:</strong> ${stats.inspectCount}/${stats.inspectGoal}</div>
+        <div>🏆 <strong>100% Completion:</strong> <strong>${stats.percent}%</strong> — <span style="color:${stats.readyForBackrooms ? '#facc15' : '#94a3b8'};">${stats.readyForBackrooms ? '★ Backrooms Ready! Inspect the Glitched Floor Tile behind the FAAC Terminal in #mod-sanctuary!' : 'Finish all endings, cards, secrets & FAAC inspections to unlock The Backrooms.'}</span></div>
         <div>👗 <strong>Equipped Cosmetic:</strong> ${state.equippedCosmetic === 'maid_outfit' ? 'Maid Outfit (Charm ON)' : 'Classic Holiday Fox'}</div>
+        `
+      );
+      return;
+    }
+
+    if (cmd === '!codes' || cmd === '!timelines') {
+      const endingsList = [
+        { id: 'ending_a', label: 'Ending A — The Mod Enforcer Scapegoat (Run 1)' },
+        { id: 'ending_b', label: "Ending B — The Manager's Secret Agenda (Run 2)" },
+        { id: 'ending_c', label: 'Ending C — The Ultimate Holiday Miracle (Run 3 True Ending)' },
+      ];
+      const codesHtml = state.meta.knownCodes.length
+        ? state.meta.knownCodes.map((c) => `<code>${c}</code>`).join(', ')
+        : '<span class="kb-muted">None yet — finish a loop or explore deeper!</span>';
+      const carryoverHtml = state.meta.carryoverItems.length
+        ? state.meta.carryoverItems
+            .map((id) => `${ITEMS[id]?.icon || ''} ${ITEMS[id]?.name || id}`)
+            .join(', ')
+        : '<span class="kb-muted">Unlocks after Ending A / B</span>';
+
+      pushBotEmbed(
+        `Timelines & Recorded Meta-Codes (Loop ${state.loopCount})`,
+        `
+        ${endingsList
+          .map(
+            (e) =>
+              `<div style="color:${state.hasEnding(e.id) ? '#34d399' : '#94a3b8'}">${state.hasEnding(e.id) ? '✅' : '⬜'} ${e.label}</div>`
+          )
+          .join('')}
+        <div style="margin-top:6px;">🔐 <strong>Known Codes:</strong> ${codesHtml}</div>
+        <div>🎒 <strong>Carryover Relics:</strong> ${carryoverHtml}</div>
         `
       );
       return;
@@ -150,7 +244,23 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
           list.push(`<div>${t.done ? '✅' : '⬜'} ${title} (${t.sceneLabel})</div>`);
         });
       }
-      pushBotEmbed(`Lockdown Route: ${tp.routeTitle} (${tp.done}/${tp.total})`, list.join(''));
+
+      const clues = ['Kiichan’s stream starts in 3 hours under Henry’s Server Lockdown.'];
+      if (hubDone) clues.push('#general power is restored — side channels are open.');
+      if (state.getFlag('streamKeyDecrypted')) clues.push("Kiichan's 3-band voice stream key is decrypted.");
+      if (state.getFlag('assetLockerSorted')) clues.push('Holiday overlays in Asset Locker are sorted.');
+      if (state.getFlag('botOverrideCleared')) clues.push('#stream-studio Mod Bot Firewall bypassed.');
+      if (state.getFlag('sanctuaryGateOpen')) clues.push('Striker & Orlando opened #mod-sanctuary.');
+      if (state.getFlag('miyaGiftClaimed')) clues.push('Miya & Raeka gave FAAC Signature & Memory Crystal.');
+      if (state.getFlag('seedAllied')) clues.push('Seed is allied against Henry.');
+      if (state.meta.knownCodes.length > 0) {
+        clues.push(`Recorded codes: ${state.meta.knownCodes.join(', ')}`);
+      }
+
+      pushBotEmbed(
+        `Lockdown Route: ${tp.routeTitle} (${tp.done}/${tp.total})`,
+        `${list.join('')}<div style="margin-top:8px;"><strong>Known Clues</strong><br/>${clues.map((c) => `• ${c}`).join('<br/>')}</div>`
+      );
       return;
     }
 
@@ -208,15 +318,18 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
     if (cmd === '!collection') {
       const rows = TRADING_CARDS.map((card) => {
         const owned = state.hasCard(card.id);
-        return `<div>${owned ? '🃏' : '🔒'} <strong>${owned ? card.name : '??? Locked ???'}</strong> <span class="kb-muted">[${card.rarity}]</span></div>`;
+        return `
+          <div style="margin-bottom:8px;padding:6px 8px;border:1px solid rgba(148,163,184,0.22);border-radius:6px;background:rgba(15,23,42,0.55);">
+            <div>${owned ? '🃏' : '🔒'} <strong>${owned ? card.name : '??? Locked Card ???'}</strong> <span class="kb-muted">[${card.rarity}]</span></div>
+            <pre class="ascii-art">${owned ? card.ascii : ' [ ? ? ? ]\n (  . .  )\n  -------'}</pre>
+            <div class="kb-muted">${owned ? card.lore : 'Discover secrets, trades, or minigames to collect.'}</div>
+          </div>
+        `;
       });
       pushBotEmbed(
         `Trading Card Collection (${state.meta.discoveredCards.length}/${TRADING_CARDS.length})`,
-        `${rows.join('')}<div style="margin-top:6px;"><button type="button" class="btn-secondary kb-open-cards">Open Visual Card Album</button></div>`
+        rows.join('')
       );
-      logEl.querySelector('.kb-open-cards:last-of-type')?.addEventListener('click', () => {
-        modals.openJournal('cards');
-      });
       return;
     }
 
@@ -263,20 +376,134 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
     }
 
     if (cmd === '!claim') {
-      const code = (parts[1] || '').toUpperCase();
+      const rawCode = parts.slice(1).join(' ').trim().replace(/\s+/g, ' ');
+      const code = rawCode.toUpperCase();
       if (!code) {
         pushBotEmbed('Usage: !claim [Code]', '<div>Try secret words like <code>ANENO</code>, <code>FILIPINO</code>, or <code>ANTONIO</code>!</div>');
+      } else if (code === 'SAPAKAN TAYO GRASS' || code === 'SAPAKANTAYOGRASS') {
+        if (!state.getFlag('sapakanClaimed')) {
+          state.setFlag('sapakanClaimed', true);
+          state.addStardust(30);
+          state.addFoxTrust(5);
+          audio.playSuccess();
+          toast('ModMail Secret! +30 ✨ Stardust & +5 🦊 Fox Trust!');
+          pushBotEmbed(
+            'ModMail ✓ APP — Angryappleseed#0727',
+            `
+            <div style="border-left:3px solid #f97316;padding-left:8px;">LETS GO, you got the password, but you still need to fill out the form found in <code>#🔒No Access</code></div>
+            <div style="margin-top:4px;">🦊 <strong>Firefox:</strong> "oh yea... I forgor"</div>
+            <div style="margin-top:4px;color:#fde047;">✨ Awarded <strong>+30 Stardust</strong> &amp; <strong>+5 Fox Trust</strong>! <span class="kb-muted">(Kiichan's Headpat Army • 07/09/2022)</span></div>
+            `
+          );
+        } else {
+          pushBotEmbed(
+            'ModMail ✓ APP — Angryappleseed#0727',
+            `
+            <div style="border-left:3px solid #f97316;padding-left:8px;">LETS GO, you got the password, but you still need to fill out the form found in <code>#🔒No Access</code></div>
+            <div class="kb-muted" style="margin-top:4px;">Already claimed this loop — go fill out the form in #🔒No Access (Firefox still forgor).</div>
+            `
+          );
+        }
+      } else if (code === 'FAAC' || code === 'BEST GIRL' || code === 'FAAC IS BEST GIRL') {
+        pushBotEmbed(
+          'Deleted User • 07/11/2021 19:59',
+          `
+          <div class="kb-muted">↳ @Deleted User: faac is best girl</div>
+          <div>🟡 <strong>Deleted User:</strong> faac is forever best girl</div>
+          <div style="margin-top:4px;"><span style="background:#232733;padding:2px 6px;border-radius:6px;font-size:11px;">🦊 1</span></div>
+          `
+        );
+      } else if (
+        code === 'SEED' ||
+        code === 'REAL SEED' ||
+        code === 'MEETING THE REAL SEED' ||
+        code === 'CAR REPAIRS'
+      ) {
+        pushBotEmbed(
+          '📰 MEETING THE REAL SEED',
+          `
+          <div class="kb-muted">Know more about your favorite moderators while they wait for their car repairs.</div>
+          <div style="margin-top:8px;">
+            <img src="./assets/images/meeting-the-real-seed.jpg" alt="Meeting the Real Seed" class="kb-easter-img" title="Click to open full magazine page" />
+          </div>
+          <div style="margin-top:8px;">
+            <button type="button" class="btn-secondary kb-open-seed-img">Open Full Magazine Page</button>
+          </div>
+          `
+        );
+        const openFull = () => {
+          audio.playClick();
+          modals.openImageModal({
+            title: 'MEETING THE REAL SEED — Mod Magazine Special',
+            src: './assets/images/meeting-the-real-seed.jpg',
+            caption: 'Know more about your favorite moderators while they wait for their car repairs.',
+            alt: 'Meeting the Real Seed — interview magazine page with Henry and Seed',
+          });
+        };
+        const lastMsg = logEl.lastElementChild;
+        lastMsg?.querySelector('.kb-open-seed-img')?.addEventListener('click', openFull);
+        lastMsg?.querySelector('.kb-easter-img')?.addEventListener('click', openFull);
       } else if (code === 'ANENO') {
         pushBotEmbed('Code: ANENO', '<div>🏖️ "Wait, is this Finding Nemo or Finding Aneno?!" — Verified beach episode enjoyer!</div>');
       } else if (code === 'FILIPINO' || code === 'PH') {
         pushBotEmbed('Code: FILIPINO', '<div>🇵🇭 "✅✅✅🦅🇵🇭 Confirmed by sir Grass (100% real lore)!"</div>');
       } else if (code === 'ANTONIO') {
         pushBotEmbed('Code: ANTONIO', '<div>🐜 ANTonio salutes you with all six legs from under Kiichan’s desk!</div>');
+      } else if (code === 'EGGS' || code === 'BACON') {
+        showEggLoopStep('bacon');
       } else if (code === '1234' || code === '1998') {
         pushBotEmbed('Nice Try!', '<div>💻 Firefox: "Wrong box, hacker! Admin codes go in the actual hatch terminal, not Discord bot chat."</div>');
       } else {
         pushBotEmbed('Invalid Code', `<div>❌ Code <code>${escapeHtml(code)}</code> expired sometime before real-life events.</div>`);
       }
+      return;
+    }
+
+    if (cmd === '!eggs' || cmd === '!egg') {
+      showEggLoopStep('bacon');
+      return;
+    }
+
+    if (cmd === '!dm') {
+      if (arg1 === 'seed' || arg1 === 'henry' || arg1 === 'bacon') {
+        showEggLoopStep(arg1);
+      } else {
+        pushBotEmbed(
+          'Usage: !dm [Seed | Henry | bacon]',
+          '<div>Try <code>!dm Seed</code>, <code>!dm Henry</code>, or <code>!dm bacon</code> for Easter Egg hunt hints!</div>'
+        );
+      }
+      return;
+    }
+
+    if (cmd === '!reset') {
+      const executeFullReset = () => {
+        audio.playClick();
+        state.fullHardWipe();
+        modals.close(true);
+        modals.loadScene('discord_hub');
+        modals.dialogue.start('kiichan_intro');
+        toast('Save data wiped! Starting fresh Loop 1.');
+      };
+
+      if (arg1 === 'confirm') {
+        executeFullReset();
+        return;
+      }
+
+      pushBotEmbed(
+        '⚠️ Confirm Full Save Reset',
+        `
+        <div>This will <strong>wipe all timelines, trading cards, secrets, and progress</strong> and restart fresh from Loop 1.</div>
+        <div class="kb-muted" style="margin-top:4px;">Click below to confirm or run <code>!reset confirm</code>.</div>
+        <div style="margin-top:8px;">
+          <button type="button" class="btn-danger kb-confirm-reset">Confirm Full Reset</button>
+        </div>
+        `
+      );
+      logEl.lastElementChild
+        ?.querySelector('.kb-confirm-reset')
+        ?.addEventListener('click', executeFullReset);
       return;
     }
 

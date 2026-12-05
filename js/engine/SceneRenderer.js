@@ -286,6 +286,29 @@ export class SceneRenderer {
     ctx.fillText('[#text-chat only]', 456, 74);
     ctx.fillText('(never joins VC)', 456, 90);
 
+    // Pinned "Deleted User" Discord note (x:64%, y:6%, w:18%, h:12%)
+    ctx.fillStyle = '#1e1f22';
+    ctx.fillRect(614, 32, 173, 65);
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(614, 32, 173, 65);
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.arc(632, 54, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillText('Deleted User', 647, 52);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '9px monospace';
+    ctx.fillText('07/11/2021', 647, 64);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '10px sans-serif';
+    ctx.fillText('faac is forever...', 624, 84);
+
+    // "MEETING THE REAL SEED" magazine Easter egg (x:84%, y:6%, w:11%, h:13%)
+    this.drawSeedMagazineProp(ctx, 806, 32, 106, 70, true);
+
     // aneno & Timeless counter
     const desk = this.pxBounds(
       'meme_archive',
@@ -692,6 +715,9 @@ export class SceneRenderer {
       false
     );
 
+    // "MEETING THE REAL SEED" magazine Easter egg (x:39%, y:30%, w:11%, h:26%)
+    this.drawSeedMagazineProp(ctx, 376, 162, 104, 140, false);
+
     // Henry & Automated Command Console (x:52%, y:24%, w:34%, h:54%)
     ctx.fillStyle = '#450a0a';
     ctx.fillRect(504, 136, 316, 276);
@@ -1066,6 +1092,53 @@ export class SceneRenderer {
     ctx.textAlign = 'center';
     ctx.fillText(name, cx, cy + 66);
     ctx.textAlign = 'left';
+  }
+
+  drawSeedMagazineProp(ctx, x, y, w, h, compact = false) {
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, w, h);
+
+    const splitX = x + Math.round(w * 0.46);
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(splitX, y + 4, w - (splitX - x) - 4, h - (compact ? 22 : 34));
+
+    const avX = x + Math.round(w * 0.24);
+    const avY = y + Math.round(h * (compact ? 0.34 : 0.26));
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.moveTo(avX - 8, avY - 4);
+    ctx.lineTo(avX - 5, avY - 12);
+    ctx.lineTo(avX - 1, avY - 6);
+    ctx.moveTo(avX + 1, avY - 6);
+    ctx.lineTo(avX + 5, avY - 12);
+    ctx.lineTo(avX + 8, avY - 4);
+    ctx.fill();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath();
+    ctx.arc(avX, avY, compact ? 7 : 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(avX - 7, avY + (compact ? 7 : 10), 14, compact ? 16 : 38);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(avX - 1.5, avY + (compact ? 8 : 11), 3, compact ? 8 : 14);
+
+    ctx.fillStyle = '#0369a1';
+    const lineCount = compact ? 5 : 10;
+    for (let i = 0; i < lineCount; i += 1) {
+      const ly = y + 9 + i * (compact ? 7 : 9);
+      const lw = (i % 2 === 0 ? 0.42 : 0.32) * w;
+      ctx.fillRect(splitX + 4, ly, lw, 2);
+    }
+
+    ctx.fillStyle = '#0284c7';
+    ctx.font = compact ? 'bold 8px sans-serif' : 'bold 9px sans-serif';
+    ctx.fillText(compact ? 'REAL SEED' : 'MEETING THE', x + 6, y + h - (compact ? 8 : 16));
+    if (!compact) {
+      ctx.fillText('REAL SEED', x + 12, y + h - 5);
+    }
   }
 
   drawNavSign(ctx, x, y, w, h, label) {

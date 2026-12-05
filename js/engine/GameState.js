@@ -16,11 +16,13 @@ export class GameState {
    * @param {string} options.initialScene
    * @param {() => void} [options.onChange]
    * @param {() => void} [options.onTimeoutBan]
+   * @param {() => void} [options.onHardWipe]
    */
-  constructor({ initialScene, onChange, onTimeoutBan }) {
+  constructor({ initialScene, onChange, onTimeoutBan, onHardWipe }) {
     this.initialScene = initialScene;
     this.onChange = onChange || (() => {});
     this.onTimeoutBan = onTimeoutBan || (() => {});
+    this.onHardWipe = onHardWipe || (() => {});
 
     this.meta = this.createFreshMeta();
     this.run = this.createFreshRun();
@@ -392,6 +394,7 @@ export class GameState {
     } catch {
       // Ignore storage failures in locked-down iframes.
     }
+    this.onHardWipe();
     this.onChange();
   }
 
@@ -447,10 +450,33 @@ export class GameState {
               ? parsed.run.layout
               : fresh.layout,
         };
+        this.healStarterSoftlock();
       }
       return true;
     } catch {
       return false;
+    }
+  }
+
+  /**
+   * Self-heals any corrupted/softlocked save where all 3 #general starter caches
+   * were marked searched without granting Festive Fairy Lights or Broken Server Cable.
+   */
+  healStarterSoftlock() {
+    if (this.run.flags.hubPowerRestored || this.hasItem('emergency_override_link')) {
+      return;
+    }
+    const allHubSearched =
+      this.run.flags.searched_hub_server_rack &&
+      this.run.flags.searched_hub_gift_crate &&
+      this.run.flags.searched_hub_cable_pile;
+    const missingPart =
+      !this.hasItem('festive_fairy_lights') || !this.hasItem('broken_server_cable');
+    if (allHubSearched && missingPart) {
+      delete this.run.flags.searched_hub_server_rack;
+      delete this.run.flags.searched_hub_gift_crate;
+      delete this.run.flags.searched_hub_cable_pile;
+      this.save();
     }
   }
 

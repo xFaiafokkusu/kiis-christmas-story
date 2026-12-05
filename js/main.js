@@ -13,7 +13,6 @@ const els = {
   legsDisplay: document.getElementById('legs-display'),
   channelList: document.getElementById('channel-list'),
   btnOpenKiichuBot: document.getElementById('btn-open-kiichubot'),
-  btnJournal: document.getElementById('btn-journal'),
   btnInspectMode: document.getElementById('btn-inspect-mode'),
   btnHints: document.getElementById('btn-hints'),
   btnAudio: document.getElementById('btn-audio'),
@@ -53,6 +52,32 @@ let sceneManager = null;
 let dialogueManager = null;
 let modalsManager = null;
 
+const VC1_RAID_MEMBERS = [
+  { name: 'Alter/Turlod', color: '#475569', muted: true },
+  { name: 'Labidabidabi 1', color: '#6366f1', speaking: true },
+  { name: 'Labidabidabi 2', color: '#f97316', speaking: true },
+  { name: 'Labidabidabi 3', color: '#38bdf8', speaking: true },
+  { name: 'Labidabidabi 4', color: '#92400e', speaking: true },
+  { name: 'Labidabidabi 5', color: '#1e293b', speaking: true },
+  { name: 'Labidabidabi 6', color: '#facc15', speaking: true },
+  { name: 'Labidabidabi 7', color: '#a855f7', speaking: true },
+  { name: 'Svobodovskiy', color: '#64748b', muted: true },
+  { name: 'Tsumiki', color: '#c084fc', speaking: true },
+];
+
+let vc1ShownCount = 0;
+let vc1Animating = false;
+let vc1CascadeTimers = [];
+let vc1AutoTimer = null;
+
+function clearVc1Timers() {
+  while (vc1CascadeTimers.length > 0) {
+    window.clearTimeout(vc1CascadeTimers.pop());
+  }
+  vc1Animating = false;
+  vc1ShownCount = 0;
+}
+
 function showToast(message) {
   const toast = document.createElement('div');
   toast.className = 'game-toast';
@@ -73,16 +98,67 @@ const state = new GameState({
   onTimeoutBan: () => {
     modalsManager?.openTimeoutBan();
   },
+  onHardWipe: () => {
+    clearVc1Timers();
+    audio.stopBackroomsLoop();
+    dialogueManager?.close();
+    dialogueManager?.hideFaacInspect();
+    dialogueManager?.hideFirefoxGlitch();
+    sceneManager?.loadScene(INITIAL_SCENE);
+    scheduleVc1RaidCheck();
+  },
 });
+
+function triggerVc1RaidEvent() {
+  if (state.getFlag('vc1RaidActive') && !vc1Animating && vc1ShownCount >= VC1_RAID_MEMBERS.length) {
+    return;
+  }
+  clearVc1Timers();
+  vc1Animating = true;
+  vc1ShownCount = 0;
+  state.setFlag('vc1RaidActive', true);
+  showToast('🔊 VC1: Alter/Turlod & the Labidabidabis are joining VC!');
+
+  VC1_RAID_MEMBERS.forEach((_, idx) => {
+    const t = window.setTimeout(() => {
+      vc1ShownCount = idx + 1;
+      audio.playVcJoin();
+      if (idx === 7) {
+        showToast('🔊 VC1: Labidabidabi 1–7 flooded the voice channel!');
+      }
+      if (idx === VC1_RAID_MEMBERS.length - 1) {
+        vc1Animating = false;
+      }
+      renderChannels();
+    }, 340 * (idx + 1));
+    vc1CascadeTimers.push(t);
+  });
+}
+
+function scheduleVc1RaidCheck() {
+  if (vc1AutoTimer !== null) {
+    window.clearTimeout(vc1AutoTimer);
+    vc1AutoTimer = null;
+  }
+  const delayMs = 32000 + Math.random() * 38000;
+  vc1AutoTimer = window.setTimeout(() => {
+    if (state.getFlag('vc1RaidActive')) return;
+    const disclaimerVisible = !els.disclaimerOverlay.classList.contains('hidden');
+    if (state.getFlag('hubPowerRestored') && !disclaimerVisible) {
+      const chance = state.currentScene === 'voice_lounge' ? 0.85 : 0.45;
+      if (Math.random() < chance) {
+        triggerVc1RaidEvent();
+        return;
+      }
+    }
+    scheduleVc1RaidCheck();
+  }, delayMs);
+}
 
 function renderHud() {
   const isMetaRevealed = state.loopCount > 1 || state.meta.endingsUnlocked.length > 0;
   els.loopBadge.classList.toggle('hidden', !isMetaRevealed);
   els.loopBadge.textContent = `Loop ${state.loopCount}`;
-  els.btnJournal.classList.toggle('hud-btn-meta', isMetaRevealed);
-  els.btnJournal.title = isMetaRevealed
-    ? "Firefox's Memory Journal"
-    : 'Investigation Journal & Tasks';
   els.legsDisplay.textContent = `🦵 ${state.legs}/3`;
   els.legsDisplay.classList.toggle('danger', state.legs <= 1);
   els.legsDisplay.title =
@@ -203,6 +279,53 @@ function renderChannels() {
     modalsManager.openKiichuBot();
   });
   els.channelList.appendChild(botBtn);
+
+  if (state.getFlag('hubPowerRestored')) {
+    const vcDivider = document.createElement('div');
+    vcDivider.className = 'channel-divider';
+    vcDivider.textContent = 'VOICE CHANNELS';
+    els.channelList.appendChild(vcDivider);
+
+    const vcBtn = document.createElement('button');
+    vcBtn.type = 'button';
+    vcBtn.className = 'channel-item vc-channel-btn';
+    const raidActive = Boolean(state.getFlag('vc1RaidActive'));
+    vcBtn.innerHTML = `<span>🔊🔒 VC1</span><span>${raidActive ? 'LIVE' : 'Join'}</span>`;
+    vcBtn.title = raidActive
+      ? 'Inspect the Labidabidabi VC1 chaos!'
+      : 'Peek at VC1 voice channel';
+    vcBtn.addEventListener('click', () => {
+      if (dialogueManager.isOpen) return;
+      audio.playClick();
+      if (!state.getFlag('vc1RaidActive')) {
+        triggerVc1RaidEvent();
+      } else {
+        dialogueManager.start('vc1_labidabidabi_event');
+      }
+    });
+    els.channelList.appendChild(vcBtn);
+
+    if (raidActive) {
+      const list = document.createElement('div');
+      list.className = 'vc-member-list';
+      const visibleCount = vc1Animating ? vc1ShownCount : VC1_RAID_MEMBERS.length;
+      const members = VC1_RAID_MEMBERS.slice(0, visibleCount);
+      if (state.getFlag('vc1JoinedAs8')) {
+        members.push({ name: 'Labidabidabi 8 (You)', color: '#e85a77', speaking: true });
+      }
+      for (const m of members) {
+        const row = document.createElement('div');
+        row.className = 'vc-member-row';
+        row.innerHTML = `
+          <span class="vc-avatar-dot ${m.speaking ? 'speaking' : ''}" style="background:${m.color};"></span>
+          <span class="vc-member-name">${m.name}</span>
+          ${m.muted ? '<span class="vc-muted-icon" title="Server/Self Muted">🔇</span>' : ''}
+        `;
+        list.appendChild(row);
+      }
+      els.channelList.appendChild(list);
+    }
+  }
 }
 
 dialogueManager = new DialogueManager({
@@ -248,6 +371,7 @@ sceneManager = new SceneManager({
     hotspotsLayer: els.hotspotsLayer,
   },
   onTriggerEnding: (id) => modalsManager.openEnding(id),
+  onOpenImage: (opts) => modalsManager.openImageModal(opts),
 });
 
 modalsManager = new ModalsManager({
@@ -289,12 +413,6 @@ els.btnOpenKiichuBot.addEventListener('click', () => {
 els.btnFaacNavi.addEventListener('click', () => {
   if (dialogueManager.isOpen) return;
   dialogueManager.showFaacInspect('Navi-FAAC Hint', getNaviHintText());
-});
-
-els.btnJournal.addEventListener('click', () => {
-  if (dialogueManager.isOpen) return;
-  audio.playClick();
-  modalsManager.openJournal();
 });
 
 els.btnInspectMode.addEventListener('click', () => {
@@ -381,5 +499,7 @@ if (els.btnDisclaimerPlay) {
   });
   els.btnDisclaimerPlay.focus();
 }
+
+scheduleVc1RaidCheck();
 
 state.notifyParent('kiis-game:ready', { scene: startScene });

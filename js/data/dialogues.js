@@ -17,8 +17,8 @@ export const DIALOGUES = {
     portrait: '🦊',
     text: (state) =>
       state.loopCount > 1
-        ? `Wait, where did the holiday overlays go?! Stream starts in three hours! ...Huh? Why do I feel like we've had this exact panic ${state.loopCount} times already?`
-        : 'Wait, where did the holiday overlays go?! And why is the stream key giving me a 404 error? Guys, stream starts in three hours! Is this a festive prank?',
+        ? `WAAAH?! Chat!! Where did the holiday overlays go?! Stream starts in three hours and I was JUST about to go full festive gremlin mode with you guys! ...Wait, why do I feel like we've had this exact panic ${state.loopCount} times already?`
+        : 'WAAAH?! Chat, did you see that?! Where did the holiday overlays go, and why is the stream key giving me a 404?! Stream starts in three hours—okay who touched my buttons?! Is this a festive gremlin prank?!',
     next: 'kiichan_intro_faac',
   },
 
@@ -32,10 +32,10 @@ export const DIALOGUES = {
   kiichan_intro_2: {
     speaker: 'Kiichan',
     portrait: '🦊',
-    text: 'Henry? But he said he was just optimizing channel permissions! Why would we need a lockdown on Christmas Eve? Please help restore power to the Announcement Board!',
+    text: 'Henry?! He told me he was just optimizing channel permissions! Nooo, chat’s already waiting in the pre-chat lobby and I can’t leave my viewers hanging on Christmas Eve! Come on, let’s restore power to the Announcement Board—full gremlin teamwork!',
     firefoxNote: (state) =>
       state.loopCount > 1
-        ? `Loop ${state.loopCount} active! Henry’s lockdown scrambled room layouts, item stashes, and security puzzles—explore fresh and check your Journal for carried codes!`
+        ? `Loop ${state.loopCount} active! Henry’s lockdown scrambled room layouts, item stashes, and security puzzles—explore fresh and run !codes in #kiichu-bot for carried codes!`
         : null,
   },
 
@@ -44,9 +44,37 @@ export const DIALOGUES = {
     portrait: '🦊',
     text: (state) => {
       if (state.equippedCosmetic === 'maid_outfit') {
-        return 'O-oh my gosh, that Maid Outfit is adorable!! Thank you for unlocking the channels—go check #voice-lounge and #stream-studio!';
+        return 'O-OH MY GOSH, that Maid Outfit is adorable!! Chat would lose their minds over this—thank you for unlocking the channels! Go check #voice-lounge and #stream-studio!';
       }
-      return 'Yay, the Announcement Board is glowing again! Let’s check #memes-and-archive, #voice-lounge, and #stream-studio to recover the overlays!';
+      return 'YEEEES!! The Announcement Board is glowing again! Chat is already spamming emotes—let’s blitz #memes-and-archive, #voice-lounge, and #stream-studio and get those overlays back!';
+    },
+    choices: [
+      {
+        text: 'Hype up chat! (Gremlin Energy Mode 🦊⚡)',
+        next: 'kiichan_gremlin_chat',
+      },
+      {
+        text: 'Back to the investigation!',
+        next: null,
+      },
+    ],
+  },
+
+  kiichan_gremlin_chat: {
+    speaker: 'Kiichan',
+    portrait: '🦊',
+    text: (state) =>
+      state.getFlag('kiichanGremlinRepeat')
+        ? 'HEHEHE—chat’s still going wild!! Seriously though, reading every single message you guys drop keeps my chaotic fox battery at 1000%! Now let’s go rescue Christmas!'
+        : 'WOOOHOOO! CHAT!! I SEE EVERY SINGLE ONE OF YOU SPAMMING HEADPATS!! *vibrant fox-gremlin noises* You guys always bring the best chaos—alright, battery recharged to 1000%, let’s smash Henry’s lockdown!',
+    onEnter: (state, { toast }) => {
+      if (!state.getFlag('kiichanGremlinHyped')) {
+        state.setFlag('kiichanGremlinHyped', true);
+        state.addFoxTrust(5);
+        toast('+5 🦊 Fox Trust (Peak Gremlin Energy!)');
+      } else {
+        state.setFlag('kiichanGremlinRepeat', true);
+      }
     },
   },
 
@@ -230,7 +258,7 @@ export const DIALOGUES = {
     portrait: '💻',
     text: (state) =>
       state.hasKnownCode('LOBBY-TILE-07')
-        ? 'Psst! You already recorded the Lobby Trapdoor code in your Memory Journal. Ready to punch it in?'
+        ? 'Psst! You already recorded the Lobby Trapdoor code—check !codes in #kiichu-bot. Ready to punch it in?'
         : 'A glitched maintenance hatch sits flush beneath #general. Looks like it wants an admin tile code...',
     choices: [
       {
@@ -383,6 +411,12 @@ export const DIALOGUES = {
     speaker: 'Koyi (text chat)',
     portrait: '🎭',
     text: '*sends 4 reaction stickers* "Rule #1: never turn the mic on in VC. Rule #2: tell bossman in #voice-lounge I said hi, and remember Miya & Raeka guard the Mod Sanctuary terminals if his trivia asks!"',
+  },
+
+  deleted_user_faac_note: {
+    speaker: 'Deleted User — 07/11/2021 19:59',
+    portrait: '🟡',
+    text: '↳ @Deleted User: "faac is best girl"\nDeleted User: "faac is forever best girl"   [🦊 1]',
   },
 
   /* ---------------- #voice-lounge ---------------- */
@@ -721,7 +755,7 @@ export const DIALOGUES = {
     portrait: '🐉',
     text: (state) =>
       state.hasEnding('ending_a') || state.loopCount > 1
-        ? 'Check Firefox’s Memory Journal for the codes decoded from Seed’s encrypted logbook—they open the #general trapdoor and Henry’s office hatch.'
+        ? 'Run !codes in #kiichu-bot for the passcodes decoded from Seed’s encrypted logbook—they open the #general trapdoor and Henry’s office hatch.'
         : 'Henry keeps his private passcodes locked inside Seed’s encrypted logbook up in #admin-tower. You won’t find them in normal channels.',
   },
 
@@ -858,7 +892,7 @@ export const DIALOGUES = {
       state.loopCount === 1
         ? 'Wait... you cracked the trapdoor on Loop 1?! I love a sequence-breaker! Take this Memory Crystal and let’s pry open Henry’s private office.'
         : state.hasKnownCode('FROST-ADMIN-1234')
-          ? `Loop ${state.loopCount} shortcut active! Check your Memory Journal for Henry’s office passcode and punch it into that hatch—or grab a Memory Crystal if you need one.`
+          ? `Loop ${state.loopCount} shortcut active! Run !codes in #kiichu-bot for Henry’s office passcode and punch it into that hatch—or grab a Memory Crystal if you need one.`
           : `Loop ${state.loopCount} shortcut active! Whenever you’re ready, punch Henry’s office code into that hatch—or grab a Memory Crystal if you need one.`,
     onEnter: (state) => {
       state.addItem('memory_crystal');
@@ -925,6 +959,10 @@ export const DIALOGUES = {
         next: 'ending_a_climax',
       },
       {
+        text: 'Ask Seed about the hidden Easter Eggs (bacon’s tip)',
+        next: 'egg_hunt_seed',
+      },
+      {
         text: 'Step back',
         next: null,
       },
@@ -961,6 +999,73 @@ export const DIALOGUES = {
       state.getFlag('serverOverrideComplete')
         ? 'My mod armor is synced with your override! Go confront Henry at the Command Console right now!'
         : 'I won’t stop you from reaching Henry’s Command Console—just be careful if he reaches for the Emergency Reset switch!',
+    choices: [
+      {
+        text: 'Ask about the hidden Easter Eggs (bacon’s tip)',
+        next: 'egg_hunt_seed',
+      },
+      {
+        text: 'Got it, heading to Henry’s console',
+        next: null,
+      },
+    ],
+  },
+
+  egg_hunt_seed: {
+    speaker: 'Seed (DM Forward)',
+    portrait: '🥚',
+    text: 'Ah yes, you have done well reaching this far. If you managed to message me, it means you have fallen victim to the classic blunder of misinformation. You must retrace your steps and inquire upon the original source of information (i.e. ask Henry for hints.) Good luck on your ventures.',
+    choices: [
+      {
+        text: 'DM Henry for egg hints',
+        next: 'egg_hunt_henry',
+      },
+      {
+        text: 'Wait... stop looping me!',
+        next: null,
+      },
+    ],
+  },
+
+  egg_hunt_henry: {
+    speaker: 'Henry (DM Reply)',
+    portrait: '🥚',
+    text: 'Ah yes, you have done well reaching this far. If you managed to message me, it means you have fallen victim to the classic blunder of misinformation. You must retrace your steps and inquire upon the original source of information. (i.e ask bacon for hints.) Good luck on your ventures.',
+    choices: [
+      {
+        text: 'Ask bacon for egg hints',
+        next: 'egg_hunt_bacon',
+      },
+      {
+        text: 'Wait... stop looping me!',
+        next: null,
+      },
+    ],
+  },
+
+  egg_hunt_bacon: {
+    speaker: 'bacon 🍣',
+    portrait: '🍣',
+    onEnter: (state, api) => {
+      const cycles = (state.getFlag('eggHuntDialogueCycles') || 0) + 1;
+      state.setFlag('eggHuntDialogueCycles', cycles);
+      if (cycles >= 2) {
+        api?.showFirefoxGlitch?.(
+          `Firefox: "You’ve completed ${cycles} laps around the Bacon → Seed → Henry Easter Egg loop! Spoiler: you will NEVER get the real answer!"`
+        );
+      }
+    },
+    text: 'Fun fact if you DM Seed he will give you hints of locations of eggs we have hidden all over the server 😅',
+    choices: [
+      {
+        text: 'DM Seed for egg hints',
+        next: 'egg_hunt_seed',
+      },
+      {
+        text: 'Accept my fate (there are no eggs)',
+        next: null,
+      },
+    ],
   },
 
   henry_run1_deflection: {
@@ -1061,7 +1166,7 @@ export const DIALOGUES = {
   backrooms_logs_read: {
     speaker: 'Floating Chat Logs',
     portrait: '💬',
-    text: '[02:14 AM] Kiichan: "Wait are we really doing an advent calendar?" | [02:15 AM] Orlando: "Always." | [02:16 AM] aneno: "drop the gustavo emote" | [02:17 AM] bossman: "minecraft server is up!"',
+    text: '[02:14 AM] Kiichan: "Wait are we really doing an advent calendar?" | [02:15 AM] Orlando: "Always." | [02:16 AM] aneno: "drop the gustavo emote" | [02:17 AM] bossman: "minecraft server is up!" | [07/11/2021 19:59] Deleted User: "faac is forever best girl"',
   },
 
   backrooms_dev_read: {
@@ -1158,5 +1263,32 @@ export const DIALOGUES = {
     speaker: 'Firefox',
     portrait: '💾',
     text: 'Oh sure, hand the sketchy unmarked Master Override USB from a dead timeline straight to the guy literally named after a browser crash. Take that to FAAC’s terminal in #mod-sanctuary!',
+  },
+
+  /* ---------------- VC1 Labidabidabi Raid Event ---------------- */
+  vc1_labidabidabi_event: {
+    speaker: 'bossman (in VC1)',
+    portrait: '🔊',
+    text: 'Whoa—SEVEN people just hopped into VC1 as Labidabidabi 1 through 7 chanting in unison! Alter/Turlod and Svobodovskiy went completely mute in shock, Tsumiki is vibing along, and Koyi STILL refuses to touch VC!',
+    choices: [
+      {
+        text: 'Rename yourself "Labidabidabi 8" and join the chant!',
+        condition: (state) => !state.getFlag('vc1JoinedAs8'),
+        next: 'vc1_join_labidabidabi_8',
+      },
+      {
+        text: 'Leave VC1 alone (too chaotic)',
+        next: null,
+      },
+    ],
+  },
+
+  vc1_join_labidabidabi_8: {
+    speaker: 'Labidabidabi 1–8',
+    portrait: '🎶',
+    setFlags: { vc1JoinedAs8: true },
+    addStardust: 15,
+    addFoxTrust: 5,
+    text: 'You swap your nickname to "Labidabidabi 8" and hop on mic! All eight Labidabidabis harmonize over Christmas Eve static while Svobodovskiy silently watches from afar. +15 Stardust & +5 Fox Trust!',
   },
 };

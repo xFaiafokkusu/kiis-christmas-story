@@ -35,12 +35,37 @@ const SCENE_LABELS = {
 
 function interactHubCache(hotspotId, state, engine) {
   const flag = `searched_${hotspotId}`;
+  const isStarterSoftlocked =
+    !state.getFlag('hubPowerRestored') &&
+    !state.hasItem('emergency_override_link') &&
+    state.getFlag('searched_hub_server_rack') &&
+    state.getFlag('searched_hub_gift_crate') &&
+    state.getFlag('searched_hub_cable_pile') &&
+    (!state.hasItem('festive_fairy_lights') || !state.hasItem('broken_server_cable'));
+
   if (state.getFlag(flag)) {
+    if (isStarterSoftlocked) {
+      if (!state.hasItem('festive_fairy_lights')) {
+        engine.dialogue.start('hub_cache_lights');
+        return;
+      }
+      if (!state.hasItem('broken_server_cable')) {
+        engine.dialogue.start('hub_cache_cable');
+        return;
+      }
+    }
     engine.dialogue.start('hub_cache_empty');
     return;
   }
+
   state.setFlag(flag, true);
-  const reward = state.run?.layout?.hubCacheMap?.[hotspotId] || 'bonus_stardust';
+  let reward = state.run?.layout?.hubCacheMap?.[hotspotId];
+  if (!reward && !state.getFlag('hubPowerRestored') && !state.hasItem('emergency_override_link')) {
+    if (!state.hasItem('festive_fairy_lights')) reward = 'festive_fairy_lights';
+    else if (!state.hasItem('broken_server_cable')) reward = 'broken_server_cable';
+  }
+  reward = reward || 'bonus_stardust';
+
   if (reward === 'festive_fairy_lights') {
     engine.dialogue.start('hub_cache_lights');
   } else if (reward === 'broken_server_cable') {
@@ -69,6 +94,13 @@ function interactWorldStash(hotspotId, state, engine) {
   }
 }
 
+const SEED_MAGAZINE_MODAL = {
+  title: 'MEETING THE REAL SEED — Mod Magazine Special',
+  src: './assets/images/meeting-the-real-seed.jpg',
+  caption: 'Know more about your favorite moderators while they wait for their car repairs.',
+  alt: 'Meeting the Real Seed — interview magazine page with Henry and Seed',
+};
+
 export const SCENES = {
   discord_hub: {
     id: 'discord_hub',
@@ -92,7 +124,7 @@ export const SCENES = {
           archival_gift_box: 'kiichan_receive_gift',
         },
         faacInspect:
-          'FAAC: "Look at her—three hours from showtime and still radiating pure holiday optimism. She has no idea Henry buried the admin perms under six firewalls."',
+          'FAAC: "Look at her—three hours from showtime and still radiating vibrant, enthusiastic, peak gremlin-like energy! Always super receptive to her viewers, even while Henry buried the admin perms under six firewalls."',
       },
       {
         id: 'hub_announcement_board',
@@ -262,6 +294,27 @@ export const SCENES = {
         getDialogueId: () => 'gava_text_chat_talk',
         faacInspect:
           'FAAC: "Koyi’s cozy text-only cosplay corner in #memes-and-archive. Strictly allergic to joining VCs—pure keyboard commentary only."',
+      },
+      {
+        id: 'deleted_user_pin',
+        label: 'Pinned Message (07/11/2021)',
+        x: 64,
+        y: 6,
+        width: 18,
+        height: 12,
+        getDialogueId: () => 'deleted_user_faac_note',
+        faacInspect: 'FAAC: "...Hey! Listen! We are NOT talking about that."',
+      },
+      {
+        id: 'archive_seed_magazine',
+        label: 'Magazine: Meeting the Real Seed',
+        x: 84,
+        y: 6,
+        width: 11,
+        height: 13,
+        onInteract: (_state, engine) => engine.openImage(SEED_MAGAZINE_MODAL),
+        faacInspect:
+          'FAAC: "Hey! Listen! A glossy waiting-room magazine issue: \'MEETING THE REAL SEED — Know more about your favorite moderators while they wait for their car repairs.\' Click to read the full interview!"',
       },
       {
         id: 'aneno_grasshiro_desk',
@@ -744,6 +797,17 @@ export const SCENES = {
         },
         faacInspect:
           'FAAC: "Look at that oversized mod armor. Seed genuinely thinks he’s protecting the community—he doesn’t realize Henry is setting him up as the scapegoat."',
+      },
+      {
+        id: 'tower_seed_magazine',
+        label: 'Magazine: Meeting the Real Seed',
+        x: 39,
+        y: 30,
+        width: 11,
+        height: 26,
+        onInteract: (_state, engine) => engine.openImage(SEED_MAGAZINE_MODAL),
+        faacInspect:
+          'FAAC: "Wait—Seed framed his own \'MEETING THE REAL SEED\' interview right beside Henry’s console?! Apparently his favorite Kii emote is \'Kii ded\'!"',
       },
       {
         id: 'henry_console',

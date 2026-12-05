@@ -63,6 +63,11 @@ export class AudioManager {
     this.playTone(540, 0.045, 'triangle', 0.05);
   }
 
+  playVcJoin() {
+    this.playTone(440, 0.06, 'sine', 0.035, 0);
+    this.playTone(660, 0.08, 'sine', 0.035, 0.055);
+  }
+
   playTypeBlip() {
     this.playTone(680 + Math.random() * 140, 0.025, 'square', 0.016);
   }

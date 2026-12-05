@@ -230,7 +230,7 @@ export const TRADING_CARDS = [
     id: 'card_kiichan_eve',
     name: 'Kiichan — Christmas Eve Debut',
     rarity: 'normal',
-    lore: 'Three hours to showtime and still smiling through a 404 storm.',
+    lore: 'Vibrant, enthusiastic, and peak gremlin-like energy—always receptive to her viewers even in a 404 storm.',
     ascii: '  /\\_/\\\n ( ^.^ ) *\n  > 🎀 <',
   },
   {

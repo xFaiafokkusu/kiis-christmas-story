@@ -178,7 +178,9 @@ export class DialogueManager {
     this.isOpen = true;
     this.pendingAction = null;
 
-    this.applyEffects(node);
+    if (this.applyEffects(node)) {
+      return;
+    }
 
     this.el.box.classList.remove('hidden');
     this.el.speaker.textContent = node.speaker || 'Narrator';
@@ -282,7 +284,7 @@ export class DialogueManager {
       const banned = this.state.loseLeg();
       if (banned) {
         this.close();
-        return;
+        return true;
       }
       changed = true;
     }
@@ -302,6 +304,7 @@ export class DialogueManager {
     if (changed) {
       this.onRefreshScene();
     }
+    return false;
   }
 
   finishTyping() {
@@ -347,7 +350,9 @@ export class DialogueManager {
     if (typeof choice.action === 'function') {
       choice.action(this.state);
     }
-    this.applyEffects(choice);
+    if (this.applyEffects(choice)) {
+      return;
+    }
     this.onRefreshScene();
 
     if (choice.triggerEnding) {

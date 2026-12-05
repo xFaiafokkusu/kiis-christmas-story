@@ -8,9 +8,35 @@ const ANTONIO_SCENES = new Set([
   'voice_lounge',
   'studio_locker',
   'mod_sanctuary',
+  'trapdoor_tunnel',
+  'admin_tower',
 ]);
-const ANTONIO_HUB_POS = { x: 29, y: 82, width: 12, height: 13 };
-const ANTONIO_ROOM_POS = { x: 44, y: 83, width: 12, height: 12 };
+const DEFAULT_ROOM_SPOTS = [
+  { x: 32, y: 83, width: 12, height: 12 },
+  { x: 46, y: 83, width: 12, height: 12 },
+  { x: 59, y: 83, width: 12, height: 12 },
+];
+const ANTONIO_SPOTS = {
+  discord_hub: [
+    { x: 29, y: 82, width: 12, height: 13 },
+    { x: 45, y: 83, width: 12, height: 12 },
+    { x: 59, y: 82, width: 12, height: 13 },
+    { x: 71, y: 66, width: 11, height: 12 },
+  ],
+  meme_archive: [
+    { x: 31, y: 83, width: 12, height: 12 },
+    { x: 46, y: 83, width: 12, height: 12 },
+    { x: 58, y: 83, width: 12, height: 12 },
+  ],
+  voice_lounge: [
+    { x: 67, y: 83, width: 12, height: 12 },
+    { x: 81, y: 83, width: 12, height: 12 },
+  ],
+  studio_locker: DEFAULT_ROOM_SPOTS,
+  mod_sanctuary: DEFAULT_ROOM_SPOTS,
+  trapdoor_tunnel: DEFAULT_ROOM_SPOTS,
+  admin_tower: DEFAULT_ROOM_SPOTS,
+};
 
 /**
  * Manages scene loading, hotspot rendering, Left-Click interactions,
@@ -26,8 +52,9 @@ export class SceneManager {
    * @param {import('./DialogueManager.js').DialogueManager} options.dialogue
    * @param {object} options.elements
    * @param {(endingId: string) => void} options.onTriggerEnding
+   * @param {(opts: object) => void} [options.onOpenImage]
    */
-  constructor({ state, audio, scenes, items, dialogue, elements, onTriggerEnding }) {
+  constructor({ state, audio, scenes, items, dialogue, elements, onTriggerEnding, onOpenImage }) {
     this.state = state;
     this.audio = audio;
     this.scenes = scenes;
@@ -35,38 +62,65 @@ export class SceneManager {
     this.dialogue = dialogue;
     this.el = elements;
     this.onTriggerEnding = onTriggerEnding;
+    this.onOpenImage = onOpenImage;
 
     this.renderer = new SceneRenderer();
     this.activeScene = null;
     this.inspectMode = false;
-    this.antonioIdleTicks = 0;
+    this.antonioTimerId = null;
+    this.antonioMisses = 0;
 
     this.rafId = null;
     this.startLoop();
-    this.startAntonioTimer();
+    this.scheduleAntonioEvent(false);
   }
 
-  startAntonioTimer() {
-    window.setInterval(() => {
-      if (this.activeScene?.id !== 'discord_hub' || this.dialogue.isOpen) {
+  pickAntonioSpot(sceneId) {
+    const pool = ANTONIO_SPOTS[sceneId] || DEFAULT_ROOM_SPOTS;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  scheduleAntonioEvent(isCurrentlyVisible = false) {
+    if (this.antonioTimerId !== null) {
+      window.clearTimeout(this.antonioTimerId);
+      this.antonioTimerId = null;
+    }
+    const delayMs = isCurrentlyVisible
+      ? 12000 + Math.random() * 14000
+      : 22000 + Math.random() * 36000;
+
+    this.antonioTimerId = window.setTimeout(() => {
+      const sceneId = this.activeScene?.id;
+      const visibleHere =
+        Boolean(sceneId) && this.state.getFlag('antonioPresentInScene') === sceneId;
+
+      if (this.dialogue.isOpen || !sceneId || !ANTONIO_SCENES.has(sceneId)) {
+        this.scheduleAntonioEvent(visibleHere);
         return;
       }
-      if (this.state.getFlag('antonioPresentInScene') === 'discord_hub') {
-        this.antonioIdleTicks += 1;
-        if (this.antonioIdleTicks >= 2) {
-          this.antonioIdleTicks = 0;
-          this.state.setFlag('antonioPresentInScene', null);
-          this.renderHotspots();
-        }
-        return;
-      }
-      if (!this.state.hasSecret('antonio_visited') || Math.random() < 0.55) {
-        this.antonioIdleTicks = 0;
-        this.state.setFlag('antonioPos', ANTONIO_HUB_POS);
-        this.state.setFlag('antonioPresentInScene', 'discord_hub');
+
+      if (visibleHere) {
+        this.state.setFlag('antonioPresentInScene', null);
         this.renderHotspots();
+        this.scheduleAntonioEvent(false);
+        return;
       }
-    }, 16000);
+
+      const chance = sceneId === 'discord_hub' ? 0.3 : 0.16;
+      const pityTriggered =
+        !this.state.hasSecret('antonio_visited') && this.antonioMisses >= 8;
+
+      if (pityTriggered || Math.random() < chance) {
+        this.antonioMisses = 0;
+        this.state.setFlag('antonioPos', this.pickAntonioSpot(sceneId));
+        this.state.setFlag('antonioPresentInScene', sceneId);
+        this.renderHotspots();
+        this.scheduleAntonioEvent(true);
+      } else {
+        this.antonioMisses += 1;
+        this.scheduleAntonioEvent(false);
+      }
+    }, delayMs);
   }
 
   setInspectMode(enabled) {
@@ -110,24 +164,25 @@ export class SceneManager {
       this.state.setFlag('gustavoPresentInScene', null);
     }
 
-    // Roll periodic ANTonio visit (an ant who drops by to visit Kiichan)
-    this.antonioIdleTicks = 0;
+    // Roll spontaneous ANTonio visit across rooms & random positions
     const isHub = sceneId === 'discord_hub';
-    const shouldGuaranteeAntonioHub =
-      isHub &&
-      !this.state.hasSecret('antonio_visited') &&
-      (this.state.getFlag('hubPowerRestored') ||
-        (this.state.run.visitedScenes?.length || 0) >= 2);
-    if (
-      shouldGuaranteeAntonioHub ||
-      (isHub && Math.random() < 0.4) ||
-      (!isHub && ANTONIO_SCENES.has(sceneId) && Math.random() < 0.2)
-    ) {
-      this.state.setFlag('antonioPos', isHub ? ANTONIO_HUB_POS : ANTONIO_ROOM_POS);
+    const chance = isHub ? 0.18 : 0.1;
+    const pityFallback =
+      isHub && !this.state.hasSecret('antonio_visited') && this.antonioMisses >= 9;
+    let antonioAppeared = false;
+
+    if (ANTONIO_SCENES.has(sceneId) && (pityFallback || Math.random() < chance)) {
+      this.antonioMisses = 0;
+      antonioAppeared = true;
+      this.state.setFlag('antonioPos', this.pickAntonioSpot(sceneId));
       this.state.setFlag('antonioPresentInScene', sceneId);
     } else {
+      if (ANTONIO_SCENES.has(sceneId)) {
+        this.antonioMisses += 1;
+      }
       this.state.setFlag('antonioPresentInScene', null);
     }
+    this.scheduleAntonioEvent(antonioAppeared);
 
     this.activeScene = scene;
     this.el.title.textContent = scene.title;
@@ -174,7 +229,8 @@ export class SceneManager {
 
     // Add dynamic ANTonio hotspot if visiting this scene
     if (this.state.getFlag('antonioPresentInScene') === this.activeScene.id) {
-      const aPos = this.state.getFlag('antonioPos') || ANTONIO_HUB_POS;
+      const aPos =
+        this.state.getFlag('antonioPos') || this.pickAntonioSpot(this.activeScene.id);
       hotspots.push({
         id: 'antonio_easter_egg',
         label: 'ANTonio (Visiting Ant)',
@@ -298,6 +354,7 @@ export class SceneManager {
       loadScene: (id) => this.loadScene(id),
       refreshScene: () => this.renderHotspots(),
       triggerEnding: (endingId) => this.onTriggerEnding(endingId),
+      openImage: (opts) => this.onOpenImage?.(opts),
     };
   }
 

@@ -1731,7 +1731,7 @@ body {
 
 .ribbon-tools {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
 }
 
@@ -1916,4 +1916,122 @@ body {
 .kb-input:focus {
   outline: none;
   border-color: var(--accent-cyan);
+}
+
+/* Discord VC1 Voice Channel & Labidabidabi Raid List */
+.vc-channel-btn {
+  border-color: rgba(34, 197, 94, 0.35);
+  background: rgba(15, 23, 42, 0.85);
+  color: #cbd5e1;
+}
+
+.vc-channel-btn:hover {
+  border-color: #34d399;
+  background: rgba(16, 185, 129, 0.16);
+}
+
+.vc-member-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 4px 6px 14px;
+}
+
+.vc-member-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.vc-avatar-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+}
+
+.vc-avatar-dot.speaking {
+  border-color: #22c55e;
+  box-shadow: 0 0 0 1.5px rgba(34, 197, 94, 0.45);
+}
+
+.vc-member-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vc-muted-icon {
+  font-size: 10px;
+  opacity: 0.78;
+}
+
+/* Easter Egg Image Viewer Modal & KiichuBot Thumbnail */
+.easter-egg-viewer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.easter-egg-caption {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 13px;
+  text-align: center;
+  font-style: italic;
+}
+
+.easter-egg-frame {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 10px;
+  padding: 10px;
+}
+
+.easter-egg-img {
+  display: block;
+  max-width: 100%;
+  width: min(560px, 100%);
+  height: auto;
+  border-radius: 6px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+}
+
+.easter-egg-actions {
+  display: flex;
+  justify-content: center;
+}
+
+.easter-egg-link {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.kb-easter-img {
+  display: block;
+  max-width: 240px;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.kb-easter-img:hover {
+  transform: scale(1.02);
+  border-color: var(--accent-gold);
 }
