@@ -26,6 +26,7 @@ export class GameState {
 
     this.meta = this.createFreshMeta();
     this.run = this.createFreshRun();
+    this._saveTimer = null;
   }
 
   createFreshRun() {
@@ -383,11 +384,15 @@ export class GameState {
       }
     }
 
-    this.save();
+    this.saveNow();
     this.onChange();
   }
 
   fullHardWipe() {
+    if (this._saveTimer !== null) {
+      window.clearTimeout(this._saveTimer);
+      this._saveTimer = null;
+    }
     this.meta = this.createFreshMeta();
     this.run = this.createFreshRun();
     try {
@@ -399,7 +404,11 @@ export class GameState {
     this.onChange();
   }
 
-  save() {
+  saveNow() {
+    if (this._saveTimer !== null) {
+      window.clearTimeout(this._saveTimer);
+      this._saveTimer = null;
+    }
     try {
       window.localStorage.setItem(
         STORAGE_KEY,
@@ -408,6 +417,14 @@ export class GameState {
     } catch {
       // Ignore storage failures in locked-down iframes.
     }
+  }
+
+  save() {
+    if (this._saveTimer !== null) return;
+    this._saveTimer = window.setTimeout(() => {
+      this._saveTimer = null;
+      this.saveNow();
+    }, 80);
   }
 
   load() {
@@ -477,7 +494,7 @@ export class GameState {
       delete this.run.flags.searched_hub_server_rack;
       delete this.run.flags.searched_hub_gift_crate;
       delete this.run.flags.searched_hub_cable_pile;
-      this.save();
+      this.saveNow();
     }
   }
 

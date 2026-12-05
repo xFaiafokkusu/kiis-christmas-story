@@ -53,6 +53,22 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
   const logEl = container.querySelector('#kb-log');
   const formEl = container.querySelector('#kb-form');
   const inputEl = container.querySelector('#kb-input');
+  const MAX_LOG_MESSAGES = 36;
+  let scrollRaf = null;
+
+  const scheduleScroll = () => {
+    if (scrollRaf !== null) return;
+    scrollRaf = window.requestAnimationFrame(() => {
+      scrollRaf = null;
+      logEl.scrollTop = logEl.scrollHeight;
+    });
+  };
+
+  const trimLog = () => {
+    while (logEl.children.length > MAX_LOG_MESSAGES) {
+      logEl.firstElementChild?.remove();
+    }
+  };
 
   const pushUserMsg = (text) => {
     const div = document.createElement('div');
@@ -65,7 +81,8 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
       </div>
     `;
     logEl.appendChild(div);
-    logEl.scrollTop = logEl.scrollHeight;
+    trimLog();
+    scheduleScroll();
   };
 
   const pushBotEmbed = (title, linesHtml) => {
@@ -82,7 +99,8 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
       </div>
     `;
     logEl.appendChild(div);
-    logEl.scrollTop = logEl.scrollHeight;
+    trimLog();
+    scheduleScroll();
   };
 
   const renderHelpMenu = () => {
@@ -567,7 +585,7 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
         </div>
         `
       );
-      logEl.querySelectorAll('.kb-cheat').forEach((btn) => {
+      logEl.lastElementChild?.querySelectorAll('.kb-cheat').forEach((btn) => {
         btn.addEventListener('click', () => triggerCheat(btn.dataset.cheat));
       });
       return;
@@ -595,6 +613,13 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
     '<div>Type <code>!help</code> for the full bot menu, <code>!profile</code> for your full stats, <code>!tasks</code> for route progress, or <code>!cheats</code> for questionable decisions.</div>'
   );
   inputEl.focus();
+
+  return () => {
+    if (scrollRaf !== null) {
+      window.cancelAnimationFrame(scrollRaf);
+      scrollRaf = null;
+    }
+  };
 }
 
 function escapeHtml(str) {

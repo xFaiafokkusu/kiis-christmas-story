@@ -3,7 +3,7 @@ import { shuffle } from '../engine/RunRandomizer.js';
 /**
  * Voice Lounge Minigames:
  *  1) DJ bossman's Hard-Mode Timed League & Community Trivia Quiz + Soundboard
- *  2) Playable TETR.IO 6-Line Sprint (rising garbage + accelerating drop) to unlock Striker & Orlando's Gate Pass
+ *  2) Playable TETR.IO 15-Line Sprint (1-hole rising garbage + fast gravity + 90s limit) to unlock Striker & Orlando's Gate Pass
  */
 
 const TRIVIA_POOL = [
@@ -249,8 +249,15 @@ export function renderTetrioSprint(
   const COLS = 10;
   const ROWS = 16;
   const SIZE = 20;
-  const TARGET_LINES = 6;
-  const GARBAGE_SECONDS = 14;
+  const TARGET_LINES = 15;
+  const SPRINT_TIME_LIMIT = 90;
+  const GARBAGE_SECONDS = 9;
+  const DAS_MS = 125;
+  const ARR_MS = 35;
+  const SOFT_DROP_MS = 38;
+  const LOCK_DELAY_MS = 380;
+  const MAX_LOCK_RESETS = 12;
+
   const PIECES = [
     { shape: [[1, 1, 1, 1]], color: '#22d3ee' },
     { shape: [[1, 1], [1, 1]], color: '#facc15' },
@@ -261,16 +268,16 @@ export function renderTetrioSprint(
     { shape: [[1, 1, 0], [0, 1, 1]], color: '#ef4444' },
   ];
 
-  const makeGarbageRow = (holesCount = 2) => {
+  const makeGarbageRow = (holesCount = 1) => {
     const holes = new Set(shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, holesCount));
     return Array.from({ length: COLS }, (_, c) => (holes.has(c) ? null : '#475569'));
   };
 
   const buildBoard = () => {
     const b = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
-    const garbageRows = Math.min(4, 1 + (state.loopCount || 1));
+    const garbageRows = Math.min(6, 3 + (state.loopCount || 1));
     for (let i = 0; i < garbageRows; i += 1) {
-      b[ROWS - 1 - i] = makeGarbageRow(2);
+      b[ROWS - 1 - i] = makeGarbageRow(1);
     }
     return b;
   };
@@ -280,37 +287,55 @@ export function renderTetrioSprint(
   let lines = 0;
   let score = 0;
   let pieceCount = 0;
+  let timeLeft = SPRINT_TIME_LIMIT;
+  let timeUp = false;
   let garbageCountdown = GARBAGE_SECONDS;
   let startTime = performance.now();
+  let lastFrameTime = startTime;
   let current = null;
   let nextDef = null;
   let gameOver = false;
   let won = false;
-  let dropTimeout = null;
-  let garbageTimer = null;
+  let dirty = true;
+
+  let rafId = null;
   let winCloseTimer = null;
+  let gravityAcc = 0;
+  let garbageAcc = 0;
+  let lockAcc = 0;
+  let lockResets = 0;
+  let ppsAcc = 0;
+  let dasTimer = 0;
+  let arrTimer = 0;
+  let softDropTimer = 0;
+  let lastHorizDir = 0;
+  let lastStatsText = '';
+  let lastGarbageText = '';
+
+  const keyHeld = { left: false, right: false, down: false };
+  const ptrHeld = { left: false, right: false, down: false };
 
   container.innerHTML = `
     <div class="tetrio-layout">
       <canvas id="tetrio-canvas" class="tetrio-canvas" width="${COLS * SIZE}" height="${ROWS * SIZE}"></canvas>
       <div class="panel-card" style="width:258px;">
         <strong style="color:#22d3ee;">TETR.IO Hard Sprint Goal</strong>
-        <p style="margin:0;color:#cbd5e1;font-size:12px;">Clear <strong>${TARGET_LINES} full lines</strong> under accelerating gravity &amp; rising garbage to earn Striker &amp; Orlando's Gate Pass!</p>
-        <div id="tet-stats" style="font-family:monospace;color:#fde047;font-size:12px;">Lines: 0/${TARGET_LINES} | Score: 0 | PPS: 0.00</div>
+        <p style="margin:0;color:#cbd5e1;font-size:12px;">Clear <strong>${TARGET_LINES} full lines in ${SPRINT_TIME_LIMIT}s</strong> under accelerating gravity &amp; 1-hole rising garbage to earn Striker &amp; Orlando's Gate Pass!</p>
+        <div id="tet-stats" style="font-family:monospace;color:#fde047;font-size:12px;">Lines: 0/${TARGET_LINES} | Time: ${SPRINT_TIME_LIMIT}s | PPS: 0.00</div>
         <div style="display:flex;align-items:center;justify-content:space-between;background:#090d1a;border:1px solid #334155;border-radius:6px;padding:6px 8px;">
           <span style="font-size:11px;color:#94a3b8;">NEXT<br/><strong id="tet-garbage" style="color:#fda4af;">Garbage: ${GARBAGE_SECONDS}s</strong></span>
           <canvas id="tetrio-next" width="84" height="44" style="background:#070c18;border-radius:4px;"></canvas>
         </div>
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
           <button type="button" class="btn-secondary" id="tet-rot-l" title="Rotate Left (Z)">↺ (Z)</button>
-          <button type="button" class="btn-secondary" id="tet-down" title="Soft Drop (Down/S)">▼</button>
-          <button type="button" class="btn-secondary" id="tet-rot-r" title="Rotate Right (C)">↻ (C)</button>
-          <button type="button" class="btn-secondary" id="tet-left" title="Move Left (Left/A)">◀</button>
+          <button type="button" class="btn-secondary" id="tet-down" title="Soft Drop (Hold Down/S)">▼</button>
+          <button type="button" class="btn-secondary" id="tet-rot-r" title="Rotate Right (C / Up / W)">↻ (C)</button>
+          <button type="button" class="btn-secondary" id="tet-left" title="Move Left (Hold Left/A)">◀</button>
           <button type="button" class="btn-primary" id="tet-drop" title="Hard Drop (Space)">Drop</button>
-          <button type="button" class="btn-secondary" id="tet-right" title="Move Right (Right/D)">▶</button>
+          <button type="button" class="btn-secondary" id="tet-right" title="Move Right (Hold Right/D)">▶</button>
         </div>
         <button type="button" class="btn-secondary hidden" id="tet-retry">Retry Sprint</button>
-        <span style="font-size:11px;color:#94a3b8;">Move: Arrows/WASD | Rotate: Z / C / Up | Hard Drop: Space</span>
+        <span style="font-size:11px;color:#94a3b8;">Hold: Arrows/WASD or Buttons | Rotate: Z / C / Up | Drop: Space</span>
       </div>
     </div>
   `;
@@ -330,24 +355,14 @@ export function renderTetrioSprint(
     return PIECES[bag.pop()];
   };
 
-  const getDropMs = () => Math.max(130, 340 - lines * 32);
-
-  const scheduleDrop = () => {
-    if (dropTimeout !== null) {
-      window.clearTimeout(dropTimeout);
-      dropTimeout = null;
-    }
-    if (gameOver || won) return;
-    dropTimeout = window.setTimeout(() => {
-      move(0, 1);
-      scheduleDrop();
-    }, getDropMs());
-  };
+  const getDropMs = () => Math.max(75, 290 - lines * 15);
+  const getGarbageInterval = () => Math.max(6, GARBAGE_SECONDS - Math.floor(lines / 5));
 
   const collides = (nx, ny, shape) => {
     for (let r = 0; r < shape.length; r += 1) {
-      for (let c = 0; c < shape[r].length; c += 1) {
-        if (!shape[r][c]) continue;
+      const row = shape[r];
+      for (let c = 0; c < row.length; c += 1) {
+        if (!row[c]) continue;
         const bx = nx + c;
         const by = ny + r;
         if (bx < 0 || bx >= COLS || by >= ROWS) return true;
@@ -386,6 +401,10 @@ export function renderTetrioSprint(
       y: 0,
     };
     pieceCount += 1;
+    gravityAcc = 0;
+    lockAcc = 0;
+    lockResets = 0;
+    dirty = true;
     if (collides(current.x, current.y, current.shape)) {
       gameOver = true;
       retryBtn.classList.remove('hidden');
@@ -396,7 +415,7 @@ export function renderTetrioSprint(
   const pushGarbageRow = () => {
     if (gameOver || won) return;
     board.shift();
-    board.push(makeGarbageRow(Math.random() < 0.5 ? 1 : 2));
+    board.push(makeGarbageRow(1));
     audio.playClick();
     if (current && collides(current.x, current.y, current.shape)) {
       current.y -= 1;
@@ -406,10 +425,11 @@ export function renderTetrioSprint(
         audio.playLegLost();
       }
     }
-    draw();
+    dirty = true;
   };
 
   const lockPiece = () => {
+    if (!current || gameOver || won) return;
     for (let r = 0; r < current.shape.length; r += 1) {
       for (let c = 0; c < current.shape[r].length; c += 1) {
         if (current.shape[r][c] && current.y + r >= 0) {
@@ -433,18 +453,11 @@ export function renderTetrioSprint(
     if (!won && lines >= TARGET_LINES) {
       won = true;
       current = null;
-      if (dropTimeout !== null) {
-        window.clearTimeout(dropTimeout);
-        dropTimeout = null;
-      }
-      if (garbageTimer !== null) {
-        window.clearInterval(garbageTimer);
-        garbageTimer = null;
-      }
+      dirty = true;
       audio.playSuccess();
       state.addItem('tetrio_pass');
       state.addStardust(25);
-      toast('TETR.IO 6-Line Pass printed! +25 Stardust');
+      toast('TETR.IO 15-Line Sprint cleared! +25 Stardust');
       onRouteCheck?.();
       refreshScene();
       winCloseTimer = window.setTimeout(() => closeModal(), 650);
@@ -459,41 +472,60 @@ export function renderTetrioSprint(
     if (!collides(current.x + dx, current.y + dy, current.shape)) {
       current.x += dx;
       current.y += dy;
-      draw();
+      if (dy === 1) {
+        gravityAcc = 0;
+        lockAcc = 0;
+      } else if (collides(current.x, current.y + 1, current.shape) && lockResets < MAX_LOCK_RESETS) {
+        lockAcc = 0;
+        lockResets += 1;
+      }
+      dirty = true;
       return true;
-    }
-    if (dy === 1) {
-      lockPiece();
-      draw();
     }
     return false;
   };
 
   const rotatePiece = (direction) => {
     if (gameOver || won || !current) return;
+    const oldH = current.shape.length;
+    const oldW = current.shape[0].length;
     const rotated =
       direction === -1
         ? current.shape[0].map((_, c) =>
-            current.shape.map((row) => row[current.shape[0].length - 1 - c])
+            current.shape.map((row) => row[oldW - 1 - c])
           )
         : current.shape[0].map((_, c) =>
             current.shape.map((row) => row[c]).reverse()
           );
 
+    const newH = rotated.length;
+    const newW = rotated[0].length;
+    const baseX = current.x + Math.round((oldW - newW) / 2);
+    const baseY = current.y + Math.round((oldH - newH) / 2);
+
     const kicks = [
       [0, 0],
       [-1, 0],
       [1, 0],
+      [0, -1],
       [-2, 0],
       [2, 0],
-      [0, -1],
+      [0, -2],
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
     ];
     for (const [kx, ky] of kicks) {
-      if (!collides(current.x + kx, current.y + ky, rotated)) {
-        current.x += kx;
-        current.y += ky;
+      if (!collides(baseX + kx, baseY + ky, rotated)) {
+        current.x = baseX + kx;
+        current.y = baseY + ky;
         current.shape = rotated;
-        draw();
+        if (collides(current.x, current.y + 1, current.shape) && lockResets < MAX_LOCK_RESETS) {
+          lockAcc = 0;
+          lockResets += 1;
+        }
+        dirty = true;
         return;
       }
     }
@@ -505,7 +537,7 @@ export function renderTetrioSprint(
       current.y += 1;
     }
     lockPiece();
-    draw();
+    dirty = true;
   };
 
   const getGhostY = () => {
@@ -516,29 +548,55 @@ export function renderTetrioSprint(
     return gy;
   };
 
+  const updateHudText = () => {
+    const elapsed = Math.max(1, (performance.now() - startTime) / 1000);
+    const pps = (pieceCount / elapsed).toFixed(2);
+    const nextStats = won
+      ? `PASSED! Lines: ${lines}/${TARGET_LINES} | Time Left: ${timeLeft}s`
+      : gameOver
+        ? `${timeUp ? 'TIME UP' : 'TOP OUT'}! Press Retry to try again.`
+        : `Lines: ${lines}/${TARGET_LINES} | Time: ${timeLeft}s | PPS: ${pps}`;
+    if (nextStats !== lastStatsText) {
+      lastStatsText = nextStats;
+      statsEl.textContent = nextStats;
+    }
+    if (garbageEl) {
+      const nextGarb = won
+        ? 'CLEARED!'
+        : gameOver
+          ? timeUp
+            ? 'TIME UP'
+            : 'TOP OUT'
+          : `Garbage: ${garbageCountdown}s`;
+      if (nextGarb !== lastGarbageText) {
+        lastGarbageText = nextGarb;
+        garbageEl.textContent = nextGarb;
+      }
+    }
+  };
+
   const draw = () => {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Subtle grid lines
+    // Batched grid lines (1 path, 1 stroke)
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.1)';
     ctx.lineWidth = 1;
+    ctx.beginPath();
     for (let c = 1; c < COLS; c += 1) {
-      ctx.beginPath();
-      ctx.moveTo(c * SIZE, 0);
-      ctx.lineTo(c * SIZE, canvas.height);
-      ctx.stroke();
+      ctx.moveTo(c * SIZE + 0.5, 0);
+      ctx.lineTo(c * SIZE + 0.5, canvas.height);
     }
     for (let r = 1; r < ROWS; r += 1) {
-      ctx.beginPath();
-      ctx.moveTo(0, r * SIZE);
-      ctx.lineTo(canvas.width, r * SIZE);
-      ctx.stroke();
+      ctx.moveTo(0, r * SIZE + 0.5);
+      ctx.lineTo(canvas.width, r * SIZE + 0.5);
     }
+    ctx.stroke();
 
     for (let r = 0; r < ROWS; r += 1) {
+      const row = board[r];
       for (let c = 0; c < COLS; c += 1) {
-        if (board[r][c]) {
-          ctx.fillStyle = board[r][c];
+        if (row[c]) {
+          ctx.fillStyle = row[c];
           ctx.fillRect(c * SIZE + 1, r * SIZE + 1, SIZE - 2, SIZE - 2);
         }
       }
@@ -546,7 +604,6 @@ export function renderTetrioSprint(
 
     if (current && !gameOver) {
       const ghostY = getGhostY();
-      ctx.save();
       ctx.globalAlpha = 0.25;
       ctx.fillStyle = current.color;
       for (let r = 0; r < current.shape.length; r += 1) {
@@ -561,9 +618,8 @@ export function renderTetrioSprint(
           }
         }
       }
-      ctx.restore();
+      ctx.globalAlpha = 1;
 
-      ctx.fillStyle = current.color;
       for (let r = 0; r < current.shape.length; r += 1) {
         for (let c = 0; c < current.shape[r].length; c += 1) {
           if (current.shape[r][c]) {
@@ -578,20 +634,8 @@ export function renderTetrioSprint(
       }
     }
 
-    const elapsed = Math.max(1, (performance.now() - startTime) / 1000);
-    const pps = (pieceCount / elapsed).toFixed(2);
-    statsEl.textContent = won
-      ? `PASSED! Lines: ${lines}/${TARGET_LINES} | Score: ${score}`
-      : gameOver
-        ? 'TOP OUT! Press Retry to try again.'
-        : `Lines: ${lines}/${TARGET_LINES} | Score: ${score} | PPS: ${pps}`;
-    if (garbageEl) {
-      garbageEl.textContent = won
-        ? 'CLEARED!'
-        : gameOver
-          ? 'TOP OUT'
-          : `Garbage: ${garbageCountdown}s`;
-    }
+    updateHudText();
+    dirty = false;
   };
 
   const resetSprint = () => {
@@ -600,18 +644,71 @@ export function renderTetrioSprint(
     lines = 0;
     score = 0;
     pieceCount = 0;
+    timeLeft = SPRINT_TIME_LIMIT;
+    timeUp = false;
     garbageCountdown = GARBAGE_SECONDS;
     startTime = performance.now();
+    lastFrameTime = startTime;
+    gravityAcc = 0;
+    garbageAcc = 0;
+    lockAcc = 0;
+    lockResets = 0;
+    ppsAcc = 0;
     gameOver = false;
     won = false;
     nextDef = null;
     retryBtn.classList.add('hidden');
     spawn();
     draw();
-    scheduleDrop();
   };
 
-  const onKey = (e) => {
+  const isLeftHeld = () => keyHeld.left || ptrHeld.left;
+  const isRightHeld = () => keyHeld.right || ptrHeld.right;
+  const isDownHeld = () => keyHeld.down || ptrHeld.down;
+
+  const getHorizDir = () => {
+    const l = isLeftHeld();
+    const r = isRightHeld();
+    if (l && r) return lastHorizDir || -1;
+    if (l) return -1;
+    if (r) return 1;
+    return 0;
+  };
+
+  const pressHoriz = (store, dir) => {
+    const key = dir === -1 ? 'left' : 'right';
+    if (store[key]) return;
+    store[key] = true;
+    lastHorizDir = dir;
+    dasTimer = 0;
+    arrTimer = 0;
+    move(dir, 0);
+  };
+
+  const pressDown = (store) => {
+    if (store.down) return;
+    store.down = true;
+    softDropTimer = 0;
+    gravityAcc = 0;
+    move(0, 1);
+  };
+
+  const releaseAllInputs = () => {
+    keyHeld.left = false;
+    keyHeld.right = false;
+    keyHeld.down = false;
+    ptrHeld.left = false;
+    ptrHeld.right = false;
+    ptrHeld.down = false;
+  };
+
+  const releasePointer = () => {
+    ptrHeld.left = false;
+    ptrHeld.right = false;
+    ptrHeld.down = false;
+  };
+
+  const onKeyDown = (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const key = e.key.toLowerCase();
     const gameCodes = [
@@ -632,11 +729,17 @@ export function renderTetrioSprint(
       e.stopPropagation();
     }
 
-    if (e.code === 'ArrowLeft' || e.code === 'KeyA' || key === 'a') move(-1, 0);
-    else if (e.code === 'ArrowRight' || e.code === 'KeyD' || key === 'd') move(1, 0);
-    else if (e.code === 'ArrowDown' || e.code === 'KeyS' || key === 's') move(0, 1);
-    else if (e.code === 'KeyZ' || key === 'z') rotatePiece(-1);
-    else if (
+    if (e.repeat) return;
+
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA' || key === 'a') {
+      pressHoriz(keyHeld, -1);
+    } else if (e.code === 'ArrowRight' || e.code === 'KeyD' || key === 'd') {
+      pressHoriz(keyHeld, 1);
+    } else if (e.code === 'ArrowDown' || e.code === 'KeyS' || key === 's') {
+      pressDown(keyHeld);
+    } else if (e.code === 'KeyZ' || key === 'z') {
+      rotatePiece(-1);
+    } else if (
       e.code === 'KeyC' ||
       key === 'c' ||
       e.code === 'ArrowUp' ||
@@ -644,44 +747,176 @@ export function renderTetrioSprint(
       key === 'w'
     ) {
       rotatePiece(1);
-    } else if (e.code === 'Space') hardDrop();
+    } else if (e.code === 'Space') {
+      hardDrop();
+    }
   };
 
-  const bindBtn = (selector, handler) => {
+  const onKeyUp = (e) => {
+    const key = e.key.toLowerCase();
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA' || key === 'a') {
+      keyHeld.left = false;
+      if (keyHeld.right || ptrHeld.right) {
+        lastHorizDir = 1;
+        dasTimer = 0;
+        arrTimer = 0;
+      }
+    } else if (e.code === 'ArrowRight' || e.code === 'KeyD' || key === 'd') {
+      keyHeld.right = false;
+      if (keyHeld.left || ptrHeld.left) {
+        lastHorizDir = -1;
+        dasTimer = 0;
+        arrTimer = 0;
+      }
+    } else if (e.code === 'ArrowDown' || e.code === 'KeyS' || key === 's') {
+      keyHeld.down = false;
+    }
+  };
+
+  const bindInstantAction = (selector, handler) => {
     const btn = container.querySelector(selector);
-    btn.addEventListener('click', () => {
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
       btn.blur();
       handler();
     });
   };
 
-  window.addEventListener('keydown', onKey);
-  bindBtn('#tet-left', () => move(-1, 0));
-  bindBtn('#tet-right', () => move(1, 0));
-  bindBtn('#tet-down', () => move(0, 1));
-  bindBtn('#tet-rot-l', () => rotatePiece(-1));
-  bindBtn('#tet-rot-r', () => rotatePiece(1));
-  bindBtn('#tet-drop', hardDrop);
-  bindBtn('#tet-retry', resetSprint);
+  const bindHoldAction = (selector, onPress, onRelease) => {
+    const btn = container.querySelector(selector);
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      btn.blur();
+      onPress();
+    });
+    btn.addEventListener('pointerup', onRelease);
+    btn.addEventListener('pointerleave', onRelease);
+    btn.addEventListener('pointercancel', onRelease);
+  };
+
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', releaseAllInputs);
+  window.addEventListener('pointerup', releasePointer);
+  window.addEventListener('pointercancel', releasePointer);
+
+  bindHoldAction(
+    '#tet-left',
+    () => pressHoriz(ptrHeld, -1),
+    () => {
+      ptrHeld.left = false;
+    }
+  );
+  bindHoldAction(
+    '#tet-right',
+    () => pressHoriz(ptrHeld, 1),
+    () => {
+      ptrHeld.right = false;
+    }
+  );
+  bindHoldAction(
+    '#tet-down',
+    () => pressDown(ptrHeld),
+    () => {
+      ptrHeld.down = false;
+    }
+  );
+  bindInstantAction('#tet-rot-l', () => rotatePiece(-1));
+  bindInstantAction('#tet-rot-r', () => rotatePiece(1));
+  bindInstantAction('#tet-drop', hardDrop);
+  bindInstantAction('#tet-retry', resetSprint);
+
+  const frame = (now) => {
+    const dt = Math.min(50, Math.max(0, now - lastFrameTime));
+    lastFrameTime = now;
+
+    if (!gameOver && !won && current) {
+      const dir = getHorizDir();
+      if (dir !== 0) {
+        dasTimer += dt;
+        if (dasTimer >= DAS_MS) {
+          arrTimer += dt;
+          let steps = 0;
+          while (arrTimer >= ARR_MS && steps < 6) {
+            arrTimer -= ARR_MS;
+            steps += 1;
+            if (!move(dir, 0)) break;
+          }
+        }
+      }
+
+      if (isDownHeld()) {
+        softDropTimer += dt;
+        let dSteps = 0;
+        while (softDropTimer >= SOFT_DROP_MS && dSteps < 4) {
+          softDropTimer -= SOFT_DROP_MS;
+          dSteps += 1;
+          if (!move(0, 1)) break;
+        }
+      }
+
+      const grounded = collides(current.x, current.y + 1, current.shape);
+      if (grounded) {
+        lockAcc += dt;
+        if (lockAcc >= LOCK_DELAY_MS) {
+          lockPiece();
+        }
+      } else {
+        lockAcc = 0;
+        gravityAcc += dt;
+        const dropMs = getDropMs();
+        if (gravityAcc >= dropMs) {
+          gravityAcc %= dropMs;
+          move(0, 1);
+        }
+      }
+
+      garbageAcc += dt;
+      while (garbageAcc >= 1000 && !gameOver && !won) {
+        garbageAcc -= 1000;
+        timeLeft -= 1;
+        if (timeLeft <= 0) {
+          timeLeft = 0;
+          timeUp = true;
+          gameOver = true;
+          retryBtn.classList.remove('hidden');
+          audio.playLegLost();
+          dirty = true;
+          break;
+        }
+        garbageCountdown -= 1;
+        if (garbageCountdown <= 0) {
+          garbageCountdown = getGarbageInterval();
+          pushGarbageRow();
+        }
+        dirty = true;
+      }
+
+      ppsAcc += dt;
+      if (ppsAcc >= 250) {
+        ppsAcc = 0;
+        updateHudText();
+      }
+    }
+
+    if (dirty) {
+      draw();
+    }
+
+    rafId = window.requestAnimationFrame(frame);
+  };
 
   spawn();
   draw();
-  scheduleDrop();
-  garbageTimer = window.setInterval(() => {
-    if (gameOver || won) return;
-    garbageCountdown -= 1;
-    if (garbageCountdown <= 0) {
-      garbageCountdown = GARBAGE_SECONDS;
-      pushGarbageRow();
-    } else {
-      draw();
-    }
-  }, 1000);
+  rafId = window.requestAnimationFrame(frame);
 
   return () => {
-    window.removeEventListener('keydown', onKey);
-    if (dropTimeout !== null) window.clearTimeout(dropTimeout);
-    if (garbageTimer !== null) window.clearInterval(garbageTimer);
+    if (rafId !== null) window.cancelAnimationFrame(rafId);
     if (winCloseTimer !== null) window.clearTimeout(winCloseTimer);
+    window.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('keyup', onKeyUp);
+    window.removeEventListener('blur', releaseAllInputs);
+    window.removeEventListener('pointerup', releasePointer);
+    window.removeEventListener('pointercancel', releasePointer);
   };
 }

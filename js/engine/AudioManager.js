@@ -13,7 +13,7 @@ export class AudioManager {
   ensureContext() {
     if (this.muted) return null;
     try {
-      if (!this.ctx) {
+      if (!this.ctx || this.ctx.state === 'closed') {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return null;
         this.ctx = new AudioCtx();
@@ -41,19 +41,24 @@ export class AudioManager {
 
   playTone(freq, duration = 0.08, type = 'sine', volume = 0.08, delay = 0) {
     const ctx = this.ensureContext();
-    if (!ctx) return;
+    if (!ctx || !Number.isFinite(freq) || freq <= 0) return;
     try {
+      const dur = Math.max(0.025, duration);
       const now = ctx.currentTime + delay;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = type;
       osc.frequency.setValueAtTime(freq, now);
-      gain.gain.setValueAtTime(volume, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      gain.gain.setValueAtTime(Math.max(0.002, volume), now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
       osc.connect(gain);
       gain.connect(ctx.destination);
+      osc.onended = () => {
+        osc.disconnect();
+        gain.disconnect();
+      };
       osc.start(now);
-      osc.stop(now + duration + 0.01);
+      osc.stop(now + dur + 0.01);
     } catch {
       // Ignore audio errors when context is blocked.
     }
@@ -75,8 +80,9 @@ export class AudioManager {
 
   playChristmasNote(freq, duration = 0.28, volume = 0.075) {
     const ctx = this.ensureContext();
-    if (!ctx) return;
+    if (!ctx || !Number.isFinite(freq) || freq <= 0) return;
     try {
+      const dur = Math.max(0.05, duration);
       const now = ctx.currentTime;
       const osc1 = ctx.createOscillator();
       const osc2 = ctx.createOscillator();
@@ -87,23 +93,32 @@ export class AudioManager {
       osc1.frequency.setValueAtTime(freq, now);
       gain1.gain.setValueAtTime(0.001, now);
       gain1.gain.linearRampToValueAtTime(volume, now + 0.012);
-      gain1.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      gain1.gain.exponentialRampToValueAtTime(0.001, now + dur);
 
       osc2.type = 'sine';
       osc2.frequency.setValueAtTime(freq * 2, now);
       gain2.gain.setValueAtTime(0.001, now);
       gain2.gain.linearRampToValueAtTime(volume * 0.28, now + 0.01);
-      gain2.gain.exponentialRampToValueAtTime(0.001, now + duration * 0.72);
+      gain2.gain.exponentialRampToValueAtTime(0.001, now + dur * 0.72);
 
       osc1.connect(gain1);
       gain1.connect(ctx.destination);
       osc2.connect(gain2);
       gain2.connect(ctx.destination);
 
+      osc1.onended = () => {
+        osc1.disconnect();
+        gain1.disconnect();
+      };
+      osc2.onended = () => {
+        osc2.disconnect();
+        gain2.disconnect();
+      };
+
       osc1.start(now);
       osc2.start(now);
-      osc1.stop(now + duration + 0.02);
-      osc2.stop(now + duration + 0.02);
+      osc1.stop(now + dur + 0.02);
+      osc2.stop(now + dur + 0.02);
     } catch {
       // Ignore audio errors when context is blocked.
     }

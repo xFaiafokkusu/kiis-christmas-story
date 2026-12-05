@@ -72,6 +72,7 @@ export class SceneManager {
     this.antonioMisses = 0;
 
     this.rafId = null;
+    this.lastDrawTime = 0;
     this.startLoop();
     this.scheduleAntonioEvent(false);
   }
@@ -190,6 +191,7 @@ export class SceneManager {
       this.el.backdrop.style.opacity = '0';
     }
 
+    this.lastDrawTime = 0;
     this.renderHotspots();
   }
 
@@ -352,9 +354,22 @@ export class SceneManager {
 
   startLoop() {
     const ctx = this.el.canvas.getContext('2d');
-    const tick = (time) => {
-      this.renderer.draw(ctx, this.activeScene, this.state, time || 0);
+    const modalBackdrop = document.getElementById('modal-backdrop');
+    const disclaimerOverlay = document.getElementById('disclaimer-overlay');
+    const tick = (time = 0) => {
       this.rafId = window.requestAnimationFrame(tick);
+      if (
+        document.hidden ||
+        (modalBackdrop && !modalBackdrop.classList.contains('hidden')) ||
+        (disclaimerOverlay && !disclaimerOverlay.classList.contains('hidden'))
+      ) {
+        return;
+      }
+      if (time - this.lastDrawTime < 32) {
+        return;
+      }
+      this.lastDrawTime = time;
+      this.renderer.draw(ctx, this.activeScene, this.state, time);
     };
     this.rafId = window.requestAnimationFrame(tick);
   }

@@ -217,7 +217,7 @@ export class ModalsManager {
       this.toast('SPEEDRUN WORLD RECORD: 0.01s 100%!');
       window.setTimeout(() => {
         this.dialogue.showFirefoxGlitch(
-          'Wait—no, that’s just confetti CSS. Go clear 6 lines in TETR.IO like everyone else, champion.'
+          'Wait—no, that’s just confetti CSS. Go clear 15 lines in TETR.IO like everyone else, champion.'
         );
       }, 950);
     } else if (cheatId === 'patriot_mode') {

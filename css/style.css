@@ -342,13 +342,15 @@ body {
 
 @keyframes glitchFlicker {
   0%, 92%, 100% {
-    box-shadow: none;
+    opacity: 0.9;
   }
   94% {
-    box-shadow: -2px 0 10px rgba(34, 211, 238, 0.8), 2px 0 10px rgba(244, 114, 182, 0.8);
+    opacity: 1;
+    border-color: rgba(34, 211, 238, 0.95);
   }
   97% {
-    box-shadow: 2px 0 12px rgba(34, 211, 238, 0.6);
+    opacity: 0.75;
+    border-color: rgba(244, 114, 182, 0.95);
   }
 }
 
@@ -384,10 +386,10 @@ body {
 
 @keyframes hintPulse {
   0%, 100% {
-    box-shadow: 0 0 6px rgba(244, 201, 93, 0.25);
+    opacity: 0.84;
   }
   50% {
-    box-shadow: 0 0 16px rgba(244, 201, 93, 0.65);
+    opacity: 1;
   }
 }
 
@@ -754,8 +756,7 @@ body {
   position: absolute;
   inset: 0;
   z-index: 60;
-  background: rgba(5, 9, 20, 0.78);
-  backdrop-filter: blur(4px);
+  background: rgba(5, 9, 20, 0.86);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -954,6 +955,12 @@ body {
   align-items: flex-start;
   justify-content: center;
   flex-wrap: wrap;
+}
+
+.tetrio-layout button {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .tetrio-canvas {
@@ -1449,7 +1456,6 @@ body {
   justify-content: center;
   padding: 20px;
   background: radial-gradient(circle at top, rgba(30, 41, 59, 0.96), rgba(7, 11, 23, 0.98));
-  backdrop-filter: blur(6px);
 }
 
 .disclaimer-card {
@@ -1799,6 +1805,7 @@ body {
 .kiichubot-log {
   flex: 1 1 auto;
   overflow-y: auto;
+  contain: layout style;
   background: #1a1c24;
   border: 1px solid rgba(148, 163, 184, 0.22);
   border-radius: 8px;

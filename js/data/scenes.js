@@ -425,7 +425,7 @@ export const SCENES = {
         height: 46,
         getDialogueId: () => 'tetrio_cabinet_intro',
         faacInspect:
-          'FAAC: "Striker & Orlando only respect serious stack speed. Clear 6 full lines under rising garbage pressure to print a TETR.IO High-Score Pass!"',
+          'FAAC: "Striker & Orlando only respect serious stack speed. Clear 15 full lines in 90s under 1-hole rising garbage pressure to print a TETR.IO High-Score Pass!"',
       },
       {
         id: 'lounge_snack_table',

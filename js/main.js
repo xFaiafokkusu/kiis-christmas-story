@@ -729,27 +729,44 @@ function syncEggEmojiMode() {
   }
 }
 
-const state = new GameState({
-  initialScene: INITIAL_SCENE,
-  onChange: () => {
+let uiSyncQueued = false;
+let lastInventoryKey = '';
+let lastChannelsKey = '';
+
+function scheduleUiSync() {
+  if (uiSyncQueued) return;
+  uiSyncQueued = true;
+  queueMicrotask(() => {
+    uiSyncQueued = false;
     renderHud();
     renderInventory();
     renderChannels();
     checkSpeedrunProgress();
     syncEggEmojiMode();
-  },
+  });
+}
+
+const state = new GameState({
+  initialScene: INITIAL_SCENE,
+  onChange: scheduleUiSync,
   onTimeoutBan: () => {
     modalsManager?.openTimeoutBan();
   },
   onHardWipe: () => {
     leaveVc1(true);
     resetSpeedrunTracker();
-    syncEggEmojiMode();
+    lastInventoryKey = '';
+    lastChannelsKey = '';
     audio.stopBackroomsLoop();
     dialogueManager?.close();
     dialogueManager?.hideFaacInspect();
     dialogueManager?.hideFirefoxGlitch();
     sceneManager?.loadScene(INITIAL_SCENE);
+    renderHud();
+    renderInventory(true);
+    renderChannels(true);
+    syncVc1DockUI();
+    syncEggEmojiMode();
   },
 });
 
@@ -765,7 +782,11 @@ function renderHud() {
       : 'Moderation Strikes (0/3 deletes save!)';
 }
 
-function renderInventory() {
+function renderInventory(force = false) {
+  const key = `${state.inventory.join(',')}|${state.selectedItem || ''}|${state.equippedCosmetic || ''}|${sceneManager?.inspectMode ? 1 : 0}`;
+  if (!force && key === lastInventoryKey) return;
+  lastInventoryKey = key;
+
   els.inventorySlots.innerHTML = '';
 
   if (state.inventory.length === 0) {
@@ -818,18 +839,35 @@ function renderInventory() {
   }
 }
 
-function renderChannels() {
-  els.channelList.innerHTML = '';
+function renderChannels(force = false) {
   const visited = new Set(state.run.visitedScenes || [INITIAL_SCENE]);
-  for (const scene of Object.values(SCENES)) {
+  const sceneMeta = Object.values(SCENES).map((scene) => {
     const unlocked = typeof scene.isUnlocked === 'function' ? scene.isUnlocked(state) : true;
-    if ((scene.id === 'trapdoor_tunnel' || scene.id === 'backrooms') && !unlocked) {
-      continue;
-    }
     const discovered =
       visited.has(scene.id) ||
       scene.id === INITIAL_SCENE ||
       ((scene.id === 'admin_tower' || scene.id === 'mod_sanctuary') && unlocked);
+    return { scene, unlocked, discovered };
+  });
+
+  const channelsKey = [
+    state.currentScene,
+    sceneMeta.map((m) => `${m.scene.id}:${m.unlocked ? 1 : 0}:${m.discovered ? 1 : 0}`).join(','),
+    vc1Connected ? 1 : 0,
+    vc1Joining ? 1 : 0,
+    vc1ShownCount,
+    vc1PlayerMuted ? 1 : 0,
+    vc1PlayerDeafened ? 1 : 0,
+  ].join('|');
+
+  if (!force && channelsKey === lastChannelsKey) return;
+  lastChannelsKey = channelsKey;
+
+  els.channelList.innerHTML = '';
+  for (const { scene, unlocked, discovered } of sceneMeta) {
+    if ((scene.id === 'trapdoor_tunnel' || scene.id === 'backrooms') && !unlocked) {
+      continue;
+    }
     const accessible = unlocked && discovered;
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -1167,5 +1205,6 @@ window.addEventListener('vc1-next-song', () => {
     playVc1ChristmasPlaylist(vc1SongIndex + 1);
   }
 });
+window.addEventListener('pagehide', () => state.saveNow());
 
 state.notifyParent('kiis-game:ready', { scene: startScene });

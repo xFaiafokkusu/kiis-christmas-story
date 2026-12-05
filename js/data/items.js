@@ -158,7 +158,7 @@ export const ITEMS = {
     id: 'tetrio_pass',
     name: 'TETR.IO High-Score Pass',
     icon: '🧱',
-    description: 'Verified 6-line sprint ticket stamped by Striker & Orlando.',
+    description: 'Verified 15-line sprint ticket stamped by Striker & Orlando.',
   },
   master_override_usb: {
     id: 'master_override_usb',

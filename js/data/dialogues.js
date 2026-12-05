@@ -456,7 +456,7 @@ export const DIALOGUES = {
     text: (state) =>
       state.equippedCosmetic === 'maid_outfit'
         ? 'bossman: "Whoa, that Maid Outfit would definitely earn an S-tier react from Koyi back in text chat! Ready for some hard-mode League & community trivia?"'
-        : 'bossman: "I haven’t seen the overlays, Kiichan, but the Minecraft server audio logs caught weird traffic passing through the Mod Sanctuary gates. Answer my 6-question timed trivia or clear 6 lines in TETR.IO to get past Striker & Orlando!"',
+        : 'bossman: "I haven’t seen the overlays, Kiichan, but the Minecraft server audio logs caught weird traffic passing through the Mod Sanctuary gates. Answer my 6-question timed trivia or clear 15 lines in TETR.IO to get past Striker & Orlando!"',
     choices: [
       {
         text: 'Play Voice Lounge Trivia Quiz',
@@ -482,7 +482,7 @@ export const DIALOGUES = {
   tetrio_cabinet_intro: {
     speaker: 'TETR.IO Arcade',
     portrait: '🧱',
-    text: 'The high-score board flashes crimson: "PROVE YOUR APM: Clear 6 FULL LINES under rising garbage pressure to print a Striker & Orlando Sanctuary Gate Pass!"',
+    text: 'The high-score board flashes crimson: "PROVE YOUR APM: Clear 15 FULL LINES in 90s under 1-hole rising garbage pressure to print a Striker & Orlando Sanctuary Gate Pass!"',
     choices: [
       {
         text: 'Start TETR.IO Sprint',
@@ -517,7 +517,7 @@ export const DIALOGUES = {
       if (state.equippedCosmetic === 'maid_outfit') {
         return 'Striker: "Wait—is that a Maid Outfit?! Almost worthy of a server slander cameo..." Orlando: "Look, I’m here between managing Raeka and yapping in Kii’s chat, and we still need a TETR.IO Pass, Mystery Disguise, or Legacy Admin Pass!"';
       }
-      return 'Striker: "Hold it right there. Nobody enters #mod-sanctuary without proving their APM." Orlando: "Even as a frequent chatter, rules are rules—clear that tough 6-line TETR.IO sprint or show us a proper pass!"';
+      return 'Striker: "Hold it right there. Nobody enters #mod-sanctuary without proving their APM." Orlando: "Even as a frequent chatter, rules are rules—clear that tough 15-line TETR.IO sprint or show us a proper pass!"';
     },
     choices: [
       {
@@ -561,7 +561,7 @@ export const DIALOGUES = {
   gate_open_tetrio: {
     speaker: 'Striker & Orlando',
     portrait: '🧱',
-    text: 'Striker: "6 lines under garbage pressure?! Okay, THAT’S going in the next server slander highlight reel." Orlando steps aside—#mod-sanctuary is open!',
+    text: 'Striker: "15 lines under 1-hole garbage pressure?! Okay, THAT’S going in the next server slander highlight reel." Orlando steps aside—#mod-sanctuary is open!',
     setFlags: { sanctuaryGateOpen: true },
     gotoScene: 'mod_sanctuary',
   },
@@ -1357,7 +1357,7 @@ export const DIALOGUES = {
         next: 'faac_navi_current_hint',
       },
       {
-        text: 'Explain #crafting-bench, #kiichu-bot & VC1',
+        text: 'Explain #crafting-bench & #kiichu-bot',
         next: 'faac_ui_tools_help',
       },
       {
@@ -1370,7 +1370,7 @@ export const DIALOGUES = {
   faac_ui_tour_1: {
     speaker: 'FAAC (1/3 — Left Sidebar)',
     portrait: '🧚',
-    text: 'On the far left is your Discord Sidebar! Top section lists unlocked room CHANNELS (locked ones have 🔒, and unexplored exits show #??? until you walk through room exit signs!). Below that under TOOLS & BOTS live #crafting-bench, #kiichu-bot, and VOICE CHANNELS (🔊 VC1).',
+    text: 'On the far left is your Discord Sidebar! Top section lists unlocked room CHANNELS (locked ones have 🔒, and unexplored exits show #??? until you walk through room exit signs!). Below that under TOOLS & BOTS live #crafting-bench and #kiichu-bot.',,
     next: 'faac_ui_tour_2',
   },
 
@@ -1390,7 +1390,7 @@ export const DIALOGUES = {
   faac_ui_tools_help: {
     speaker: 'FAAC (Tools & Discord Features)',
     portrait: '🧚',
-    text: '🛠️ #crafting-bench combines Bag items into fixes, gifts, and passes. 🤖 #kiichu-bot lets you type commands like !tasks (active quest steps), !profile (100% tracker & stats), !dailies, !collection, !codes, !claim, or !reset. 🔊 VC1 is empty until you join—then Labidabidabi 1–8 play Christmas carols automatically (or unmute at the bottom to play notes 1–9 yourself!).',
+    text: '🛠️ #crafting-bench combines Bag items into fixes, gifts, and passes. 🤖 #kiichu-bot lets you type commands like !tasks (active quest steps), !profile (100% tracker & stats), !dailies, !collection, !codes, !claim, or !reset.',
     choices: [
       {
         text: 'Back to FAAC menu',

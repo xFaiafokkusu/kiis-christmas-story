@@ -24,6 +24,9 @@ export class SceneRenderer {
       speed: 0.45 + Math.random() * 0.85,
       drift: (Math.random() - 0.5) * 0.4,
     }));
+    this._hubSkyGrad = null;
+    this._studioBgGrad = null;
+    this._kiiHairGrad = null;
   }
 
   pxBounds(sceneId, id, fallback, state) {
@@ -85,11 +88,14 @@ export class SceneRenderer {
   }
 
   drawDiscordHub(ctx, w, h, state, time) {
-    const sky = ctx.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, '#0a1026');
-    sky.addColorStop(0.65, '#19274b');
-    sky.addColorStop(1, '#26385e');
-    ctx.fillStyle = sky;
+    if (!this._hubSkyGrad) {
+      const sky = ctx.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, '#0a1026');
+      sky.addColorStop(0.65, '#19274b');
+      sky.addColorStop(1, '#26385e');
+      this._hubSkyGrad = sky;
+    }
+    ctx.fillStyle = this._hubSkyGrad;
     ctx.fillRect(0, 0, w, h);
 
     // Floating emote lanterns
@@ -501,10 +507,13 @@ export class SceneRenderer {
   }
 
   drawStudioLocker(ctx, w, h, state, time) {
-    const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, '#1e1310');
-    bg.addColorStop(1, '#362018');
-    ctx.fillStyle = bg;
+    if (!this._studioBgGrad) {
+      const bg = ctx.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, '#1e1310');
+      bg.addColorStop(1, '#362018');
+      this._studioBgGrad = bg;
+    }
+    ctx.fillStyle = this._studioBgGrad;
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#291711';
     ctx.fillRect(0, 404, w, 136);
@@ -968,10 +977,16 @@ export class SceneRenderer {
     ctx.fill();
 
     // 2. Boxy pink-to-purple back hair block behind head & shoulders
-    const hairGrad = ctx.createLinearGradient(cx, cy - 58, cx, cy + 26);
-    hairGrad.addColorStop(0, '#e85a77');
-    hairGrad.addColorStop(0.6, '#c026d3');
-    hairGrad.addColorStop(1, '#6d28d9');
+    let hairGrad = this._kiiHairGrad;
+    if (!hairGrad || cx !== 110 || cy !== 325) {
+      hairGrad = ctx.createLinearGradient(cx, cy - 58, cx, cy + 26);
+      hairGrad.addColorStop(0, '#e85a77');
+      hairGrad.addColorStop(0.6, '#c026d3');
+      hairGrad.addColorStop(1, '#6d28d9');
+      if (cx === 110 && cy === 325) {
+        this._kiiHairGrad = hairGrad;
+      }
+    }
     ctx.fillStyle = hairGrad;
     ctx.beginPath();
     ctx.roundRect(cx - 28, cy - 50, 56, 74, 14);
@@ -1218,6 +1233,7 @@ export class SceneRenderer {
 
   drawSnow(ctx, w, h, alpha) {
     ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+    ctx.beginPath();
     for (const f of this.snowflakes) {
       f.y += f.speed;
       f.x += f.drift;
@@ -1228,9 +1244,9 @@ export class SceneRenderer {
       if (f.x < 0) f.x = w;
       if (f.x > w) f.x = 0;
 
-      ctx.beginPath();
+      ctx.moveTo(f.x + f.r, f.y);
       ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-      ctx.fill();
     }
+    ctx.fill();
   }
 }
