@@ -34,7 +34,6 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
           '!pull 1',
           '!leaderboard',
           '!banner',
-          '!eggs',
           '!cheats',
         ]
           .map(
@@ -120,113 +119,10 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
       <div><code>!banner [1,2,etc.]</code> — View the current holiday banners!</div>
       <div><code>!linktwitch</code> — Check Twitch integration status.</div>
       <div><code>!claim [Code]</code> — Redeem a special secret or community meme code!</div>
-      <div><code>!eggs</code> / <code>!dm [Seed|Henry|bacon]</code> — Server Easter Egg hunt hints!</div>
       <div><code>!cheats</code> — Access totally legitimate, 100% helpful "cheats".</div>
       <div><code>!reset</code> — Wipe all save data and restart fresh from Loop 1.</div>
       `
     );
-  };
-
-  const showEggLoopStep = (target) => {
-    if (state.getFlag('eggHuntDeleted')) {
-      pushBotEmbed(
-        '💻 Firefox Deleted The Egg Button',
-        '<div>🥚 Are you happy now? Every emoji is an egg and there are STILL no real eggs hidden on the server.</div>'
-      );
-      return;
-    }
-
-    const hops = (state.getFlag('eggHuntLoops') || 0) + 1;
-    state.setFlag('eggHuntLoops', hops);
-
-    const steps = {
-      bacon: {
-        title: 'bacon 🍣 — Easter Egg Tip',
-        color: '#22c55e',
-        msg: 'Fun fact if you DM Seed he will give you hints of locations of eggs we have hidden all over the server 😅',
-        btnText: 'DM Seed for egg hints',
-        next: 'seed',
-      },
-      seed: {
-        title: 'Forwarded DM from Seed 🛡️',
-        color: '#16a34a',
-        msg: 'Ah yes, you have done well reaching this far. If you managed to message me, it means you have fallen victim to the classic blunder of misinformation. You must retrace your steps and inquire upon the original source of information (i.e. ask Henry for hints.) Good luck on your ventures.',
-        btnText: 'DM Henry for egg hints',
-        next: 'henry',
-      },
-      henry: {
-        title: 'DM from Henry 💼',
-        color: '#dc2626',
-        msg: 'Ah yes, you have done well reaching this far. If you managed to message me, it means you have fallen victim to the classic blunder of misinformation. You must retrace your steps and inquire upon the original source of information. (i.e ask bacon for hints.) Good luck on your ventures.',
-        btnText: 'Ask bacon for egg hints',
-        next: 'bacon',
-      },
-    };
-
-    const s = steps[target] || steps.bacon;
-    const cycles = Math.floor(hops / 3);
-    if (cycles >= 7) {
-      state.setFlag('eggHuntBlocked', true);
-    }
-    const isBlocked = Boolean(state.getFlag('eggHuntBlocked'));
-
-    let metaNote = '';
-    if (cycles >= 7 && hops % 3 === 0) {
-      metaNote = `<div class="kb-muted" style="color:#f43f5e;margin-top:4px;">💻 Firefox: "WAIT A SECOND. ${cycles} full loops?! Are you mental?! That’s it—I’m graying out the button!"</div>`;
-      modals?.dialogue?.showFirefoxGlitch?.(
-        `Firefox: "WAIT A SECOND. ${cycles} full loops?! Are you mental?! That’s it—I’m graying out the button. You are cut off!"`,
-        11000
-      );
-    } else if (hops >= 6 && hops % 3 === 0) {
-      metaNote = `<div class="kb-muted" style="color:#22d3ee;margin-top:4px;">💻 Firefox: "You’ve looped Bacon → Seed → Henry ${cycles} full times. Spoiler: there is STILL no real answer!"</div>`;
-    }
-
-    pushBotEmbed(
-      s.title,
-      `
-      <div style="border-left:3px solid ${s.color};padding-left:8px;">${s.msg}</div>
-      ${metaNote}
-      <div style="margin-top:6px;">
-        <button type="button" class="btn-secondary kb-egg-next${isBlocked ? ' choice-btn-blocked' : ''}" ${isBlocked ? 'aria-disabled="true"' : ''} data-next="${s.next}">${s.btnText}</button>
-      </div>
-      `
-    );
-    if (hops >= 6 && hops % 3 === 0) {
-      toast(`Loop #${cycles}! Still no real Easter Egg answer!`);
-    }
-    const btn = logEl.lastElementChild?.querySelector('.kb-egg-next');
-    btn?.addEventListener('click', () => {
-      if (state.getFlag('eggHuntBlocked')) {
-        audio.playFirefoxGlitch();
-        const clicks = (state.getFlag('eggHuntStubbornClicks') || 0) + 1;
-        state.setFlag('eggHuntStubbornClicks', clicks);
-        btn.classList.remove('choice-shake');
-        void btn.offsetWidth;
-        btn.classList.add('choice-shake');
-        if (clicks === 1) {
-          pushBotEmbed('💻 Firefox', '<div>Hey! I grayed that button out for a reason! Stop clicking it!</div>');
-        } else if (clicks === 2) {
-          pushBotEmbed('💻 Firefox', '<div>Bro, it is LITERALLY grayed out. Click it again and I delete the button!</div>');
-        } else {
-          state.setFlag('eggHuntDeleted', true);
-          state.setFlag('eggEmojiMode', true);
-          btn.remove();
-          toast('🥚 EGG MODE ACTIVATED: Every emoji is now an egg!');
-          pushBotEmbed(
-            '💻 Firefox',
-            '<div>FINE. Button DELETED. Are you happy now?! Every single emoji in the game is an egg now. 🥚</div>'
-          );
-          modals?.dialogue?.showFirefoxGlitch?.(
-            'Firefox: "FINE. Button DELETED. Are you happy now?! Every single emoji in the game is an egg now. 🥚"',
-            12000
-          );
-        }
-        return;
-      }
-      audio.playClick();
-      pushUserMsg(`!dm ${btn.dataset.next}`);
-      showEggLoopStep(btn.dataset.next);
-    });
   };
 
   const runCommand = (rawInput) => {
@@ -513,29 +409,15 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
         pushBotEmbed('Code: FILIPINO', '<div>🇵🇭 "✅✅✅🦅🇵🇭 Confirmed by sir Grass (100% real lore)!"</div>');
       } else if (code === 'ANTONIO') {
         pushBotEmbed('Code: ANTONIO', '<div>🐜 ANTonio salutes you with all six legs from under Kiichan’s desk!</div>');
-      } else if (code === 'EGGS' || code === 'BACON') {
-        showEggLoopStep('bacon');
+      } else if (code === 'EGGS' || code === 'EGG' || code === 'BACON') {
+        pushBotEmbed(
+          'bacon 🍣 — 11:30 PM',
+          '<div style="border-left:3px solid #22c55e;padding-left:8px;">Fun fact if you DM Seed he will give you hints of locations of eggs we have hidden all over the server 😅</div>'
+        );
       } else if (code === '1234' || code === '1998') {
         pushBotEmbed('Nice Try!', '<div>💻 Firefox: "Wrong box, hacker! Admin codes go in the actual hatch terminal, not Discord bot chat."</div>');
       } else {
         pushBotEmbed('Invalid Code', `<div>❌ Code <code>${escapeHtml(code)}</code> expired sometime before real-life events.</div>`);
-      }
-      return;
-    }
-
-    if (cmd === '!eggs' || cmd === '!egg') {
-      showEggLoopStep('bacon');
-      return;
-    }
-
-    if (cmd === '!dm') {
-      if (arg1 === 'seed' || arg1 === 'henry' || arg1 === 'bacon') {
-        showEggLoopStep(arg1);
-      } else {
-        pushBotEmbed(
-          'Usage: !dm [Seed | Henry | bacon]',
-          '<div>Try <code>!dm Seed</code>, <code>!dm Henry</code>, or <code>!dm bacon</code> for Easter Egg hunt hints!</div>'
-        );
       }
       return;
     }
