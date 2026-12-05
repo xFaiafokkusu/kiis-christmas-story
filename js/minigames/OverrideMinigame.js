@@ -5,8 +5,8 @@
 export function renderServerOverride(container, { state, audio, toast, closeModal, refreshScene }) {
   const cfg = state.run?.layout?.overrideConfig || {
     targets: [72, 48, 86],
-    requiredSigners: ['grasshiro', 'bossman', 'Miya'],
-    candidateSigners: ['grasshiro', 'bossman', 'Miya', 'Raeka', 'Orlando'],
+    requiredSigners: ['Timeless', 'bossman', 'Miya'],
+    candidateSigners: ['Timeless', 'bossman', 'Miya', 'Raeka', 'Orlando'],
   };
   const targets = cfg.targets;
   const requiredSet = new Set(cfg.requiredSigners);
@@ -20,7 +20,7 @@ export function renderServerOverride(container, { state, audio, toast, closeModa
     <div class="minigame-wrap">
       <div class="panel-card">
         <strong>Phase 1 — Signal Triangulation</strong>
-        <span style="color:#94a3b8;">Align all 3 channel phases within ±5° (#general: ${targets[0]}°, #voice-lounge: ${targets[1]}°, #mod-sanctuary: ${targets[2]}°).</span>
+        <span style="color:#94a3b8;">Align all 3 channel phases within ±2° (#general: ${targets[0]}°, #voice-lounge: ${targets[1]}°, #mod-sanctuary: ${targets[2]}°).</span>
         <label>#general (<span id="ov-v0">50</span>°): <input id="ov-s0" type="range" min="0" max="100" value="50" style="width:100%" /></label>
         <label>#voice-lounge (<span id="ov-v1">50</span>°): <input id="ov-s1" type="range" min="0" max="100" value="50" style="width:100%" /></label>
         <label>#mod-sanctuary (<span id="ov-v2">50</span>°): <input id="ov-s2" type="range" min="0" max="100" value="50" style="width:100%" /></label>
@@ -74,7 +74,7 @@ export function renderServerOverride(container, { state, audio, toast, closeModa
 
   const statusEl = container.querySelector('#ov-status');
   container.querySelector('#ov-execute').addEventListener('click', () => {
-    const p1 = sliders.every((val, i) => Math.abs(val - targets[i]) <= 5);
+    const p1 = sliders.every((val, i) => Math.abs(val - targets[i]) <= 2);
     const activeSigners = Object.keys(nodes).filter((k) => nodes[k]);
     const p2 =
       activeSigners.length === requiredSet.size &&
@@ -84,21 +84,24 @@ export function renderServerOverride(container, { state, audio, toast, closeModa
 
     if (!p1) {
       audio.playLegLost();
-      statusEl.textContent = `Phase 1 failed: Align waveforms within ±5° of ${targets[0]}°, ${targets[1]}°, ${targets[2]}°.`;
+      statusEl.textContent = `Phase 1 failed (-1 Leg 🦵): Align waveforms within ±2° of ${targets[0]}°, ${targets[1]}°, ${targets[2]}°.`;
       statusEl.style.color = '#fda4af';
+      if (state.loseLeg()) closeModal();
       return;
     }
     if (!p2) {
       audio.playLegLost();
-      statusEl.textContent = `Phase 2 failed: Enable ONLY ${cfg.requiredSigners.join(', ')}.`;
+      statusEl.textContent = `Phase 2 failed (-1 Leg 🦵): Enable ONLY ${cfg.requiredSigners.join(', ')}.`;
       statusEl.style.color = '#fda4af';
+      if (state.loseLeg()) closeModal();
       return;
     }
     if (!p3) {
       audio.playLegLost();
       statusEl.textContent =
-        'Phase 3 failed: Mount Master Override USB Key and enter the valid FAAC Legacy Token.';
+        'Phase 3 failed (-1 Leg 🦵): Mount Master Override USB Key and enter the valid FAAC Legacy Token.';
       statusEl.style.color = '#fda4af';
+      if (state.loseLeg()) closeModal();
       return;
     }
 
@@ -187,8 +190,9 @@ export function renderKeypadModal(
       cfg.onUnlock(isSequenceBreak);
     } else {
       audio.playLegLost();
-      msgEl.textContent = 'INVALID PASSCODE. Access denied.';
+      msgEl.textContent = 'INVALID PASSCODE! Security strike (-1 Leg 🦵)!';
       msgEl.style.color = '#fda4af';
+      if (state.loseLeg()) closeModal();
     }
   };
 

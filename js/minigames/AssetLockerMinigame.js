@@ -21,7 +21,8 @@ const FILE_POOL = [
 
   { name: 'orlando_stream_log.txt', tag: '[LORE]', target: 'Lore Logs' },
   { name: 'kasako_friend_notes.md', tag: '[LORE]', target: 'Lore Logs' },
-  { name: 'grasshiro_mod_history.txt', tag: '[LORE]', target: 'Lore Logs' },
+  { name: 'timeless_helper_guide.txt', tag: '[LORE]', target: 'Lore Logs' },
+  { name: 'finding_aneno_beach_ep.txt', tag: '[LORE]', target: 'Lore Logs' },
   { name: 'fox_god_mythos.md', tag: '[LORE]', target: 'Lore Logs' },
   { name: 'miya_sanctuary_index.txt', tag: '[LORE]', target: 'Lore Logs' },
   { name: 'bossman_mc_changelog.md', tag: '[LORE]', target: 'Lore Logs' },
@@ -32,17 +33,15 @@ export function renderAssetLockerMinigame(
   { state, audio, toast, closeModal, refreshScene, onComplete }
 ) {
   const loop = state.loopCount || 1;
-  const dealCount = Math.min(8, 5 + loop);
+  const dealCount = Math.min(11, 7 + loop);
 
   const buildBatch = () => {
     const batch = shuffle(FILE_POOL)
       .slice(0, dealCount)
       .map((f) => ({ ...f }));
-    if (loop >= 2) {
-      const corruptIndices = shuffle(batch.map((_, i) => i)).slice(0, 2);
-      for (const ci of corruptIndices) {
-        batch[ci].tag = '[CORRUPT TAG — Check file extension!]';
-      }
+    const corruptIndices = shuffle(batch.map((_, i) => i)).slice(0, 3);
+    for (const ci of corruptIndices) {
+      batch[ci].tag = '[CORRUPT TAG — Check file extension!]';
     }
     return batch;
   };
@@ -55,7 +54,7 @@ export function renderAssetLockerMinigame(
   ]);
 
   let idx = 0;
-  let timeLeft = 38;
+  let timeLeft = 26;
   let timerId = null;
 
   container.innerHTML = `
@@ -121,7 +120,9 @@ export function renderAssetLockerMinigame(
         showCurrent();
       } else {
         audio.playLegLost();
-        statusEl.textContent = 'Wrong folder! Check the tag or file extension (.png/.webp/.txt).';
+        timeLeft = Math.max(1, timeLeft - 3);
+        timerEl.textContent = `Time: ${timeLeft}s`;
+        statusEl.textContent = 'Wrong folder (-3s)! Check the extension (.png/.webp/.txt/.md).';
         statusEl.style.color = '#fda4af';
       }
     });
@@ -131,7 +132,7 @@ export function renderAssetLockerMinigame(
     timeLeft -= 1;
     timerEl.textContent = `Time: ${timeLeft}s`;
     if (timeLeft <= 0) {
-      timeLeft = 38;
+      timeLeft = 26;
       idx = 0;
       files = buildBatch();
       audio.playLegLost();

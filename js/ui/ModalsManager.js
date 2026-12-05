@@ -27,6 +27,7 @@ import {
   renderWrapPresents,
 } from '../minigames/TaskMinigamesParty.js';
 import { renderTetrioSprint, renderVoiceTrivia } from '../minigames/VoiceLoungeMinigames.js';
+import { renderKiichuBot } from './KiichuBot.js';
 
 const SPECIAL_THANKS = [
   {
@@ -39,7 +40,7 @@ const SPECIAL_THANKS = [
   },
   {
     name: 'Community Cast & Lorekeepers',
-    role: 'Firefox, FAAC, Orlando, nibarder, Miya, Raeka, aneno, grasshiro, bossman, gava, Striker, Vanity, sans, kasako, BQ, sir Grass, Gustavo & ANTonio 🐜',
+    role: 'Firefox, FAAC, Orlando, nibarder, Miya, Raeka, aneno, Timeless, bossman, Koyi, Striker, sans, kasako, BQ, sir Grass, Gustavo & ANTonio 🐜',
   },
   {
     name: 'You, the Player',
@@ -49,7 +50,7 @@ const SPECIAL_THANKS = [
 
 /**
  * Coordinates all modal overlays: Crafting Bench, Firefox's Memory Journal,
- * Community Shops, Minigames, Code Keypads, Timeout Bans, and Timeline Endings.
+ * Community Shops, KiichuBot, Minigames, Code Keypads, Permadeath Bans, and Endings.
  */
 export class ModalsManager {
   constructor({ state, audio, dialogue, elements, loadScene, refreshScene, toast }) {
@@ -61,6 +62,7 @@ export class ModalsManager {
     this.refreshScene = refreshScene;
     this.toast = toast;
     this.cleanupFn = null;
+    this.locked = false;
 
     this.el.closeBtn.addEventListener('click', () => this.close());
     this.el.backdrop.addEventListener('click', (e) => {
@@ -68,8 +70,10 @@ export class ModalsManager {
     });
   }
 
-  open(title, renderFn) {
+  open(title, renderFn, { locked = false } = {}) {
     this.runCleanup();
+    this.locked = Boolean(locked);
+    this.el.closeBtn.classList.toggle('hidden', this.locked);
     this.el.title.textContent = title;
     this.el.body.innerHTML = '';
     this.el.backdrop.classList.remove('hidden');
@@ -79,7 +83,10 @@ export class ModalsManager {
     }
   }
 
-  close() {
+  close(force = false) {
+    if (this.locked && !force) return;
+    this.locked = false;
+    this.el.closeBtn.classList.remove('hidden');
     this.runCleanup();
     this.el.backdrop.classList.add('hidden');
     this.el.body.innerHTML = '';
@@ -183,7 +190,7 @@ export class ModalsManager {
         tasks.push({
           done: Boolean(this.state.getFlag('sanctuaryGateOpen')),
           label:
-            'Enter #mod-sanctuary (clear Archive Task + Voice Lounge Trivia, or use a TETR.IO / Admin / Disguise pass).',
+            'Enter #mod-sanctuary (clear Archive Task + Voice Trivia, or clear 6-line TETR.IO / use an Admin / Disguise pass).',
         });
       }
     }
@@ -237,7 +244,7 @@ export class ModalsManager {
       facts.push('The #stream-studio Mod Bot Firewall packets have been rerouted.');
     }
     if (this.state.getFlag('sanctuaryGateOpen')) {
-      facts.push('Striker & Vanity let you into #mod-sanctuary.');
+      facts.push('Striker & Orlando let you into #mod-sanctuary.');
     }
     if (this.state.getFlag('miyaGiftClaimed')) {
       facts.push(
@@ -259,14 +266,71 @@ export class ModalsManager {
     return facts;
   }
 
-  openJournal() {
+  openKiichuBot() {
+    this.open('#kiichu-bot — KiichuGacha APP', (body) => {
+      renderKiichuBot(body, {
+        state: this.state,
+        audio: this.audio,
+        toast: this.toast,
+        modals: this,
+        triggerCheat: (cheatId) => this.triggerHumorousCheat(cheatId),
+      });
+    });
+  }
+
+  triggerHumorousCheat(cheatId) {
+    this.audio.playFirefoxGlitch();
+    if (cheatId === 'infinite_dust') {
+      this.toast('CHEAT ACTIVATED: +999,999 ✨ Stardust!');
+      window.setTimeout(() => {
+        this.audio.playLegLost();
+        this.dialogue.showFirefoxGlitch(
+          'UPDATE: The In-Game Raccoon Tax Service audited your "+999,999 ✨" cheat and taxed 100.000% of it. Enjoy your original balance!'
+        );
+      }, 950);
+    } else if (cheatId === 'antonio_legs') {
+      this.toast('CHEAT ACTIVATED: ANTonio 6/3 Legs Mode! 🐜');
+      window.setTimeout(() => {
+        this.audio.playLegLost();
+        this.dialogue.showFirefoxGlitch(
+          'Seed’s Automod confiscated the 3 spare ant legs for failing the human verification check. Nice try though!'
+        );
+      }, 950);
+    } else if (cheatId === 'instant_100') {
+      this.audio.playSuccess();
+      this.toast('SPEEDRUN WORLD RECORD: 0.01s 100%!');
+      window.setTimeout(() => {
+        this.dialogue.showFirefoxGlitch(
+          'Wait—no, that’s just confetti CSS. Go clear 6 lines in TETR.IO like everyone else, champion.'
+        );
+      }, 950);
+    } else if (cheatId === 'patriot_mode') {
+      const stage = document.getElementById('game-stage');
+      stage?.classList.add('patriot-mode');
+      this.toast('SIRGRASS MODE: Verified Filipino Color Boost! 🇵🇭');
+      this.dialogue.showFirefoxGlitch(
+        '100% REAL FACT: Star clips = islands, dress star = sun, blue eye = top stripe, red hair = bottom stripe! ✅✅✅🦅🇵🇭'
+      );
+      window.setTimeout(() => stage?.classList.remove('patriot-mode'), 5000);
+    } else if (cheatId === 'upside_down') {
+      const viewport = document.getElementById('scene-viewport');
+      viewport?.classList.add('upside-down-gag');
+      this.toast('CHEAT ACTIVATED: Australia Server Mirror! 🙃');
+      this.dialogue.showFirefoxGlitch(
+        'Whoa—Henry inverted the OBS camera scene! Fixing it in 4 seconds before Kiichan gets dizzy...'
+      );
+      window.setTimeout(() => viewport?.classList.remove('upside-down-gag'), 4000);
+    }
+  }
+
+  openJournal(initialTab = 'tasks') {
     const isMetaRevealed =
       this.state.loopCount > 1 || this.state.meta.endingsUnlocked.length > 0;
 
     this.open(
       isMetaRevealed ? "Firefox's Memory Journal" : 'Investigation Journal',
       (body) => {
-        let activeTab = 'tasks';
+        let activeTab = initialTab;
 
         const render = () => {
           const stats = this.state.getCompletionStats();
@@ -351,7 +415,7 @@ export class ModalsManager {
               </div>
               <div class="panel-card">
                 <strong>Known Meta-Codes & Carryover Items</strong>
-                <div>Codes: ${this.state.meta.knownCodes.length ? this.state.meta.knownCodes.map((c) => `<code>${c}</code>`).join(', ') : '<span style="color:#94a3b8;">None yet — talk to grasshiro or finish a loop!</span>'}</div>
+                <div>Codes: ${this.state.meta.knownCodes.length ? this.state.meta.knownCodes.map((c) => `<code>${c}</code>`).join(', ') : '<span style="color:#94a3b8;">None yet — finish a loop or explore deeper!</span>'}</div>
                 <div>Carryover Relics: ${this.state.meta.carryoverItems.length ? this.state.meta.carryoverItems.map((id) => `${ITEMS[id]?.icon || ''} ${ITEMS[id]?.name || id}`).join(', ') : '<span style="color:#94a3b8;">Unlocks after Ending A / B</span>'}</div>
               </div>
             `;
@@ -368,14 +432,13 @@ export class ModalsManager {
                 </div>
               </div>
               <div class="panel-card">
-                <strong>Firefox Timeline Tools</strong>
-                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;">
-                  ${
-                    this.state.loopCount >= 2
-                      ? `<button id="ff-heal-legs" type="button" class="btn-secondary">Meta-Cheat: Restore 3 Legs</button>
-                         <button id="ff-bonus-dust" type="button" class="btn-secondary">Meta-Cheat: +20 Stardust</button>`
-                      : '<span style="color:#94a3b8;">Firefox meta-cheats unlock starting in Loop 2!</span>'
-                  }
+                <strong>Firefox’s "100% Helpful" Satirical Cheats</strong>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">
+                  <button type="button" class="btn-secondary ff-gag-cheat" data-cheat="infinite_dust">💰 Infinite Stardust</button>
+                  <button type="button" class="btn-secondary ff-gag-cheat" data-cheat="antonio_legs">🐜 6-Leg God Mode</button>
+                  <button type="button" class="btn-secondary ff-gag-cheat" data-cheat="instant_100">🏆 Instant 100%</button>
+                  <button type="button" class="btn-secondary ff-gag-cheat" data-cheat="patriot_mode">🇵🇭 Pinoy Flag Boost</button>
+                  <button type="button" class="btn-secondary ff-gag-cheat" data-cheat="upside_down">🙃 Flip Screen</button>
                   <button id="ff-hard-wipe" type="button" class="btn-danger">Hard Wipe All Timelines</button>
                 </div>
               </div>
@@ -391,16 +454,10 @@ export class ModalsManager {
             });
           });
 
-          body.querySelector('#ff-heal-legs')?.addEventListener('click', () => {
-            this.state.restoreLegs(3);
-            this.audio.playFirefoxGlitch();
-            this.toast('Firefox restored your 3 Legs!');
-          });
-
-          body.querySelector('#ff-bonus-dust')?.addEventListener('click', () => {
-            this.state.addStardust(20);
-            this.audio.playFirefoxGlitch();
-            this.toast('Firefox injected +20 Stardust!');
+          body.querySelectorAll('.ff-gag-cheat').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              this.triggerHumorousCheat(btn.dataset.cheat);
+            });
           });
 
           body.querySelector('#ff-hard-wipe')?.addEventListener('click', () => {
@@ -496,7 +553,7 @@ export class ModalsManager {
             if (offer.learnCode) this.state.learnCode(offer.learnCode);
             if (offer.hintText) {
               this.close();
-              this.dialogue.showQuickLine(offer.hintText, 'grasshiro', '🐸');
+              this.dialogue.showQuickLine(offer.hintText, 'Timeless', '🤝');
               return;
             }
 
@@ -516,8 +573,8 @@ export class ModalsManager {
       const tp = this.state.getTaskProgress();
       this.toast(
         tp.routeId === 'power_cascade'
-          ? '4/4 Tasks Complete! Open # Channels for #mod-sanctuary & #admin-tower!'
-          : '4/4 Lockdown Tasks Complete! Open # Channels to enter #admin-tower!'
+          ? '4/4 Tasks Complete! Check the Left Ribbon for #mod-sanctuary & #admin-tower!'
+          : '4/4 Lockdown Tasks Complete! Check the Left Ribbon to enter #admin-tower!'
       );
     }
   }
@@ -668,20 +725,26 @@ export class ModalsManager {
   }
 
   openTimeoutBan() {
-    this.open('PERMANENT BAN (0/3 Legs Remaining)', (body) => {
-      body.innerHTML = `
-        <div class="panel-card" style="text-align:center;padding:18px;">
-          <h3 style="margin:0;color:#fda4af;">You lost all 3 Legs!</h3>
-          <p>Seed's automated protocol slammed you with a <strong>permanent ban</strong>—but FAAC pulled some old strings to sneak your account back into <strong>#general</strong>.</p>
-          <p style="color:#94a3b8;">Your inventory and investigation progress are safe, and 1 Leg has been restored.</p>
-          <button id="ban-ok" type="button" class="btn-primary">Return to #general</button>
-        </div>
-      `;
-      body.querySelector('#ban-ok').addEventListener('click', () => {
-        this.close();
-        this.loadScene('discord_hub');
-      });
-    });
+    this.open(
+      'PERMANENT BAN — SAVE DELETED (0/3 Legs)',
+      (body) => {
+        body.innerHTML = `
+          <div class="panel-card" style="text-align:center;padding:18px;">
+            <h3 style="margin:0;color:#fda4af;">You lost all 3 Legs!</h3>
+            <p>Seed’s automated protocol slammed you with a <strong>PERMANENT BAN</strong>—your entire save file has been deleted across all timelines!</p>
+            <p style="color:#94a3b8;">Time to start a fresh Loop 1 from the beginning (and maybe don’t poke locked Admin Panels or The Backrooms without clearance!).</p>
+            <button id="ban-ok" type="button" class="btn-danger">Restart Game (Fresh Loop 1)</button>
+          </div>
+        `;
+        body.querySelector('#ban-ok').addEventListener('click', () => {
+          this.audio.playClick();
+          this.close(true);
+          this.loadScene('discord_hub');
+          this.dialogue.start('kiichan_intro');
+        });
+      },
+      { locked: true }
+    );
   }
 
   openEnding(endingId) {
@@ -719,7 +782,7 @@ export class ModalsManager {
               <strong style="color:#f4c95d;">Starring &amp; Community Cast</strong>
               <p style="margin:0;color:#cbd5e1;">
                 <strong>STARRING:</strong> Kiichan, FAAC, Firefox, Seed &amp; Henry<br/>
-                <strong>COMMUNITY CAST:</strong> aneno, grasshiro, Striker, Vanity, bossman, gava, Miya, Raeka, Orlando, nibarder, sans, kasako, BQ, sir Grass, Gustavo &amp; ANTonio 🐜
+                <strong>COMMUNITY CAST:</strong> aneno, Timeless, Striker, Orlando, bossman, Koyi, Miya, Raeka, nibarder, sans, kasako, BQ, sir Grass, Gustavo &amp; ANTonio 🐜
               </p>
             </div>
 

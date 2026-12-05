@@ -252,7 +252,7 @@ export class SceneManager {
 
     const selectedId = this.state.selectedItem;
     if (selectedId) {
-      const handler = hotspot.onUseItem?.[selectedId];
+      const handler = hotspot.onUseItem?.[selectedId] ?? hotspot.onUseAnyItem;
       this.state.clearSelection();
 
       if (typeof handler === 'function') {
@@ -269,9 +269,9 @@ export class SceneManager {
         typeof hotspot.label === 'function' ? hotspot.label(this.state) : hotspot.label;
       const itemName = this.items[selectedId]?.name || 'that item';
       this.dialogue.showQuickLine(
-        `FAAC: "Hmm, using ${itemName} on ${labelText} doesn't seem to do anything here."`,
+        `FAAC: "Hey! Listen! Using ${itemName} on ${labelText} doesn't seem to do anything here!"`,
         'FAAC',
-        '🎩'
+        '🧚'
       );
       return;
     }

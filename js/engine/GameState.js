@@ -194,17 +194,13 @@ export class GameState {
   }
 
   /**
-   * Deducts one moderation strike ("Leg"). At 0 legs, triggers a temporary Timeout Ban
-   * and returns the player to #general with 1 Leg restored.
+   * Deducts one moderation strike ("Leg"). At 0 legs, triggers a permanent ban
+   * that wipes all save progress and restarts the timeline cleanly.
    */
   loseLeg() {
     this.run.legs = Math.max(0, this.run.legs - 1);
     if (this.run.legs === 0) {
-      this.run.legs = 1;
-      this.run.currentScene = this.initialScene;
-      this.run.selectedItem = null;
-      this.save();
-      this.onChange();
+      this.fullHardWipe();
       this.onTimeoutBan();
       return true;
     }

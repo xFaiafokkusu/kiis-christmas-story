@@ -9,107 +9,104 @@
 <body>
   <main id="game-wrapper">
     <div id="game-stage" role="application" aria-label="Kiichan's Christmas Crisis">
-      <!-- Top HUD -->
-      <header id="scene-header">
-        <div class="header-left">
-          <button id="btn-channels" type="button" class="hud-btn hud-btn-channel" title="Open Discord Channel List">
-            # Channels
-          </button>
-          <h1 id="scene-title">#general — Discord Hub</h1>
+      <!-- Persistent Discord-Style Left Ribbon (Channels, Stats via KiichuBot, Crafting, Tools) -->
+      <aside id="left-ribbon" aria-label="Discord Channels and Tools">
+        <div class="ribbon-brand">
+          <span class="ribbon-server-name">🦊 Kii's Server</span>
           <span id="loop-badge" class="hud-pill hud-pill-loop hidden" title="Current Timeline Loop">Loop 1</span>
         </div>
 
-        <div class="header-stats" aria-label="Player Status">
-          <span id="tasks-display" class="hud-pill hud-pill-tasks" title="Active Lockdown Tasks Completed">
-            📋 0/4
-          </span>
-          <span id="legs-display" class="hud-pill hud-pill-legs" title="Moderation Strikes (Legs remaining)">
-            🦵 3/3
-          </span>
-          <span id="stardust-display" class="hud-pill hud-pill-stardust" title="Stardust Currency">
-            ✨ 30
-          </span>
-          <span id="foxtrust-display" class="hud-pill hud-pill-fox" title="Fox Trust Currency">
-            🦊 10
-          </span>
-        </div>
-
-        <div class="header-actions">
-          <button id="btn-craft" type="button" class="hud-btn" title="Combine Inventory Items">
-            Craft
-          </button>
-          <button id="btn-journal" type="button" class="hud-btn" title="Investigation Journal & Tasks">
-            Journal
-          </button>
-          <button id="btn-inspect-mode" type="button" class="hud-btn" aria-pressed="false" title="Toggle FAAC Right-Click Inspect Mode">
-            Inspect
-          </button>
-          <button id="btn-hints" type="button" class="hud-btn" aria-pressed="false" title="Highlight Interactive Hotspots">
-            Hints
-          </button>
-          <button id="btn-audio" type="button" class="hud-btn hud-btn-secondary" aria-pressed="true" title="Toggle Synth Audio">
-            🔊
-          </button>
-        </div>
-      </header>
-
-      <!-- Collapsible Discord Channel Drawer -->
-      <aside id="channel-drawer" class="hidden" aria-label="Discord Channels">
-        <div class="drawer-header">
-          <span>SERVER CHANNELS</span>
-          <button id="btn-close-channels" type="button" class="icon-close-btn" aria-label="Close channel list">✕</button>
-        </div>
+        <div class="ribbon-section-label">CHANNELS</div>
         <div id="channel-list" role="list"></div>
+
+        <div class="ribbon-footer">
+          <div class="ribbon-stats-row">
+            <span id="legs-display" class="hud-pill hud-pill-legs" title="Moderation Strikes (0/3 deletes save!)">
+              🦵 3/3
+            </span>
+            <button id="btn-open-kiichubot" type="button" class="ribbon-bot-link" title="Check progress &amp; stats via !profile in #kiichu-bot">
+              🤖 !profile stats
+            </button>
+          </div>
+          <div class="ribbon-tools">
+            <button id="btn-journal" type="button" class="hud-btn" title="Investigation Journal &amp; Cheats">
+              Journal
+            </button>
+            <button id="btn-inspect-mode" type="button" class="hud-btn" aria-pressed="false" title="Toggle Navi-FAAC Right-Click Inspect Mode">
+              Inspect
+            </button>
+            <button id="btn-hints" type="button" class="hud-btn" aria-pressed="false" title="Highlight Interactive Hotspots">
+              Hints
+            </button>
+            <button id="btn-audio" type="button" class="hud-btn hud-btn-secondary" aria-pressed="true" title="Toggle Synth Audio">
+              🔊
+            </button>
+          </div>
+        </div>
       </aside>
 
-      <!-- Scene Viewport -->
-      <section id="scene-viewport" aria-label="Game Scene">
-        <div id="scene-backdrop"></div>
-        <canvas id="scene-canvas" width="960" height="540" aria-hidden="true"></canvas>
-        <div id="hotspots-layer"></div>
-
-        <!-- FAAC Right-Click Inspection Pop-up -->
-        <aside id="faac-tooltip" class="hidden" role="status" aria-live="polite">
-          <div class="faac-header">
-            <span class="faac-badge">🦊 FAAC Inspect</span>
-            <strong id="faac-tooltip-title">Object</strong>
-            <button id="faac-tooltip-close" type="button" class="icon-close-btn" aria-label="Close FAAC note">✕</button>
+      <!-- Main Stage Area (Slim Header, Canvas Viewport, Dialogue, Inventory) -->
+      <div id="stage-main">
+        <header id="scene-header">
+          <div class="header-left">
+            <h1 id="scene-title">#general — Discord Hub</h1>
           </div>
-          <p id="faac-tooltip-text"></p>
-        </aside>
-
-        <!-- Firefox Glitched 4th-Wall Pop-up -->
-        <aside id="firefox-popup" class="hidden" role="alert" aria-live="assertive">
-          <div class="firefox-header">
-            <span class="firefox-tag">[FIREFOX.SYS // META_INTERCEPT]</span>
-            <button id="firefox-popup-close" type="button" class="icon-close-btn" aria-label="Dismiss Firefox popup">✕</button>
+          <div class="header-actions">
+            <button id="btn-faac-navi" type="button" class="hud-btn hud-btn-navi" title="Ask Navi-FAAC for a hint!">
+              🧚 Hey! Listen!
+            </button>
           </div>
-          <p id="firefox-popup-text"></p>
-        </aside>
+        </header>
 
-        <div id="toast-container" aria-live="polite"></div>
-      </section>
+        <!-- Scene Viewport -->
+        <section id="scene-viewport" aria-label="Game Scene">
+          <div id="scene-backdrop"></div>
+          <canvas id="scene-canvas" width="960" height="540" aria-hidden="true"></canvas>
+          <div id="hotspots-layer"></div>
 
-      <!-- Dialogue Overlay -->
-      <section id="dialogue-box" class="hidden" aria-live="polite" aria-label="Dialogue">
-        <div id="dialogue-portrait" aria-hidden="true">🦊</div>
-        <div class="dialogue-content">
-          <div class="dialogue-top">
-            <span id="dialogue-speaker">Kiichan</span>
-            <span id="dialogue-continue" class="hidden">Click / Space ▼</span>
+          <!-- Navi-FAAC Right-Click Inspection Pop-up -->
+          <aside id="faac-tooltip" class="hidden" role="status" aria-live="polite">
+            <div class="faac-header">
+              <span class="faac-badge">🧚 FAAC: "Hey! Listen!"</span>
+              <strong id="faac-tooltip-title">Object</strong>
+              <button id="faac-tooltip-close" type="button" class="icon-close-btn" aria-label="Close FAAC note">✕</button>
+            </div>
+            <p id="faac-tooltip-text"></p>
+          </aside>
+
+          <!-- Firefox Glitched 4th-Wall Pop-up -->
+          <aside id="firefox-popup" class="hidden" role="alert" aria-live="assertive">
+            <div class="firefox-header">
+              <span class="firefox-tag">[FIREFOX.SYS // META_INTERCEPT]</span>
+              <button id="firefox-popup-close" type="button" class="icon-close-btn" aria-label="Dismiss Firefox popup">✕</button>
+            </div>
+            <p id="firefox-popup-text"></p>
+          </aside>
+
+          <div id="toast-container" aria-live="polite"></div>
+        </section>
+
+        <!-- Dialogue Overlay -->
+        <section id="dialogue-box" class="hidden" aria-live="polite" aria-label="Dialogue">
+          <div id="dialogue-portrait" aria-hidden="true">🧚</div>
+          <div class="dialogue-content">
+            <div class="dialogue-top">
+              <span id="dialogue-speaker">Kiichan</span>
+              <span id="dialogue-continue" class="hidden">Click / Space ▼</span>
+            </div>
+            <p id="dialogue-text"></p>
+            <div id="dialogue-choices" class="hidden" role="group" aria-label="Dialogue choices"></div>
           </div>
-          <p id="dialogue-text"></p>
-          <div id="dialogue-choices" class="hidden" role="group" aria-label="Dialogue choices"></div>
-        </div>
-      </section>
+        </section>
 
-      <!-- Bottom Inventory Bar -->
-      <footer id="inventory-bar" aria-label="Inventory">
-        <span class="inventory-label">Bag</span>
-        <div id="inventory-slots" role="list"></div>
-        <span id="cosmetic-badge" class="cosmetic-pill hidden" title="Active Cosmetic Buff">🎀 Maid Outfit</span>
-        <span id="selected-item-hint" aria-live="polite">Left-click: Interact | Right-click: FAAC Inspect</span>
-      </footer>
+        <!-- Bottom Inventory Bar -->
+        <footer id="inventory-bar" aria-label="Inventory">
+          <span class="inventory-label">Bag</span>
+          <div id="inventory-slots" role="list"></div>
+          <span id="cosmetic-badge" class="cosmetic-pill hidden" title="Active Cosmetic Buff">🎀 Maid Outfit</span>
+          <span id="selected-item-hint" aria-live="polite">Left-click: Interact | Right-click: FAAC Inspect</span>
+        </footer>
+      </div>
 
       <!-- Shared Modal Overlay (Crafting, Journal, Shops, Minigames, Endings) -->
       <div id="modal-backdrop" class="hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">

@@ -7,9 +7,20 @@
  */
 
 export function renderClearSpam(container, { audio, toast, closeModal, onComplete }) {
-  const SPAM_TAGS = ['[AUTO_MOD]', '[KPI_AD]', '[LOCK_BOT]', '[NO_FUN]', '[SPAM_99]', '[CORP_BOT]', '[TIMEOUT]'];
+  const SPAM_TAGS = [
+    '[AUTO_MOD]',
+    '[KPI_AD]',
+    '[LOCK_BOT]',
+    '[NO_FUN]',
+    '[SPAM_99]',
+    '[CORP_BOT]',
+    '[TIMEOUT]',
+    '[PING_BOT]',
+    '[DM_SCAM]',
+    '[BAN_WAVE]',
+  ];
   const DECOY_EMOTES = ['🦊', '🎄', '☕'];
-  const TARGET_SWATS = 7;
+  const TARGET_SWATS = 10;
 
   let swatted = 0;
   let rafId = null;
@@ -17,7 +28,7 @@ export function renderClearSpam(container, { audio, toast, closeModal, onComplet
   container.innerHTML = `
     <div class="minigame-wrap">
       <div class="minigame-bar">
-        <span>Click all <strong>7 red spam bots</strong>! Don't bonk the friendly emotes!</span>
+        <span>Click all <strong>10 red spam bots</strong>! Don't bonk the friendly emotes!</span>
         <strong id="spam-count">0 / ${TARGET_SWATS} Purged</strong>
       </div>
       <div class="spam-arena" id="spam-arena"></div>
@@ -44,8 +55,8 @@ export function renderClearSpam(container, { audio, toast, closeModal, onComplet
       alive: true,
       x: 10 + Math.random() * 72,
       y: 10 + Math.random() * 72,
-      vx: (Math.random() < 0.5 ? -1 : 1) * (0.28 + Math.random() * 0.28),
-      vy: (Math.random() < 0.5 ? -1 : 1) * (0.24 + Math.random() * 0.25),
+      vx: (Math.random() < 0.5 ? -1 : 1) * (0.42 + Math.random() * 0.36),
+      vy: (Math.random() < 0.5 ? -1 : 1) * (0.36 + Math.random() * 0.34),
     };
     el.addEventListener('click', () => {
       if (!ent.alive) return;
@@ -119,8 +130,8 @@ export function renderFuelCocoa(container, { audio, toast, closeModal, onComplet
   container.innerHTML = `
     <div class="minigame-wrap">
       <div class="minigame-bar">
-        <span>Hold <strong>POUR</strong> to fill the mug into the green band (68%–86%)!</span>
-        <strong id="cocoa-cup">Mug 1 / 2</strong>
+        <span>Hold <strong>POUR</strong> to fill the mug into the narrow green band (73%–84%)!</span>
+        <strong id="cocoa-cup">Mug 1 / 3</strong>
       </div>
       <div class="panel-card" style="align-items:center;gap:12px;">
         <div class="cocoa-gauge">
@@ -148,9 +159,9 @@ export function renderFuelCocoa(container, { audio, toast, closeModal, onComplet
   const stopPouring = () => {
     if (!pouring) return;
     pouring = false;
-    if (level >= 68 && level <= 86) {
+    if (level >= 73 && level <= 84) {
       audio.playPickup();
-      if (cup >= 2) {
+      if (cup >= 3) {
         audio.playSuccess();
         onComplete?.();
         toast('Hot cocoa brewed to perfection!');
@@ -159,12 +170,12 @@ export function renderFuelCocoa(container, { audio, toast, closeModal, onComplet
       }
       cup += 1;
       level = 0;
-      cupEl.textContent = `Mug ${cup} / 2`;
-      statusEl.textContent = 'First mug served! Now fill the second mug.';
+      cupEl.textContent = `Mug ${cup} / 3`;
+      statusEl.textContent = `Nice pour! Fill mug ${cup} of 3.`;
       statusEl.style.color = '#34d399';
       updateView();
-    } else if (level < 68) {
-      statusEl.textContent = 'Needs a bit more cocoa—keep pouring into the green zone!';
+    } else if (level < 73) {
+      statusEl.textContent = 'Needs a bit more cocoa—keep pouring into 73%–84%!';
       statusEl.style.color = '#fde047';
     }
   };
@@ -199,8 +210,8 @@ export function renderFuelCocoa(container, { audio, toast, closeModal, onComplet
     lastTime = now;
 
     if (pouring) {
-      level += dt * 46;
-      if (level > 86) {
+      level += dt * 58;
+      if (level > 84) {
         pouring = false;
         level = 0;
         audio.playLegLost();
@@ -254,17 +265,17 @@ export function renderUploadOverlays(container, { audio, toast, closeModal, onCo
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'spam-entity boost-node';
-    btn.textContent = '⚡ +18%';
+    btn.textContent = '⚡ +12%';
     btn.style.left = `${8 + Math.random() * 72}%`;
     btn.style.top = `${10 + Math.random() * 68}%`;
     arena.appendChild(btn);
 
-    const expire = window.setTimeout(() => btn.remove(), 2200);
+    const expire = window.setTimeout(() => btn.remove(), 1800);
     btn.addEventListener('click', () => {
       if (finished) return;
       window.clearTimeout(expire);
       btn.remove();
-      progress = Math.min(100, progress + 18);
+      progress = Math.min(100, progress + 12);
       audio.playPickup();
       updateBar();
       if (progress >= 100) {
@@ -279,7 +290,7 @@ export function renderUploadOverlays(container, { audio, toast, closeModal, onCo
 
   const drainId = window.setInterval(() => {
     if (finished) return;
-    progress = Math.max(5, progress - 2.4);
+    progress = Math.max(5, progress - 3.2);
     updateBar();
   }, 400);
 

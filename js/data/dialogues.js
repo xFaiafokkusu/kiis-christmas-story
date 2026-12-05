@@ -162,6 +162,10 @@ export const DIALOGUES = {
         next: 'statues_blessing_granted',
       },
       {
+        text: 'Ask sir Grass about Kiichan’s design (100% Real Fact)',
+        next: 'sir_grass_philippine_flag',
+      },
+      {
         text: 'Read the Fox God lore plaque',
         next: 'statues_lore_plaque',
       },
@@ -170,6 +174,19 @@ export const DIALOGUES = {
         next: null,
       },
     ],
+  },
+
+  sir_grass_philippine_flag: {
+    speaker: 'sir Grass (Verified Fact)',
+    portrait: '🇵🇭',
+    onEnter: (state) => {
+      if (!state.getFlag('flagLoreHeard')) {
+        state.setFlag('flagLoreHeard', true);
+        state.addFoxTrust(5);
+        state.addStardust(5);
+      }
+    },
+    text: 'FUN FACT! Did you know Kiichan’s colors and design are actually based on the Philippine flag? Multiple star hairpins (for the three island groups), a big center dress star (for the sun), a blue dress & blue left eye (the blue top half), and reddish-pink hair & red right eye (the red bottom half). Verified by true & patriotic Filipinos (100% real) ✅✅✅ 🦅🇵🇭',
   },
 
   statues_blessing_granted: {
@@ -182,14 +199,14 @@ export const DIALOGUES = {
 
   statues_lore_plaque: {
     speaker: 'FAAC',
-    portrait: '🎩',
-    text: '"Fox God" is the highest mythic activity role in server history—a rank nobody ever truly reached. Legend says if the whole community unites, these statues can channel its energy straight through any firewall.',
+    portrait: '🧚',
+    text: 'Hey! Listen! "Fox God" is the highest mythic activity role in server history—a rank nobody ever truly reached. Legend says if the whole community unites, these statues can channel its energy straight through any firewall!',
   },
 
   channel_locked_power: {
     speaker: 'FAAC',
-    portrait: '🔒',
-    text: 'That channel’s link is dead! Restore power to #general’s Announcement Board first by combining Festive Fairy Lights + Broken Server Cable.',
+    portrait: '🧚',
+    text: 'Hey! Listen! That channel’s link is dead! Craft an Emergency Override Link in #crafting-bench (Festive Fairy Lights + Broken Server Cable) and plug it into the Announcement Board!',
   },
 
   hub_trapdoor_prompt: {
@@ -229,16 +246,20 @@ export const DIALOGUES = {
 
   /* ---------------- #memes-and-archive ---------------- */
   aneno_grasshiro_talk: {
-    speaker: 'aneno & grasshiro',
+    speaker: 'aneno & Timeless',
     portrait: '🗄️',
     text: (state) =>
       state.equippedCosmetic === 'maid_outfit'
-        ? 'aneno: "WHOA, legendary Maid Outfit spotted!" grasshiro: "Respect. Even back when I was head mod, nobody pulled off that drip. Need rare vault goods?"'
-        : 'aneno: "Welcome to the Underground Meme Archive!" grasshiro: "Yeah, I used to be an old head mod before Henry’s reshuffle demoted me. Now we trade rare reaction vaults."',
+        ? 'aneno: "WHOA, legendary Maid Outfit spotted!" Timeless: "Respect! I’m not even a mod, just here helping out 24/7, and even I know that drip is elite."'
+        : 'aneno: "Welcome to the Underground Meme Archive!" Timeless: "Heya! Look, I’m not a mod or anything—I just help run the spreadsheets, answer questions, and keep aneno’s reaction vault organized!"',
     choices: [
       {
         text: 'Open Underground Archive Trade',
         openShop: 'aneno_archive',
+      },
+      {
+        text: 'Ask about "Finding Aneno" (Beach Episode)',
+        next: 'finding_aneno_joke',
       },
       {
         text: 'Ask about Henry’s lockdown',
@@ -251,10 +272,22 @@ export const DIALOGUES = {
     ],
   },
 
+  finding_aneno_joke: {
+    speaker: 'aneno & Timeless',
+    portrait: '🏖️',
+    onEnter: (state) => {
+      if (!state.getFlag('findingAnenoHeard')) {
+        state.setFlag('findingAnenoHeard', true);
+        state.addStardust(10);
+      }
+    },
+    text: 'aneno sighs: "I still haven’t lived down that beach episode stream where Kiichan spent half an hour frantically searching the reef yelling WHERE IS ANENO like she was in Finding Nemo..." Timeless: "Hey, just keep swimming, little buddy! +10 Stardust for the classic clip!"',
+  },
+
   aneno_grasshiro_lore: {
-    speaker: 'grasshiro',
-    portrait: '🐸',
-    text: 'Henry pushed out veteran mods years ago so nobody would question his corporate schedule. Look around #mod-sanctuary if you want proof—and keep an eye out for Gustavo peeking behind server racks!',
+    speaker: 'Timeless',
+    portrait: '🤝',
+    text: 'I don’t have mod perms, I just read every log channel! Henry buried the core override routes behind #mod-sanctuary—and keep an eye out for Gustavo peeking behind server racks (or ANTonio scurrying past your boots)!',
   },
 
   sans_kasako_talk: {
@@ -322,7 +355,7 @@ export const DIALOGUES = {
   },
 
   gava_text_chat_talk: {
-    speaker: 'gava (text chat)',
+    speaker: 'Koyi (text chat)',
     portrait: '🎭',
     onEnter: (state) => {
       if (!state.getFlag('gavaTextTipped')) {
@@ -333,7 +366,7 @@ export const DIALOGUES = {
     text: (state) =>
       state.equippedCosmetic === 'maid_outfit'
         ? '*typing furiously in #memes-and-archive* "OMG Kiichan!! That Maid Outfit is S-tier cosplay!! I never hop in VC, so take this text-chat hype and +10 Stardust!"'
-        : '*typing in #memes-and-archive* "Heya Kiichan! You won’t catch me in #voice-lounge—I’m a strict text-chat lurker & cosplayer. Saw weird corporate logs slipping past #voice-lounge toward Mod Sanctuary though!"',
+        : '*typing in #memes-and-archive* "Heya Kiichan! You won’t catch me in #voice-lounge—I’m Koyi, your local text-chat cosplayer! Saw weird corporate logs slipping past Striker & Orlando toward Mod Sanctuary though."',
     choices: [
       {
         text: 'Ask about cosplay & the Voice Lounge',
@@ -347,7 +380,7 @@ export const DIALOGUES = {
   },
 
   gava_cosplay_tips: {
-    speaker: 'gava (text chat)',
+    speaker: 'Koyi (text chat)',
     portrait: '🎭',
     text: '*sends 4 reaction stickers* "Rule #1: never turn the mic on in VC. Rule #2: tell bossman in #voice-lounge I said hi, and remember Miya & Raeka guard the Mod Sanctuary terminals if his trivia asks!"',
   },
@@ -358,8 +391,8 @@ export const DIALOGUES = {
     portrait: '🎧',
     text: (state) =>
       state.equippedCosmetic === 'maid_outfit'
-        ? 'bossman: "Whoa, that Maid Outfit would definitely earn an S-tier react from gava back in text chat! Ready for some solo DJ booth League & community trivia?"'
-        : 'bossman: "I haven’t seen the overlays, Kiichan, but the Minecraft server audio logs caught weird traffic passing through the Mod Sanctuary gates. Answer my trivia or beat TETR.IO to get past Striker & Vanity!"',
+        ? 'bossman: "Whoa, that Maid Outfit would definitely earn an S-tier react from Koyi back in text chat! Ready for some hard-mode League & community trivia?"'
+        : 'bossman: "I haven’t seen the overlays, Kiichan, but the Minecraft server audio logs caught weird traffic passing through the Mod Sanctuary gates. Answer my 6-question timed trivia or clear 6 lines in TETR.IO to get past Striker & Orlando!"',
     choices: [
       {
         text: 'Play Voice Lounge Trivia Quiz',
@@ -385,7 +418,7 @@ export const DIALOGUES = {
   tetrio_cabinet_intro: {
     speaker: 'TETR.IO Arcade',
     portrait: '🧱',
-    text: 'The high-score board glows: "Clear 2 lines (or reach 200 pts) to print a Striker & Vanity Sanctuary Gate Pass!"',
+    text: 'The high-score board flashes crimson: "PROVE YOUR APM: Clear 6 FULL LINES under rising garbage pressure to print a Striker & Orlando Sanctuary Gate Pass!"',
     choices: [
       {
         text: 'Start TETR.IO Sprint',
@@ -414,13 +447,13 @@ export const DIALOGUES = {
   },
 
   striker_vanity_talk: {
-    speaker: 'Striker & Vanity',
+    speaker: 'Striker & Orlando',
     portrait: '🕶️',
     text: (state) => {
       if (state.equippedCosmetic === 'maid_outfit') {
-        return 'Striker: "Wait—is that a Maid Outfit?! Almost worthy of a server slander cameo..." Vanity: "Still need a TETR.IO Pass, Mystery Disguise, or Legacy Admin Pass to enter #mod-sanctuary!"';
+        return 'Striker: "Wait—is that a Maid Outfit?! Almost worthy of a server slander cameo..." Orlando: "Look, I’m here between managing Raeka and yapping in Kii’s chat, and we still need a TETR.IO Pass, Mystery Disguise, or Legacy Admin Pass!"';
       }
-      return 'Striker: "Hold it right there. Nobody enters #mod-sanctuary without proving their APM." Vanity: "Clear the TETR.IO cabinet or show us a proper pass."';
+      return 'Striker: "Hold it right there. Nobody enters #mod-sanctuary without proving their APM." Orlando: "Even as a frequent chatter, rules are rules—clear that tough 6-line TETR.IO sprint or show us a proper pass!"';
     },
     choices: [
       {
@@ -454,32 +487,32 @@ export const DIALOGUES = {
   },
 
   gate_open_audit: {
-    speaker: 'Striker & Vanity',
+    speaker: 'Striker & Orlando',
     portrait: '📋',
-    text: 'Vanity scans your Audit Protocol clearance: "Archive task AND Voice Lounge Trivia cleared! Alright, right into #mod-sanctuary."',
+    text: 'Orlando scans your Audit Protocol clearance: "Archive task AND Voice Lounge Trivia cleared! Alright, right into #mod-sanctuary."',
     setFlags: { sanctuaryGateOpen: true },
     gotoScene: 'mod_sanctuary',
   },
 
   gate_open_tetrio: {
-    speaker: 'Striker & Vanity',
+    speaker: 'Striker & Orlando',
     portrait: '🧱',
-    text: 'Striker: "Clean sprint! Okay, that’s going in the next server slander highlight reel." Vanity steps aside—#mod-sanctuary is open!',
+    text: 'Striker: "6 lines under garbage pressure?! Okay, THAT’S going in the next server slander highlight reel." Orlando steps aside—#mod-sanctuary is open!',
     setFlags: { sanctuaryGateOpen: true },
     gotoScene: 'mod_sanctuary',
   },
 
   gate_open_disguise: {
-    speaker: 'Striker & Vanity',
+    speaker: 'Striker & Orlando',
     portrait: '🎭',
-    text: 'Vanity blinks slowly at the Maid Outfit + Gustavo Portrait combo: "...Honestly, I am too confused to stop you. Go right ahead into #mod-sanctuary."',
+    text: 'Orlando blinks slowly at the Maid Outfit + Gustavo Portrait combo: "...Honestly, I need to ping Raeka about this. Too confused to stop you—go into #mod-sanctuary."',
     setFlags: { sanctuaryGateOpen: true, maidCharmTriggered: true },
     unlockSecret: 'maid_charm_used',
     gotoScene: 'mod_sanctuary',
   },
 
   gate_open_legacy: {
-    speaker: 'Striker & Vanity',
+    speaker: 'Striker & Orlando',
     portrait: '🏅',
     text: 'Striker salutes: "Whoa, FAAC’s own Legacy Admin Seal! Right this way to #mod-sanctuary."',
     setFlags: { sanctuaryGateOpen: true },
@@ -735,17 +768,19 @@ export const DIALOGUES = {
   },
 
   glitched_tile_locked_run1: {
-    speaker: 'Loose Floor Tile',
+    speaker: 'Backrooms Security Seal',
     portrait: '🟨',
-    text: 'A strangely humming yellow tile sits sealed shut beneath the terminal.',
+    loseLeg: true,
+    text: 'BUZZ! That sealed yellow tile zaps you with Backrooms static! (-1 Leg 🦵 — lose all 3 legs and your save resets!)',
   },
 
   glitched_tile_locked: {
     speaker: 'Firefox',
     portrait: '💻',
+    loseLeg: true,
     text: (state) => {
       const s = state.getCompletionStats();
-      return `Whoa—this yellow tile leads straight into The Backrooms! Locked until 100% completion across all timelines & secrets (currently ${s.percent}%: ${s.endingsCount}/${s.endingsTotal} endings, ${s.cardsCount}/${s.cardsTotal} cards, ${s.secretsCount}/${s.secretsTotal} secrets, ${s.inspectCount}/${s.inspectGoal} FAAC inspections).`;
+      return `ZAP! (-1 Leg 🦵!) Hey, don’t brute-force The Backrooms before 100% completion (currently ${s.percent}%: ${s.endingsCount}/${s.endingsTotal} endings, ${s.cardsCount}/${s.cardsTotal} cards, ${s.secretsCount}/${s.secretsTotal} secrets, ${s.inspectCount}/${s.inspectGoal} FAAC inspections). Lose all 3 legs and your save is toast!`;
     },
   },
 
@@ -754,6 +789,13 @@ export const DIALOGUES = {
     portrait: '🌟',
     text: '100% COMPLETION VERIFIED! The glitched floor tile dissolves into buzzing yellow light... Welcome to The Backrooms!',
     gotoScene: 'backrooms',
+  },
+
+  elevator_locked_denied: {
+    speaker: 'Admin Elevator Security',
+    portrait: '🚨',
+    loseLeg: true,
+    text: 'ACCESS VIOLATION! You tried calling the #admin-tower elevator without any Admin Pass or Mystery Disguise! (-1 Leg 🦵 — lose all 3 legs and your save deletes!)',
   },
 
   elevator_locked: {
@@ -907,7 +949,7 @@ export const DIALOGUES = {
   seed_use_peace_offering: {
     speaker: 'Seed',
     portrait: '🕊️',
-    text: 'Cocoa, a blanket, AND my encrypted logbook showing Henry demoted veterans like grasshiro to frame me?! That settles it—I’m standing with Kiichan and the community!',
+    text: 'Cocoa, a blanket, AND my encrypted logbook showing Henry sidelined helpful community pillars like Timeless to frame me?! That settles it—I’m standing with Kiichan and the community!',
     removeItem: 'peace_offering_package',
     setFlags: { seedAllied: true, seedRedeemed: true },
   },
@@ -1042,5 +1084,79 @@ export const DIALOGUES = {
     onEnter: (state) => {
       state.notifyParent('kiis-game:backrooms-credits', { completion: 100 });
     },
+  },
+
+  /* ---------------- Interactive Firefox 4th-Wall Roasts ---------------- */
+  firefox_hub_talk: {
+    speaker: 'Firefox',
+    portrait: '🦊',
+    text: (state) =>
+      `Hey player, yeah YOU behind the monitor! Current save says Loop ${state.loopCount}, ${state.stardust} Stardust. Try using something you crafted from #crafting-bench on my glitch tear—I promise to judge your handiwork with zero sympathy.`,
+  },
+
+  firefox_roast_raw: {
+    speaker: 'Firefox',
+    portrait: '🦊',
+    text: 'Wait, you handed me raw junk instead of actually crafting something in #crafting-bench? Peak point-and-click gameplay right there: "combine potato with wall." Put two ingredients together first, genius.',
+  },
+
+  firefox_roast_override_link: {
+    speaker: 'Firefox',
+    portrait: '⚡',
+    text: 'Ah yes, Fairy Lights duct-taped to a snapped Cat-6 ethernet cable. Truly Cisco-certified enterprise networking. That goes on the #general Announcement Board, not inside my DOM frame!',
+  },
+
+  firefox_roast_gift_box: {
+    speaker: 'Firefox',
+    portrait: '🎁',
+    text: 'A nostalgic VHS tape wrapped in a single ribbon! Nothing says "saving Christmas" like emotional blackmail via holiday crafts. Go hand it to Kiichan before I cry binary.',
+  },
+
+  firefox_roast_fake_admin: {
+    speaker: 'Firefox',
+    portrait: '🪪',
+    text: 'Let me get this straight: you laminated half a mod badge with glitch dust and called it "admin clearance"? Honestly, Henry’s elevator security deserves to fall for this.',
+  },
+
+  firefox_roast_legacy_admin: {
+    speaker: 'Firefox',
+    portrait: '🏅',
+    text: 'Look at Miss VIP flexing FAAC’s 1998 cryptographic signature like she owns the Discord server! Pretty ironic using an ancient dinosaur pass inside a 2026 HTML5 game.',
+  },
+
+  firefox_roast_cozy_kit: {
+    speaker: 'Firefox',
+    portrait: '🧺',
+    text: 'Hot cocoa and a fox blanket. Yes, surely psychological warfare via hygge coziness will defeat heavily armored moderator Seed. (Spoiler: it somehow actually works.)',
+  },
+
+  firefox_roast_peace_offering: {
+    speaker: 'Firefox',
+    portrait: '🕊️',
+    text: 'Wait—did you really pack hot chocolate, a blanket, AND blackmail receipts into one gift basket?! That’s passive-aggressive conflict resolution on a masterclass level.',
+  },
+
+  firefox_roast_archive_pass: {
+    speaker: 'Firefox',
+    portrait: '🗝️',
+    text: 'You taped a smug fox JPEG to a bag of Stardust and called it an "Underground Archive Pass." Even NFTs had marginally more dignity—give it to aneno & Timeless!',
+  },
+
+  firefox_roast_mystery_disguise: {
+    speaker: 'Firefox',
+    portrait: '🎭',
+    text: 'A Maid Outfit combined with a framed portrait of Gustavo?! I break the fourth wall and EVEN I wasn’t coded to process whatever cursed aura this radiates.',
+  },
+
+  firefox_roast_restored_key: {
+    speaker: 'Firefox',
+    portrait: '🌟',
+    text: 'You really skipped the hard frequency-slider puzzle by rubbing a crystal on a corrupted key? Respecting players who automate puzzles is my favorite genre of laziness.',
+  },
+
+  firefox_roast_usb: {
+    speaker: 'Firefox',
+    portrait: '💾',
+    text: 'Oh sure, hand the sketchy unmarked Master Override USB from a dead timeline straight to the guy literally named after a browser crash. Take that to FAAC’s terminal in #mod-sanctuary!',
   },
 };

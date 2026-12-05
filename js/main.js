@@ -10,19 +10,14 @@ import { ModalsManager } from './ui/ModalsManager.js';
 const els = {
   sceneTitle: document.getElementById('scene-title'),
   loopBadge: document.getElementById('loop-badge'),
-  tasksDisplay: document.getElementById('tasks-display'),
   legsDisplay: document.getElementById('legs-display'),
-  stardustDisplay: document.getElementById('stardust-display'),
-  foxtrustDisplay: document.getElementById('foxtrust-display'),
-  btnChannels: document.getElementById('btn-channels'),
-  btnCloseChannels: document.getElementById('btn-close-channels'),
-  channelDrawer: document.getElementById('channel-drawer'),
   channelList: document.getElementById('channel-list'),
-  btnCraft: document.getElementById('btn-craft'),
+  btnOpenKiichuBot: document.getElementById('btn-open-kiichubot'),
   btnJournal: document.getElementById('btn-journal'),
   btnInspectMode: document.getElementById('btn-inspect-mode'),
   btnHints: document.getElementById('btn-hints'),
   btnAudio: document.getElementById('btn-audio'),
+  btnFaacNavi: document.getElementById('btn-faac-navi'),
   sceneViewport: document.getElementById('scene-viewport'),
   sceneBackdrop: document.getElementById('scene-backdrop'),
   sceneCanvas: document.getElementById('scene-canvas'),
@@ -88,12 +83,12 @@ function renderHud() {
   els.btnJournal.title = isMetaRevealed
     ? "Firefox's Memory Journal"
     : 'Investigation Journal & Tasks';
-  const tp = state.getTaskProgress();
-  els.tasksDisplay.textContent = `📋 ${tp.done}/${tp.total}`;
-  els.tasksDisplay.title = `${tp.routeTitle}: ${tp.done}/${tp.total} tasks complete`;
   els.legsDisplay.textContent = `🦵 ${state.legs}/3`;
-  els.stardustDisplay.textContent = `✨ ${state.stardust}`;
-  els.foxtrustDisplay.textContent = `🦊 ${state.foxTrust}`;
+  els.legsDisplay.classList.toggle('danger', state.legs <= 1);
+  els.legsDisplay.title =
+    state.legs <= 1
+      ? 'WARNING: 1 Leg left! Lose all 3 legs and your entire save deletes!'
+      : 'Moderation Strikes (0/3 deletes save!)';
 }
 
 function renderInventory() {
@@ -175,11 +170,39 @@ function renderChannels() {
     btn.addEventListener('click', () => {
       if (!accessible || dialogueManager.isOpen) return;
       audio.playClick();
-      els.channelDrawer.classList.add('hidden');
       sceneManager.loadScene(scene.id);
     });
     els.channelList.appendChild(btn);
   }
+
+  const divider = document.createElement('div');
+  divider.className = 'channel-divider';
+  divider.textContent = 'TOOLS & BOTS';
+  els.channelList.appendChild(divider);
+
+  const craftBtn = document.createElement('button');
+  craftBtn.type = 'button';
+  craftBtn.className = 'channel-item utility-channel';
+  craftBtn.innerHTML = '<span>#crafting-bench</span><span>🛠️</span>';
+  craftBtn.title = 'Combine items into gadgets, gifts, and passes';
+  craftBtn.addEventListener('click', () => {
+    if (dialogueManager.isOpen) return;
+    audio.playClick();
+    modalsManager.openCrafting();
+  });
+  els.channelList.appendChild(craftBtn);
+
+  const botBtn = document.createElement('button');
+  botBtn.type = 'button';
+  botBtn.className = 'channel-item utility-channel';
+  botBtn.innerHTML = '<span>#kiichu-bot</span><span>🤖</span>';
+  botBtn.title = 'Run !profile, !tasks, !stardust, !pull, and !cheats';
+  botBtn.addEventListener('click', () => {
+    if (dialogueManager.isOpen) return;
+    audio.playClick();
+    modalsManager.openKiichuBot();
+  });
+  els.channelList.appendChild(botBtn);
 }
 
 dialogueManager = new DialogueManager({
@@ -242,21 +265,30 @@ modalsManager = new ModalsManager({
   toast: showToast,
 });
 
-// HUD Button Listeners
-els.btnChannels.addEventListener('click', () => {
-  audio.playClick();
-  renderChannels();
-  els.channelDrawer.classList.toggle('hidden');
-});
+function getNaviHintText() {
+  if (!state.getFlag('hubPowerRestored')) {
+    return 'Hey! Listen! Search #general racks/crates for Festive Fairy Lights + Broken Server Cable, then open #crafting-bench in the left ribbon!';
+  }
+  const tp = state.getTaskProgress();
+  if (!state.getFlag('routeTasksComplete')) {
+    return `Watch out! You have ${tp.done}/${tp.total} ${tp.routeTitle} tasks cleared. Check !tasks in #kiichu-bot or toggle Hints!`;
+  }
+  if (!state.getFlag('elevatorUnlocked') && !state.getFlag('officeHatchUnlocked')) {
+    return 'Hey! Look! Visit Striker & Orlando in #voice-lounge or craft an Admin Pass—just don’t test the Admin Elevator empty-handed or you’ll lose a Leg!';
+  }
+  return 'Listen! Head up to #admin-tower or check !profile in #kiichu-bot to track 100% completion (and show Firefox any crafted items for a roast)!';
+}
 
-els.btnCloseChannels.addEventListener('click', () => {
-  els.channelDrawer.classList.add('hidden');
-});
-
-els.btnCraft.addEventListener('click', () => {
+// Ribbon & HUD Button Listeners
+els.btnOpenKiichuBot.addEventListener('click', () => {
   if (dialogueManager.isOpen) return;
   audio.playClick();
-  modalsManager.openCrafting();
+  modalsManager.openKiichuBot();
+});
+
+els.btnFaacNavi.addEventListener('click', () => {
+  if (dialogueManager.isOpen) return;
+  dialogueManager.showFaacInspect('Navi-FAAC Hint', getNaviHintText());
 });
 
 els.btnJournal.addEventListener('click', () => {
@@ -294,7 +326,7 @@ window.addEventListener('keydown', (event) => {
   }
 
   if (!els.modalBackdrop.classList.contains('hidden')) {
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && !modalsManager.locked) {
       modalsManager.close();
     }
     return;
@@ -315,7 +347,6 @@ window.addEventListener('keydown', (event) => {
 
   if (event.key === 'Escape') {
     state.clearSelection();
-    els.channelDrawer.classList.add('hidden');
     if (sceneManager.inspectMode) {
       sceneManager.setInspectMode(false);
       els.btnInspectMode.setAttribute('aria-pressed', 'false');

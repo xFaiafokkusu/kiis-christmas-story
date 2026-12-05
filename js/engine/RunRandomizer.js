@@ -17,14 +17,14 @@ export function randInt(min, max) {
 }
 
 const SIGNER_POOL = [
-  'grasshiro',
+  'Timeless',
   'bossman',
   'Miya',
   'Raeka',
   'Orlando',
   'nibarder',
   'aneno',
-  'gava',
+  'Koyi',
 ];
 
 export const TASK_MINIGAME_META = {

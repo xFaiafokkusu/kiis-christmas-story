@@ -119,6 +119,23 @@ export class SceneRenderer {
     // Kiichan (x:5%, y:44%, w:13%, h:36%)
     this.drawKiichanSprite(ctx, 110, 325, time);
 
+    // 4th-Wall Firefox Frame Tear in upper-right sky (x:81%, y:5%, w:15%, h:12%)
+    ctx.fillStyle = '#070b17';
+    ctx.fillRect(778, 27, 144, 65);
+    ctx.strokeStyle = Math.sin(time / 130) > 0 ? '#22d3ee' : '#f472b6';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(778, 27, 144, 65);
+    ctx.fillStyle = 'rgba(34, 211, 238, 0.25)';
+    ctx.fillRect(784 + Math.sin(time / 90) * 4, 34, 62, 6);
+    ctx.fillStyle = 'rgba(244, 114, 182, 0.25)';
+    ctx.fillRect(838 - Math.cos(time / 110) * 4, 78, 74, 5);
+    ctx.fillStyle = '#22d3ee';
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText('🦊 [FIREFOX.EXE]', 792, 56);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '10px monospace';
+    ctx.fillText('Show crafted items!', 792, 72);
+
     // Announcement Board (x:22%, y:16%, w:22%, h:32%)
     const powered = Boolean(state.getFlag('hubPowerRestored'));
     ctx.fillStyle = '#1e293b';
@@ -250,7 +267,7 @@ export class SceneRenderer {
     ctx.font = 'bold 12px monospace';
     ctx.fillText(archDone ? '[TASK DONE]' : `[TASK: ${archLabel}]`, 92, 90);
 
-    // gava text-chat cosplay corner (x:39%, y:6%, w:22%, h:13%)
+    // Koyi text-chat cosplay corner (x:39%, y:6%, w:22%, h:13%)
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(374, 32, 211, 70);
     ctx.strokeStyle = '#a855f7';
@@ -259,7 +276,7 @@ export class SceneRenderer {
     ctx.save();
     ctx.translate(418, 64);
     ctx.scale(0.5, 0.5);
-    this.drawCharacterSprite(ctx, 0, 0, '#a855f7', '#f5d0fe', 'gava', false);
+    this.drawCharacterSprite(ctx, 0, 0, '#a855f7', '#f5d0fe', 'Koyi', false);
     ctx.restore();
     ctx.fillStyle = '#e9d5ff';
     ctx.font = 'bold 11px monospace';
@@ -269,7 +286,7 @@ export class SceneRenderer {
     ctx.fillText('[#text-chat only]', 456, 74);
     ctx.fillText('(never joins VC)', 456, 90);
 
-    // aneno & grasshiro counter
+    // aneno & Timeless counter
     const desk = this.pxBounds(
       'meme_archive',
       'aneno_grasshiro_desk',
@@ -279,7 +296,7 @@ export class SceneRenderer {
     ctx.fillStyle = '#312e81';
     ctx.fillRect(desk.x + 4, desk.y + 92, desk.w - 8, 114);
     this.drawCharacterSprite(ctx, desk.cx - 46, desk.y + 62, '#10b981', '#a7f3d0', 'aneno', false);
-    this.drawCharacterSprite(ctx, desk.cx + 46, desk.y + 62, '#22c55e', '#fde68a', 'grasshiro', false);
+    this.drawCharacterSprite(ctx, desk.cx + 46, desk.y + 62, '#22c55e', '#fde68a', 'Timeless', false);
 
     // sans & kasako stall
     const stall = this.pxBounds(
@@ -400,14 +417,14 @@ export class SceneRenderer {
       ctx.fillRect(table.cx + 4, table.y + 32, 54, 22);
     }
 
-    // Striker & Vanity Sanctuary Gate (fixed far right)
+    // Striker & Orlando Sanctuary Gate (fixed far right)
     ctx.fillStyle = state.getFlag('sanctuaryGateOpen') ? '#064e3b' : '#3b0764';
     ctx.fillRect(726, 126, 194, 270);
     ctx.strokeStyle = '#f4c95d';
     ctx.strokeRect(726, 126, 194, 270);
     if (!state.getFlag('sanctuaryGateOpen')) {
       this.drawCharacterSprite(ctx, 774, 252, '#ef4444', '#fecaca', 'Striker', false);
-      this.drawCharacterSprite(ctx, 864, 252, '#8b5cf6', '#ddd6fe', 'Vanity', false);
+      this.drawCharacterSprite(ctx, 864, 252, '#f59e0b', '#fef3c7', 'Orlando', false);
     } else {
       ctx.fillStyle = '#6ee7b7';
       ctx.font = 'bold 14px sans-serif';

@@ -13,6 +13,19 @@ function getStationLabel(state, stationId, fallback) {
 
 export const INITIAL_SCENE = 'discord_hub';
 
+const FIREFOX_ROAST_ITEMS = {
+  emergency_override_link: 'firefox_roast_override_link',
+  archival_gift_box: 'firefox_roast_gift_box',
+  fake_admin_pass: 'firefox_roast_fake_admin',
+  legacy_admin_pass: 'firefox_roast_legacy_admin',
+  cozy_coaxing_kit: 'firefox_roast_cozy_kit',
+  peace_offering_package: 'firefox_roast_peace_offering',
+  underground_archive_pass: 'firefox_roast_archive_pass',
+  mystery_disguise: 'firefox_roast_mystery_disguise',
+  restored_master_key: 'firefox_roast_restored_key',
+  master_override_usb: 'firefox_roast_usb',
+};
+
 const SCENE_LABELS = {
   discord_hub: '#general',
   meme_archive: '#memes-and-archive',
@@ -141,6 +154,20 @@ export const SCENES = {
           'FAAC: "A snowdrift mound next to the router junction. Worth digging through for spare hub parts!"',
       },
       {
+        id: 'hub_firefox_tear',
+        label: 'Firefox (4th-Wall Tear)',
+        x: 81,
+        y: 5,
+        width: 15,
+        height: 12,
+        glitched: true,
+        getDialogueId: () => 'firefox_hub_talk',
+        onUseItem: FIREFOX_ROAST_ITEMS,
+        onUseAnyItem: 'firefox_roast_raw',
+        faacInspect:
+          'FAAC: "Hey! Listen! Firefox tore a tiny dev window right into #general! Try clicking him or showing him something you crafted!"',
+      },
+      {
         id: 'hub_trapdoor',
         label: 'Lobby Trapdoor',
         x: 39,
@@ -227,25 +254,25 @@ export const SCENES = {
       },
       {
         id: 'gava_cosplay_corner',
-        label: 'gava (Cosplay Text Nook)',
+        label: 'Koyi (Cosplay Text Nook)',
         x: 39,
         y: 6,
         width: 22,
         height: 13,
         getDialogueId: () => 'gava_text_chat_talk',
         faacInspect:
-          'FAAC: "gava’s cozy text-only cosplay corner in #memes-and-archive. Strictly allergic to joining VCs—pure keyboard commentary only."',
+          'FAAC: "Koyi’s cozy text-only cosplay corner in #memes-and-archive. Strictly allergic to joining VCs—pure keyboard commentary only."',
       },
       {
         id: 'aneno_grasshiro_desk',
-        label: 'aneno & grasshiro',
+        label: 'aneno & Timeless',
         x: 8,
         y: 34,
         width: 22,
         height: 42,
         getDialogueId: () => 'aneno_grasshiro_talk',
         faacInspect:
-          'FAAC: "grasshiro was an old head mod before the corporate reshuffle demoted him. Now he and aneno guard the finest reaction images in server history."',
+          'FAAC: "aneno (still recovering from Kiichan’s Finding Aneno beach episode) and Timeless—who isn’t a mod at all, he just helps out nonstop!"',
       },
       {
         id: 'sans_kasako_stall',
@@ -334,7 +361,7 @@ export const SCENES = {
         height: 46,
         getDialogueId: () => 'tetrio_cabinet_intro',
         faacInspect:
-          'FAAC: "Striker & Vanity only respect raw stack speed. Clear 2 lines on this cabinet to print a verified TETR.IO High-Score Pass!"',
+          'FAAC: "Striker & Orlando only respect serious stack speed. Clear 6 full lines under rising garbage pressure to print a TETR.IO High-Score Pass!"',
       },
       {
         id: 'lounge_snack_table',
@@ -349,7 +376,7 @@ export const SCENES = {
       },
       {
         id: 'striker_vanity_gate',
-        label: 'Striker & Vanity (Sanctuary Gate)',
+        label: 'Striker & Orlando (Sanctuary Gate)',
         x: 75,
         y: 22,
         width: 21,
@@ -367,7 +394,7 @@ export const SCENES = {
           legacy_admin_pass: 'gate_open_legacy',
         },
         faacInspect:
-          'FAAC: "Striker—legendary editor of server slander videos—and Vanity, guardian of the velvet rope. Impress them with TETR.IO or a baffling disguise."',
+          'FAAC: "Striker—legendary editor of server slander videos—and Orlando, Raeka’s manager and a constant chatter on Kiichan’s server."',
       },
       {
         id: 'voice_back_hub',
@@ -610,8 +637,14 @@ export const SCENES = {
         onInteract: (state, engine) => {
           if (state.getFlag('elevatorUnlocked')) {
             engine.loadScene('admin_tower');
-          } else {
+          } else if (
+            state.hasItem('fake_admin_pass') ||
+            state.hasItem('legacy_admin_pass') ||
+            state.hasItem('mystery_disguise')
+          ) {
             engine.dialogue.start('elevator_locked');
+          } else {
+            engine.dialogue.start('elevator_locked_denied');
           }
         },
         onUseItem: {
@@ -620,7 +653,7 @@ export const SCENES = {
           mystery_disguise: 'elevator_use_disguise',
         },
         faacInspect:
-          'FAAC: "Direct lift to Henry’s Obsidian Administrative Tower. Requires an Admin Pass—real, fake, or ridiculously disguised."',
+          'FAAC: "Direct lift to Henry’s Obsidian Administrative Tower. Watch out—testing it without clearance costs a Leg!"',
       },
       {
         id: 'sanctuary_back_voice',
@@ -630,7 +663,7 @@ export const SCENES = {
         width: 24,
         height: 13,
         onInteract: (_state, engine) => engine.loadScene('voice_lounge'),
-        faacInspect: 'FAAC: "Slip back past Striker & Vanity into #voice-lounge."',
+        faacInspect: 'FAAC: "Slip back past Striker & Orlando into #voice-lounge."',
       },
     ],
   },
@@ -651,8 +684,10 @@ export const SCENES = {
         height: 46,
         glitched: true,
         getDialogueId: () => 'firefox_tunnel_talk',
+        onUseItem: FIREFOX_ROAST_ITEMS,
+        onUseAnyItem: 'firefox_roast_raw',
         faacInspect:
-          'FAAC: "Firefox lives right inside the source frame between timelines. If anyone knows how to break Henry’s script, it’s this developer spirit."',
+          'FAAC: "Hey! Listen! Firefox lives right inside the source frame between timelines. Show him crafted items for pure dev sarcasm!"',
       },
       {
         id: 'office_hatch',

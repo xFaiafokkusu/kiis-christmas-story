@@ -252,7 +252,7 @@ export function renderCardSwipe(container, { audio, toast, closeModal, onComplet
 }
 
 export function renderSimonMemory(container, { audio, toast, closeModal, onComplete }) {
-  const roundLengths = [3, 4, 5];
+  const roundLengths = [4, 5, 6];
   let roundIdx = 0;
   let sequence = [];
   let userStep = 0;
@@ -300,8 +300,8 @@ export function renderSimonMemory(container, { audio, toast, closeModal, onCompl
     sequence.forEach((padIdx, step) => {
       timers.push(
         window.setTimeout(() => {
-          flashPad(padIdx, 300);
-        }, 420 + step * 460)
+          flashPad(padIdx, 240);
+        }, 340 + step * 350)
       );
     });
 
@@ -310,7 +310,7 @@ export function renderSimonMemory(container, { audio, toast, closeModal, onCompl
         acceptingInput = true;
         statusEl.textContent = 'Your turn! Repeat the pattern.';
         statusEl.style.color = '#22d3ee';
-      }, 420 + sequence.length * 460)
+      }, 340 + sequence.length * 350)
     );
   };
 
@@ -362,11 +362,11 @@ export function renderSimonMemory(container, { audio, toast, closeModal, onCompl
 
 export function renderCalibrateDistributor(container, { audio, toast, closeModal, onComplete }) {
   const bands = [
-    { name: 'Audio Feed', color: '#22d3ee', winStart: 25 + Math.floor(Math.random() * 45), speed: 1.55 },
-    { name: 'Video Bitrate', color: '#facc15', winStart: 25 + Math.floor(Math.random() * 45), speed: 1.85 },
-    { name: 'Chat Relay', color: '#a855f7', winStart: 25 + Math.floor(Math.random() * 45), speed: 2.15 },
+    { name: 'Audio Feed', color: '#22d3ee', winStart: 20 + Math.floor(Math.random() * 55), speed: 2.2 },
+    { name: 'Video Bitrate', color: '#facc15', winStart: 20 + Math.floor(Math.random() * 55), speed: 2.65 },
+    { name: 'Chat Relay', color: '#a855f7', winStart: 20 + Math.floor(Math.random() * 55), speed: 3.1 },
   ];
-  const WIN_WIDTH = 22;
+  const WIN_WIDTH = 12;
   let activeIdx = 0;
   let pos = 0;
   let dir = 1;

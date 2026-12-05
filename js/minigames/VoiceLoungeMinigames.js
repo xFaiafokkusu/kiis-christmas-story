@@ -2,8 +2,8 @@ import { shuffle } from '../engine/RunRandomizer.js';
 
 /**
  * Voice Lounge Minigames:
- *  1) DJ bossman & gava's Randomized League & Community Trivia Quiz + Soundboard
- *  2) Playable TETR.IO Mini-Sprint to unlock Striker & Vanity's Gate Pass
+ *  1) DJ bossman's Hard-Mode Timed League & Community Trivia Quiz + Soundboard
+ *  2) Playable TETR.IO 6-Line Sprint (rising garbage + accelerating drop) to unlock Striker & Orlando's Gate Pass
  */
 
 const TRIVIA_POOL = [
@@ -37,12 +37,12 @@ const TRIVIA_POOL = [
     correct: 0,
   },
   {
-    q: 'What is gava well known for in the community (strictly in text channels, never VC)?',
+    q: 'What is Koyi well known for in the community (strictly in text channels, never VC)?',
     options: ['Cosplaying', 'Mining obsidian IRL', 'Deleting patch notes'],
     correct: 0,
   },
   {
-    q: 'Who used to create short "server slander" meme videos and now guards the Sanctuary gate?',
+    q: 'Who used to create short "server slander" meme videos and now guards the Sanctuary gate with Orlando?',
     options: ['Striker', 'Henry', 'Seed'],
     correct: 0,
   },
@@ -53,11 +53,11 @@ const TRIVIA_POOL = [
   },
   {
     q: 'Which two lorekeepers guard the #mod-sanctuary archival terminals?',
-    options: ['Miya & Raeka', 'aneno & grasshiro', 'bossman & Striker'],
+    options: ['Miya & Raeka', 'aneno & Timeless', 'bossman & Striker'],
     correct: 0,
   },
   {
-    q: 'Who serves as Raeka’s manager and writes descriptive lore logs for Kiichan?',
+    q: 'Who serves as Raeka’s manager and is a frequent chatter on Kiichan’s server?',
     options: ['Orlando', 'Striker', 'Henry'],
     correct: 0,
   },
@@ -71,15 +71,34 @@ const TRIVIA_POOL = [
     options: ['5 players', '4 players', '6 players'],
     correct: 0,
   },
+  {
+    q: 'During which cursed beach episode stream did Kiichan desperately hunt the reef like Finding Nemo?',
+    options: ['Finding Aneno', 'Finding Gustavo', 'Finding Timeless'],
+    correct: 0,
+  },
+  {
+    q: 'According to sir Grass’s "100% real" lore, Kiichan’s colors and star clips are inspired by which flag?',
+    options: ['The Philippine flag', 'The Antarctic flag', 'The Pirate Jolly Roger'],
+    correct: 0,
+  },
+  {
+    q: 'True or false about Timeless in #memes-and-archive: is he actually a server moderator?',
+    options: ['No—he is not a mod, he just helps a ton!', 'Yes—Supreme Head Mod', 'He is Henry’s backup AI'],
+    correct: 0,
+  },
 ];
 
 export function renderVoiceTrivia(
   container,
   { state, audio, toast, closeModal, refreshScene, onRouteCheck }
 ) {
+  const TOTAL_QS = 6;
+  const PASS_SCORE = 5;
+  const Q_SECONDS = 12;
+
   const buildQuestions = () =>
     shuffle(TRIVIA_POOL)
-      .slice(0, 4)
+      .slice(0, TOTAL_QS)
       .map((item) => {
         const correctText = item.options[item.correct];
         const shuffledOptions = shuffle(item.options);
@@ -91,11 +110,31 @@ export function renderVoiceTrivia(
       });
 
   let questions = buildQuestions();
-
   let qIdx = 0;
   let score = 0;
+  let qTimeLeft = Q_SECONDS;
+  let qTimerId = null;
+
+  const stopQTimer = () => {
+    if (qTimerId !== null) {
+      window.clearInterval(qTimerId);
+      qTimerId = null;
+    }
+  };
+
+  const advanceQuestion = () => {
+    stopQTimer();
+    qIdx += 1;
+    if (qIdx >= questions.length) {
+      finishQuiz();
+    } else {
+      renderQuestion();
+    }
+  };
 
   const renderQuestion = () => {
+    stopQTimer();
+    qTimeLeft = Q_SECONDS;
     const item = questions[qIdx];
     container.innerHTML = `
       <div class="minigame-wrap">
@@ -105,7 +144,7 @@ export function renderVoiceTrivia(
             <button type="button" class="btn-secondary sb-btn" data-sb="1">♫ Pentakill</button>
             <button type="button" class="btn-secondary sb-btn" data-sb="2">🦊 Fox Chirp</button>
           </span>
-          <strong>Q ${qIdx + 1}/${questions.length} | Score: ${score}</strong>
+          <strong>Q ${qIdx + 1}/${questions.length} | Score: ${score} (Need ${PASS_SCORE}) | <span id="trivia-timer" style="color:#fde047;">${qTimeLeft}s</span></strong>
         </div>
         <div class="panel-card">
           <div style="font-size:14px;font-weight:700;color:#fef08a;">${item.q}</div>
@@ -121,6 +160,19 @@ export function renderVoiceTrivia(
       </div>
     `;
 
+    const timerEl = container.querySelector('#trivia-timer');
+    qTimerId = window.setInterval(() => {
+      qTimeLeft -= 1;
+      if (timerEl) {
+        timerEl.textContent = `${Math.max(0, qTimeLeft)}s`;
+        timerEl.style.color = qTimeLeft <= 4 ? '#fda4af' : '#fde047';
+      }
+      if (qTimeLeft <= 0) {
+        audio.playLegLost();
+        advanceQuestion();
+      }
+    }, 1000);
+
     container.querySelectorAll('.sb-btn').forEach((btn) => {
       btn.addEventListener('click', () => audio.playSoundboard(Number(btn.dataset.sb)));
     });
@@ -134,18 +186,14 @@ export function renderVoiceTrivia(
         } else {
           audio.playLegLost();
         }
-        qIdx += 1;
-        if (qIdx >= questions.length) {
-          finishQuiz();
-        } else {
-          renderQuestion();
-        }
+        advanceQuestion();
       });
     });
   };
 
   const finishQuiz = () => {
-    const passed = score >= 3;
+    stopQTimer();
+    const passed = score >= PASS_SCORE;
     if (passed) {
       audio.playSuccess();
       state.setFlag('voiceTriviaRunDone', true);
@@ -153,13 +201,13 @@ export function renderVoiceTrivia(
       state.unlockCard('card_bossman_gava');
       state.addStardust(25);
       state.addFoxTrust(10);
-      toast('Trivia cleared! +bossman & gava Card, +25 Stardust, +10 Fox Trust');
+      toast('Trivia cleared! +bossman & Koyi Card, +25 Stardust, +10 Fox Trust');
       onRouteCheck?.();
     }
     container.innerHTML = `
       <div class="panel-card" style="text-align:center;padding:18px;">
         <h3 style="margin:0;color:${passed ? '#34d399' : '#fda4af'};">
-          ${passed ? 'bossman: "S-Tier Lore Master!"' : 'bossman: "Close—brush up and try again!"'}
+          ${passed ? 'bossman: "S-Tier Lore Master!"' : `bossman: "Close—you need ${PASS_SCORE}/${TOTAL_QS} under 12s each!"`}
         </h3>
         <p>You scored <strong>${score}/${questions.length}</strong>.</p>
         <div style="display:flex;justify-content:center;gap:8px;">
@@ -181,6 +229,8 @@ export function renderVoiceTrivia(
   };
 
   renderQuestion();
+
+  return () => stopQTimer();
 }
 
 export function renderTetrioSprint(
@@ -190,6 +240,8 @@ export function renderTetrioSprint(
   const COLS = 10;
   const ROWS = 16;
   const SIZE = 20;
+  const TARGET_LINES = 6;
+  const GARBAGE_SECONDS = 14;
   const PIECES = [
     { shape: [[1, 1, 1, 1]], color: '#22d3ee' },
     { shape: [[1, 1], [1, 1]], color: '#facc15' },
@@ -200,17 +252,16 @@ export function renderTetrioSprint(
     { shape: [[1, 1, 0], [0, 1, 1]], color: '#ef4444' },
   ];
 
+  const makeGarbageRow = (holesCount = 2) => {
+    const holes = new Set(shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, holesCount));
+    return Array.from({ length: COLS }, (_, c) => (holes.has(c) ? null : '#475569'));
+  };
+
   const buildBoard = () => {
     const b = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
-    const garbageRows = Math.min(2, Math.max(0, (state.loopCount || 1) - 1));
+    const garbageRows = Math.min(4, 1 + (state.loopCount || 1));
     for (let i = 0; i < garbageRows; i += 1) {
-      const r = ROWS - 1 - i;
-      const holes = new Set(shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 3));
-      for (let c = 0; c < COLS; c += 1) {
-        if (!holes.has(c)) {
-          b[r][c] = '#475569';
-        }
-      }
+      b[ROWS - 1 - i] = makeGarbageRow(2);
     }
     return b;
   };
@@ -220,20 +271,27 @@ export function renderTetrioSprint(
   let lines = 0;
   let score = 0;
   let pieceCount = 0;
+  let garbageCountdown = GARBAGE_SECONDS;
   let startTime = performance.now();
   let current = null;
+  let nextDef = null;
   let gameOver = false;
   let won = false;
-  let dropTimer = null;
+  let dropTimeout = null;
+  let garbageTimer = null;
   let winCloseTimer = null;
 
   container.innerHTML = `
     <div class="tetrio-layout">
       <canvas id="tetrio-canvas" class="tetrio-canvas" width="${COLS * SIZE}" height="${ROWS * SIZE}"></canvas>
-      <div class="panel-card" style="width:248px;">
-        <strong style="color:#22d3ee;">TETR.IO Sprint Goal</strong>
-        <p style="margin:0;color:#cbd5e1;">Clear <strong>2 lines</strong> or reach <strong>200 pts</strong> to earn Striker & Vanity's High-Score Pass!</p>
-        <div id="tet-stats" style="font-family:monospace;color:#fde047;">Lines: 0/2 | Score: 0 | PPS: 0.00</div>
+      <div class="panel-card" style="width:258px;">
+        <strong style="color:#22d3ee;">TETR.IO Hard Sprint Goal</strong>
+        <p style="margin:0;color:#cbd5e1;font-size:12px;">Clear <strong>${TARGET_LINES} full lines</strong> under accelerating gravity &amp; rising garbage to earn Striker &amp; Orlando's Gate Pass!</p>
+        <div id="tet-stats" style="font-family:monospace;color:#fde047;font-size:12px;">Lines: 0/${TARGET_LINES} | Score: 0 | PPS: 0.00</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;background:#090d1a;border:1px solid #334155;border-radius:6px;padding:6px 8px;">
+          <span style="font-size:11px;color:#94a3b8;">NEXT<br/><strong id="tet-garbage" style="color:#fda4af;">Garbage: ${GARBAGE_SECONDS}s</strong></span>
+          <canvas id="tetrio-next" width="84" height="44" style="background:#070c18;border-radius:4px;"></canvas>
+        </div>
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
           <button type="button" class="btn-secondary" id="tet-rot-l" title="Rotate Left (Z)">↺ (Z)</button>
           <button type="button" class="btn-secondary" id="tet-down" title="Soft Drop (Down/S)">▼</button>
@@ -243,25 +301,38 @@ export function renderTetrioSprint(
           <button type="button" class="btn-secondary" id="tet-right" title="Move Right (Right/D)">▶</button>
         </div>
         <button type="button" class="btn-secondary hidden" id="tet-retry">Retry Sprint</button>
-        <span style="font-size:11px;color:#94a3b8;">Move: Arrows/WASD | Rotate: Z (Left) / C (Right) | Hard Drop: Space</span>
+        <span style="font-size:11px;color:#94a3b8;">Move: Arrows/WASD | Rotate: Z / C / Up | Hard Drop: Space</span>
       </div>
     </div>
   `;
 
   const canvas = container.querySelector('#tetrio-canvas');
   const ctx = canvas.getContext('2d');
+  const nextCanvas = container.querySelector('#tetrio-next');
+  const nextCtx = nextCanvas.getContext('2d');
   const statsEl = container.querySelector('#tet-stats');
+  const garbageEl = container.querySelector('#tet-garbage');
   const retryBtn = container.querySelector('#tet-retry');
 
-  const nextBagPiece = () => {
+  const drawFromBag = () => {
     if (bag.length === 0) {
-      bag = PIECES.map((_, i) => i);
-      for (let i = bag.length - 1; i > 0; i -= 1) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [bag[i], bag[j]] = [bag[j], bag[i]];
-      }
+      bag = shuffle(PIECES.map((_, i) => i));
     }
     return PIECES[bag.pop()];
+  };
+
+  const getDropMs = () => Math.max(130, 340 - lines * 32);
+
+  const scheduleDrop = () => {
+    if (dropTimeout !== null) {
+      window.clearTimeout(dropTimeout);
+      dropTimeout = null;
+    }
+    if (gameOver || won) return;
+    dropTimeout = window.setTimeout(() => {
+      move(0, 1);
+      scheduleDrop();
+    }, getDropMs());
   };
 
   const collides = (nx, ny, shape) => {
@@ -277,8 +348,28 @@ export function renderTetrioSprint(
     return false;
   };
 
+  const drawNextPreview = () => {
+    nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+    if (!nextDef) return;
+    const cell = 12;
+    const rows = nextDef.shape.length;
+    const cols = nextDef.shape[0].length;
+    const ox = Math.floor((nextCanvas.width - cols * cell) / 2);
+    const oy = Math.floor((nextCanvas.height - rows * cell) / 2);
+    nextCtx.fillStyle = nextDef.color;
+    for (let r = 0; r < rows; r += 1) {
+      for (let c = 0; c < cols; c += 1) {
+        if (nextDef.shape[r][c]) {
+          nextCtx.fillRect(ox + c * cell + 1, oy + r * cell + 1, cell - 2, cell - 2);
+        }
+      }
+    }
+  };
+
   const spawn = () => {
-    const def = nextBagPiece();
+    const def = nextDef || drawFromBag();
+    nextDef = drawFromBag();
+    drawNextPreview();
     current = {
       shape: def.shape.map((row) => [...row]),
       color: def.color,
@@ -291,6 +382,22 @@ export function renderTetrioSprint(
       retryBtn.classList.remove('hidden');
       audio.playLegLost();
     }
+  };
+
+  const pushGarbageRow = () => {
+    if (gameOver || won) return;
+    board.shift();
+    board.push(makeGarbageRow(Math.random() < 0.5 ? 1 : 2));
+    audio.playClick();
+    if (current && collides(current.x, current.y, current.shape)) {
+      current.y -= 1;
+      if (current.y < 0 || collides(current.x, current.y, current.shape)) {
+        gameOver = true;
+        retryBtn.classList.remove('hidden');
+        audio.playLegLost();
+      }
+    }
+    draw();
   };
 
   const lockPiece = () => {
@@ -314,17 +421,21 @@ export function renderTetrioSprint(
       }
     }
 
-    if (!won && (lines >= 2 || score >= 200)) {
+    if (!won && lines >= TARGET_LINES) {
       won = true;
       current = null;
-      if (dropTimer !== null) {
-        window.clearInterval(dropTimer);
-        dropTimer = null;
+      if (dropTimeout !== null) {
+        window.clearTimeout(dropTimeout);
+        dropTimeout = null;
+      }
+      if (garbageTimer !== null) {
+        window.clearInterval(garbageTimer);
+        garbageTimer = null;
       }
       audio.playSuccess();
       state.addItem('tetrio_pass');
-      state.addStardust(20);
-      toast('TETR.IO High-Score Pass printed! +20 Stardust');
+      state.addStardust(25);
+      toast('TETR.IO 6-Line Pass printed! +25 Stardust');
       onRouteCheck?.();
       refreshScene();
       winCloseTimer = window.setTimeout(() => closeModal(), 650);
@@ -461,10 +572,17 @@ export function renderTetrioSprint(
     const elapsed = Math.max(1, (performance.now() - startTime) / 1000);
     const pps = (pieceCount / elapsed).toFixed(2);
     statsEl.textContent = won
-      ? `PASSED! Lines: ${lines} | Score: ${score}`
+      ? `PASSED! Lines: ${lines}/${TARGET_LINES} | Score: ${score}`
       : gameOver
         ? 'TOP OUT! Press Retry to try again.'
-        : `Lines: ${lines}/2 | Score: ${score} | PPS: ${pps}`;
+        : `Lines: ${lines}/${TARGET_LINES} | Score: ${score} | PPS: ${pps}`;
+    if (garbageEl) {
+      garbageEl.textContent = won
+        ? 'CLEARED!'
+        : gameOver
+          ? 'TOP OUT'
+          : `Garbage: ${garbageCountdown}s`;
+    }
   };
 
   const resetSprint = () => {
@@ -473,12 +591,15 @@ export function renderTetrioSprint(
     lines = 0;
     score = 0;
     pieceCount = 0;
+    garbageCountdown = GARBAGE_SECONDS;
     startTime = performance.now();
     gameOver = false;
     won = false;
+    nextDef = null;
     retryBtn.classList.add('hidden');
     spawn();
     draw();
+    scheduleDrop();
   };
 
   const onKey = (e) => {
@@ -536,11 +657,22 @@ export function renderTetrioSprint(
 
   spawn();
   draw();
-  dropTimer = window.setInterval(() => move(0, 1), 520);
+  scheduleDrop();
+  garbageTimer = window.setInterval(() => {
+    if (gameOver || won) return;
+    garbageCountdown -= 1;
+    if (garbageCountdown <= 0) {
+      garbageCountdown = GARBAGE_SECONDS;
+      pushGarbageRow();
+    } else {
+      draw();
+    }
+  }, 1000);
 
   return () => {
     window.removeEventListener('keydown', onKey);
-    if (dropTimer !== null) window.clearInterval(dropTimer);
+    if (dropTimeout !== null) window.clearTimeout(dropTimeout);
+    if (garbageTimer !== null) window.clearInterval(garbageTimer);
     if (winCloseTimer !== null) window.clearTimeout(winCloseTimer);
   };
 }

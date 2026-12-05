@@ -123,8 +123,20 @@ export class DialogueManager {
     if (objectKey) {
       this.state.recordInspection(objectKey);
     }
+    const naviCalls = ['Hey! Listen!', 'Hey! Look!', 'Listen!', 'Watch out!'];
+    const call = naviCalls[Math.floor(Math.random() * naviCalls.length)];
+    let cleanText = (text || '').trim();
+    if (cleanText.startsWith('FAAC:')) {
+      cleanText = cleanText.slice(5).trim();
+      if (cleanText.startsWith('"') && cleanText.endsWith('"')) {
+        cleanText = cleanText.slice(1, -1);
+      }
+    }
+    const formatted =
+      /^(Hey!|Listen!|Watch out!)/i.test(cleanText) ? cleanText : `${call} ${cleanText}`;
+
     this.el.faacTitle.textContent = title;
-    this.el.faacText.textContent = text;
+    this.el.faacText.textContent = `🧚 "${formatted}"`;
     this.el.faacBox.classList.remove('hidden');
 
     if (this.faacHideTimer) {
@@ -172,6 +184,8 @@ export class DialogueManager {
     this.el.speaker.textContent = node.speaker || 'Narrator';
     if ((node.speaker || '').startsWith('Kiichan') || node.portrait === 'kiichan') {
       this.el.portrait.innerHTML = KIICHAN_PORTRAIT_SVG;
+    } else if ((node.speaker || '').startsWith('FAAC') && (!node.portrait || node.portrait === '🎩')) {
+      this.el.portrait.textContent = '🧚';
     } else {
       this.el.portrait.textContent = node.portrait || '🦊';
     }

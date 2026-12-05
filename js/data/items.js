@@ -116,7 +116,7 @@ export const ITEMS = {
     id: 'underground_archive_pass',
     name: 'Underground Archive Pass',
     icon: '🗝️',
-    description: 'VIP barter token recognized by aneno & grasshiro.',
+    description: 'VIP barter token recognized by aneno & Timeless.',
   },
   maid_outfit: {
     id: 'maid_outfit',
@@ -158,7 +158,7 @@ export const ITEMS = {
     id: 'tetrio_pass',
     name: 'TETR.IO High-Score Pass',
     icon: '🧱',
-    description: 'Verified sprint ticket stamped by Striker & Vanity.',
+    description: 'Verified 6-line sprint ticket stamped by Striker & Orlando.',
   },
   master_override_usb: {
     id: 'master_override_usb',
@@ -209,7 +209,7 @@ export const CRAFTING_RECIPES = [
     id: 'recipe_archive_pass',
     result: 'underground_archive_pass',
     ingredients: ['rare_reaction_image', 'stardust_pouch'],
-    hint: 'Unlocks aneno & grasshiro’s top-shelf vault trade.',
+    hint: 'Unlocks aneno & Timeless’s top-shelf vault trade.',
   },
   {
     id: 'recipe_mystery_disguise',
@@ -237,8 +237,8 @@ export const TRADING_CARDS = [
     id: 'card_faac_mentor',
     name: 'FAAC — Keeper of Old Lore',
     rarity: 'holo',
-    lore: 'Right-click anything, and FAAC remembers the exact stream clip.',
-    ascii: ' [~FOX~]\n ( o.o )\n  /|_|\\',
+    lore: 'Hey! Listen! Right-click anything, and Navi-FAAC chimes in with stream lore.',
+    ascii: ' [~FAAC~]\n ( ✨.✨ )\n  /\\|/|\\',
   },
   {
     id: 'card_bq_sir_grass',
@@ -249,10 +249,10 @@ export const TRADING_CARDS = [
   },
   {
     id: 'card_aneno_grasshiro',
-    name: 'aneno & grasshiro — Vault Keepers',
+    name: 'aneno & Timeless — Archive MVPs',
     rarity: 'signed holo',
-    lore: 'Demoted years ago, never out-memed. Operating under #general.',
-    ascii: ' {MEME_DB}\n  [a] [g]\n  =======',
+    lore: 'Surviving Finding Aneno beach streams & helping everyone out (Timeless isn’t even a mod!).',
+    ascii: ' {MEME_DB}\n  [a] [T]\n  =======',
   },
   {
     id: 'card_miya_raeka',
@@ -263,7 +263,7 @@ export const TRADING_CARDS = [
   },
   {
     id: 'card_bossman_gava',
-    name: 'bossman & gava — Server Legends',
+    name: 'bossman & Koyi — Server Legends',
     rarity: 'gold signed',
     lore: 'Minecraft server wizardry in VC meets top-tier cosplay strictly in text chat.',
     ascii: ' ♪ ♫ ♪\n [DJ] [TXT]\n |________|',
@@ -287,7 +287,7 @@ export const TRADING_CARDS = [
 export const SHOPS = {
   aneno_archive: {
     id: 'aneno_archive',
-    title: 'Underground Meme Archive — aneno & grasshiro',
+    title: 'Underground Meme Archive — aneno & Timeless',
     description:
       'Trade Stardust, Fox Trust, or an Underground Archive Pass for rare lore cards and crafting reagents.',
     offers: [
@@ -300,7 +300,7 @@ export const SHOPS = {
       },
       {
         id: 'buy_card_aneno',
-        label: 'Card: aneno & grasshiro (signed holo)',
+        label: 'Card: aneno & Timeless (signed holo)',
         costType: 'stardust',
         cost: 20,
         giveCard: 'card_aneno_grasshiro',
@@ -314,11 +314,11 @@ export const SHOPS = {
       },
       {
         id: 'buy_hint_trust',
-        label: 'grasshiro’s Old Mod Hint',
+        label: 'Timeless’s Helpful Server Tip',
         costType: 'foxTrust',
         cost: 5,
         hintText:
-          'grasshiro whispers: "If the #mod-sanctuary elevator rejects you, salvage a Mod Badge Fragment + Glitch Dust from #stream-studio—or combine sans’s Maid Outfit with a Gustavo Portrait!"',
+          'Timeless whispers: "I’m not even a mod, I just read everything! If #mod-sanctuary rejects you, salvage a Mod Badge Fragment + Glitch Dust from #stream-studio—or combine sans’s Maid Outfit with a Gustavo Portrait!"',
       },
     ],
   },

@@ -75,11 +75,11 @@ function generateSolvableCircuit() {
     };
   }
 
-  // Place 3-4 red Alert nodes strictly off the guaranteed solution path
+  // Place up to 5 red Alert nodes strictly off the guaranteed solution path
   const offPath = shuffle(
     Array.from({ length: 16 }, (_, i) => i).filter((i) => !pathIndices.has(i))
   );
-  const alertCount = Math.min(4, offPath.length);
+  const alertCount = Math.min(5, offPath.length);
   for (let i = 0; i < alertCount; i += 1) {
     cells[offPath[i]] = { alert: true };
   }
@@ -91,7 +91,9 @@ export function renderBotOverrideMinigame(
   container,
   { state, audio, toast, closeModal, refreshScene, onComplete }
 ) {
-  const cells = generateSolvableCircuit();
+  let cells = generateSolvableCircuit();
+  let timeLeft = 35;
+  let timerId = null;
 
   const getMask = (idx) => {
     const c = cells[idx];
@@ -103,6 +105,7 @@ export function renderBotOverrideMinigame(
     <div class="minigame-wrap">
       <div class="minigame-bar">
         <span>Rotate tiles to link <strong>IN (top-left)</strong> to <strong>OUT (bottom-right)</strong>. Avoid red Alert nodes!</span>
+        <strong id="bot-timer" style="color:#fde047;">Time: 35s</strong>
       </div>
       <div id="bot-grid" class="circuit-grid"></div>
       <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -114,6 +117,7 @@ export function renderBotOverrideMinigame(
 
   const gridEl = container.querySelector('#bot-grid');
   const statusEl = container.querySelector('#bot-status');
+  const timerEl = container.querySelector('#bot-timer');
   const testBtn = container.querySelector('#bot-test');
 
   const evaluateNetwork = () => {
@@ -201,6 +205,10 @@ export function renderBotOverrideMinigame(
       return;
     }
 
+    if (timerId !== null) {
+      window.clearInterval(timerId);
+      timerId = null;
+    }
     audio.playSuccess();
     if (onComplete) {
       onComplete();
@@ -215,5 +223,25 @@ export function renderBotOverrideMinigame(
     closeModal();
   });
 
+  timerId = window.setInterval(() => {
+    timeLeft -= 1;
+    if (timerEl) {
+      timerEl.textContent = `Time: ${timeLeft}s`;
+      timerEl.style.color = timeLeft <= 10 ? '#fda4af' : '#fde047';
+    }
+    if (timeLeft <= 0) {
+      timeLeft = 35;
+      cells = generateSolvableCircuit();
+      audio.playLegLost();
+      statusEl.textContent = 'Firewall scrambled! New circuit layout deployed.';
+      statusEl.style.color = '#fda4af';
+      renderGrid();
+    }
+  }, 1000);
+
   renderGrid();
+
+  return () => {
+    if (timerId !== null) window.clearInterval(timerId);
+  };
 }

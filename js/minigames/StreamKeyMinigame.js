@@ -8,14 +8,14 @@ export function renderStreamKeyMinigame(
   const target = state.run?.layout?.streamKeyTargets || [68, 42, 81];
   const initial = state.run?.layout?.streamKeyInitial || [30, 75, 25];
   const values = [...initial];
-  let timeLeft = 45;
+  let timeLeft = 28;
   let timerId = null;
 
   container.innerHTML = `
     <div class="minigame-wrap">
       <div class="minigame-bar">
-        <span>Tune the cyan wave to match Kiichan's gold frequency curve across all 3 bands.</span>
-        <strong id="sk-timer">Time: 45s</strong>
+        <span>Tune the cyan wave within ±3 Hz of Kiichan's gold frequency curve before timeout.</span>
+        <strong id="sk-timer">Time: 28s</strong>
       </div>
       <canvas id="sk-canvas" width="680" height="170" style="width:100%;background:#070c18;border:1px solid #38bdf8;border-radius:8px;"></canvas>
       <div class="panel-card">
@@ -42,17 +42,17 @@ export function renderStreamKeyMinigame(
   const statusEl = container.querySelector('#sk-status');
   const lockBtn = container.querySelector('#sk-lock');
 
-  const isBandLocked = (idx) => Math.abs(values[idx] - target[idx]) <= 6;
+  const isBandLocked = (idx) => Math.abs(values[idx] - target[idx]) <= 3;
   const isAligned = () => [0, 1, 2].every((idx) => isBandLocked(idx));
 
   const updateBadges = () => {
     [0, 1, 2].forEach((idx) => {
       const badge = container.querySelector(`#sk-b${idx}`);
       const diff = Math.abs(values[idx] - target[idx]);
-      if (diff <= 6) {
+      if (diff <= 3) {
         badge.textContent = 'LOCKED';
         badge.style.color = '#34d399';
-      } else if (diff <= 16) {
+      } else if (diff <= 9) {
         badge.textContent = 'WARM';
         badge.style.color = '#fde047';
       } else {
@@ -145,9 +145,17 @@ export function renderStreamKeyMinigame(
     timeLeft -= 1;
     timerEl.textContent = `Time: ${timeLeft}s`;
     if (timeLeft <= 0) {
-      timeLeft = 45;
+      timeLeft = 28;
+      const scrambleIdx = Math.floor(Math.random() * 3);
+      values[scrambleIdx] = 15 + Math.floor(Math.random() * 80);
+      const sEl = container.querySelector(`#sk-s${scrambleIdx}`);
+      const vEl = container.querySelector(`#sk-v${scrambleIdx}`);
+      if (sEl) sEl.value = String(values[scrambleIdx]);
+      if (vEl) vEl.textContent = String(values[scrambleIdx]);
+      drawWaves();
+      updateBadges();
       audio.playLegLost();
-      statusEl.textContent = 'Server timeout! Resetting timer so you can try again.';
+      statusEl.textContent = 'Server timeout! Band scrambled—re-tune and try again.';
       statusEl.style.color = '#fda4af';
     }
   }, 1000);

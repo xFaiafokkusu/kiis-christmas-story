@@ -81,8 +81,10 @@ export class AudioManager {
   }
 
   playFaac() {
-    this.playTone(493.88, 0.09, 'sine', 0.06, 0);
-    this.playTone(659.25, 0.12, 'sine', 0.06, 0.07);
+    // Navi-style sparkling fairy chime ("Hey! Listen!")
+    this.playTone(1318.51, 0.08, 'sine', 0.075, 0);
+    this.playTone(1661.22, 0.09, 'triangle', 0.075, 0.055);
+    this.playTone(1975.53, 0.14, 'sine', 0.08, 0.115);
   }
 
   playFirefoxGlitch() {
