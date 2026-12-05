@@ -19,6 +19,33 @@
         <div class="ribbon-section-label">CHANNELS</div>
         <div id="channel-list" role="list"></div>
 
+        <!-- Discord-Style Voice Connected Bar (shown when in VC1) -->
+        <div id="vc-dock" class="vc-dock hidden" aria-label="Voice Connected Controls">
+          <div class="vc-dock-top">
+            <div class="vc-dock-info">
+              <span id="vc-dock-status" class="vc-dock-status">🟢 Voice Connected</span>
+              <button id="vc-dock-song" type="button" class="vc-dock-song" title="Click to skip to the next Christmas carol">VC1 • Kii's Server</button>
+            </div>
+            <button id="btn-vc-leave" type="button" class="vc-dock-icon-btn vc-leave-btn" title="Disconnect from VC1" aria-label="Disconnect from VC1">
+              📞
+            </button>
+          </div>
+          <div class="vc-dock-user-row">
+            <span class="vc-dock-user">
+              <span id="vc-dock-avatar" class="vc-avatar-dot" style="background:#e85a77;"></span>
+              <span class="vc-dock-username">Kiichan</span>
+            </span>
+            <div class="vc-dock-actions">
+              <button id="btn-vc-mute" type="button" class="vc-dock-icon-btn is-muted" aria-pressed="true" title="Unmute mic (stops auto music so you can play notes!)" aria-label="Toggle Microphone Mute">
+                🔇
+              </button>
+              <button id="btn-vc-deafen" type="button" class="vc-dock-icon-btn" aria-pressed="false" title="Deafen VC audio" aria-label="Toggle Deafen">
+                🎧
+              </button>
+            </div>
+          </div>
+        </div>
+
         <div class="ribbon-footer">
           <div class="ribbon-stats-row">
             <span id="legs-display" class="hud-pill hud-pill-legs" title="Moderation Strikes (0/3 deletes save!)">
@@ -49,7 +76,7 @@
             <h1 id="scene-title">#general — Discord Hub</h1>
           </div>
           <div class="header-actions">
-            <button id="btn-faac-navi" type="button" class="hud-btn hud-btn-navi" title="Ask Navi-FAAC for a hint!">
+            <button id="btn-faac-navi" type="button" class="hud-btn hud-btn-navi" title="Ask Navi-FAAC for a UI guide or hint!">
               🧚 Hey! Listen!
             </button>
           </div>

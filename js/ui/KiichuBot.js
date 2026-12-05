@@ -8,7 +8,7 @@ const GACHA_POOL = [
   'Koyi — Text-Only Cosplay Queen',
   'Orlando — Yapping in Voice Lounge',
   'ANTonio — 6-Legged Holiday Ant 🐜',
-  'Gustavo — Peeking Behind Rack R4',
+  'Gustavo — Peeking From #mod-sanctuary Vent',
   'FAAC — "Hey! Listen!" Navi Fairy 🧚',
   'bossman — 20 TPS Minecraft Wizard',
   'SirGrass — Certified Flag Theorist ✅',
@@ -110,6 +110,14 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
   };
 
   const showEggLoopStep = (target) => {
+    if (state.getFlag('eggHuntDeleted')) {
+      pushBotEmbed(
+        '💻 Firefox Deleted The Egg Button',
+        '<div>🥚 Are you happy now? Every emoji is an egg and there are STILL no real eggs hidden on the server.</div>'
+      );
+      return;
+    }
+
     const hops = (state.getFlag('eggHuntLoops') || 0) + 1;
     state.setFlag('eggHuntLoops', hops);
 
@@ -139,10 +147,21 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
 
     const s = steps[target] || steps.bacon;
     const cycles = Math.floor(hops / 3);
-    const metaNote =
-      hops >= 6 && hops % 3 === 0
-        ? `<div class="kb-muted" style="color:#22d3ee;margin-top:4px;">💻 Firefox: "You’ve looped Bacon → Seed → Henry ${cycles} full times. Spoiler: there is STILL no real answer!"</div>`
-        : '';
+    if (cycles >= 7) {
+      state.setFlag('eggHuntBlocked', true);
+    }
+    const isBlocked = Boolean(state.getFlag('eggHuntBlocked'));
+
+    let metaNote = '';
+    if (cycles >= 7 && hops % 3 === 0) {
+      metaNote = `<div class="kb-muted" style="color:#f43f5e;margin-top:4px;">💻 Firefox: "WAIT A SECOND. ${cycles} full loops?! Are you mental?! That’s it—I’m graying out the button!"</div>`;
+      modals?.dialogue?.showFirefoxGlitch?.(
+        `Firefox: "WAIT A SECOND. ${cycles} full loops?! Are you mental?! That’s it—I’m graying out the button. You are cut off!"`,
+        11000
+      );
+    } else if (hops >= 6 && hops % 3 === 0) {
+      metaNote = `<div class="kb-muted" style="color:#22d3ee;margin-top:4px;">💻 Firefox: "You’ve looped Bacon → Seed → Henry ${cycles} full times. Spoiler: there is STILL no real answer!"</div>`;
+    }
 
     pushBotEmbed(
       s.title,
@@ -150,7 +169,7 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
       <div style="border-left:3px solid ${s.color};padding-left:8px;">${s.msg}</div>
       ${metaNote}
       <div style="margin-top:6px;">
-        <button type="button" class="btn-secondary kb-egg-next" data-next="${s.next}">${s.btnText}</button>
+        <button type="button" class="btn-secondary kb-egg-next${isBlocked ? ' choice-btn-blocked' : ''}" ${isBlocked ? 'aria-disabled="true"' : ''} data-next="${s.next}">${s.btnText}</button>
       </div>
       `
     );
@@ -159,6 +178,33 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
     }
     const btn = logEl.lastElementChild?.querySelector('.kb-egg-next');
     btn?.addEventListener('click', () => {
+      if (state.getFlag('eggHuntBlocked')) {
+        audio.playFirefoxGlitch();
+        const clicks = (state.getFlag('eggHuntStubbornClicks') || 0) + 1;
+        state.setFlag('eggHuntStubbornClicks', clicks);
+        btn.classList.remove('choice-shake');
+        void btn.offsetWidth;
+        btn.classList.add('choice-shake');
+        if (clicks === 1) {
+          pushBotEmbed('💻 Firefox', '<div>Hey! I grayed that button out for a reason! Stop clicking it!</div>');
+        } else if (clicks === 2) {
+          pushBotEmbed('💻 Firefox', '<div>Bro, it is LITERALLY grayed out. Click it again and I delete the button!</div>');
+        } else {
+          state.setFlag('eggHuntDeleted', true);
+          state.setFlag('eggEmojiMode', true);
+          btn.remove();
+          toast('🥚 EGG MODE ACTIVATED: Every emoji is now an egg!');
+          pushBotEmbed(
+            '💻 Firefox',
+            '<div>FINE. Button DELETED. Are you happy now?! Every single emoji in the game is an egg now. 🥚</div>'
+          );
+          modals?.dialogue?.showFirefoxGlitch?.(
+            'Firefox: "FINE. Button DELETED. Are you happy now?! Every single emoji in the game is an egg now. 🥚"',
+            12000
+          );
+        }
+        return;
+      }
       audio.playClick();
       pushUserMsg(`!dm ${btn.dataset.next}`);
       showEggLoopStep(btn.dataset.next);

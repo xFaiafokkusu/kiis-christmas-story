@@ -38,6 +38,7 @@ export class GameState {
       legs: 3,
       stardust: 30,
       foxTrust: 10,
+      startedAt: null,
       flags: {},
       layout: generateRunLayout(this.meta?.loopCount || 1),
     };

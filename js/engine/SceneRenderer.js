@@ -119,6 +119,46 @@ export class SceneRenderer {
     // Kiichan (x:5%, y:44%, w:13%, h:36%)
     this.drawKiichanSprite(ctx, 110, 325, time);
 
+    // Hovering Navi-FAAC fairy guide next to Kiichan (x:14%, y:22%, w:7%, h:18%)
+    const fx = 170;
+    const fy = 166 + Math.sin(time / 320) * 6;
+    const flap = Math.sin(time / 95) * 4;
+    const glowR = 24 + Math.sin(time / 240) * 3;
+    const aura = ctx.createRadialGradient(fx, fy, 3, fx, fy, glowR);
+    aura.addColorStop(0, 'rgba(250, 204, 21, 0.85)');
+    aura.addColorStop(0.45, 'rgba(34, 211, 238, 0.42)');
+    aura.addColorStop(1, 'rgba(34, 211, 238, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(fx, fy, glowR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Translucent fairy wings
+    ctx.fillStyle = 'rgba(224, 242, 254, 0.78)';
+    ctx.beginPath();
+    ctx.ellipse(fx - 11, fy - 5 - flap * 0.4, 9, 4.5, -0.45, 0, Math.PI * 2);
+    ctx.ellipse(fx + 11, fy - 5 - flap * 0.4, 9, 4.5, 0.45, 0, Math.PI * 2);
+    ctx.ellipse(fx - 8, fy + 4 + flap * 0.3, 6.5, 3.2, 0.35, 0, Math.PI * 2);
+    ctx.ellipse(fx + 8, fy + 4 + flap * 0.3, 6.5, 3.2, -0.35, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Bright fairy core & mini name tag
+    ctx.fillStyle = '#fef9c3';
+    ctx.beginPath();
+    ctx.arc(fx, fy, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(7, 13, 30, 0.84)';
+    ctx.fillRect(fx - 20, fy + 16, 40, 15);
+    ctx.fillStyle = '#67e8f9';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('FAAC', fx, fy + 27);
+    ctx.textAlign = 'left';
+
     // 4th-Wall Firefox Frame Tear in upper-right sky (x:81%, y:5%, w:15%, h:12%)
     ctx.fillStyle = '#070b17';
     ctx.fillRect(778, 27, 144, 65);
@@ -715,9 +755,6 @@ export class SceneRenderer {
       false
     );
 
-    // "MEETING THE REAL SEED" magazine Easter egg (x:39%, y:30%, w:11%, h:26%)
-    this.drawSeedMagazineProp(ctx, 376, 162, 104, 140, false);
-
     // Henry & Automated Command Console (x:52%, y:24%, w:34%, h:54%)
     ctx.fillStyle = '#450a0a';
     ctx.fillRect(504, 136, 316, 276);
@@ -769,28 +806,55 @@ export class SceneRenderer {
   }
 
   drawGustavoPeek(ctx, state, time) {
-    const gPos = state?.run?.layout?.gustavoPos || { x: 50, y: 12, width: 11, height: 18 };
+    const gPos =
+      state?.run?.layout?.gustavoScene === 'mod_sanctuary' &&
+      state?.run?.layout?.gustavoPos
+        ? state.run.layout.gustavoPos
+        : { x: 80, y: 4, width: 10, height: 13 };
     const gx = (gPos.x / 100) * 960;
     const gy = (gPos.y / 100) * 540;
     const gw = (gPos.width / 100) * 960;
     const gh = (gPos.height / 100) * 540;
-    const bob = Math.sin(time / 260) * 3;
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.roundRect(gx + 6, gy + 4 + bob, gw - 12, gh - 8, 12);
-    ctx.fill();
-    ctx.strokeStyle = '#facc15';
+    const bob = Math.sin(time / 650) * 1.5;
+
+    // Dark ceiling vent frame blending into #mod-sanctuary
+    ctx.fillStyle = '#090d1a';
+    ctx.fillRect(gx + 6, gy + 4, gw - 12, gh - 8);
+    ctx.strokeStyle = '#334155';
     ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.fillStyle = '#fde68a';
+    ctx.strokeRect(gx + 6, gy + 4, gw - 12, gh - 8);
+
+    // Shadowed Gustavo peeking subtly inside the vent
+    const cx = gx + gw / 2;
+    const cy = gy + gh * 0.56 + bob;
+    ctx.fillStyle = '#1e293b';
     ctx.beginPath();
-    ctx.arc(gx + gw / 2, gy + gh * 0.36 + bob, 16, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 13, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#facc15';
-    ctx.font = 'bold 11px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('GUSTAVO!', gx + gw / 2, gy + gh - 12 + bob);
-    ctx.textAlign = 'left';
+
+    // Dark meme sunglasses + periodic laser-sweep glint
+    ctx.fillStyle = '#020617';
+    ctx.fillRect(cx - 10, cy - 4, 8, 5);
+    ctx.fillRect(cx + 2, cy - 4, 8, 5);
+    ctx.fillRect(cx - 2, cy - 3, 4, 2);
+
+    const glint = (Math.sin(time / 900) + 1) / 2;
+    if (glint > 0.72) {
+      ctx.fillStyle = `rgba(248, 250, 252, ${(glint - 0.72) * 3})`;
+      ctx.fillRect(cx - 8, cy - 3, 3, 2);
+      ctx.fillRect(cx + 4, cy - 3, 3, 2);
+    }
+
+    // Horizontal vent slats over Gustavo
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 2;
+    for (let i = 1; i <= 3; i += 1) {
+      const sy = gy + 8 + ((gh - 18) * i) / 4;
+      ctx.beginPath();
+      ctx.moveTo(gx + 9, sy);
+      ctx.lineTo(gx + gw - 9, sy);
+      ctx.stroke();
+    }
   }
 
   drawAntonioVisit(ctx, state, time) {

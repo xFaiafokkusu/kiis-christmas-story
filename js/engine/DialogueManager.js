@@ -153,7 +153,7 @@ export class DialogueManager {
     }
   }
 
-  showFirefoxGlitch(text) {
+  showFirefoxGlitch(text, durationMs = 8500) {
     this.audio.playFirefoxGlitch();
     this.el.firefoxText.textContent = text;
     this.el.firefoxBox.classList.remove('hidden');
@@ -161,7 +161,7 @@ export class DialogueManager {
     if (this.firefoxHideTimer) {
       window.clearTimeout(this.firefoxHideTimer);
     }
-    this.firefoxHideTimer = window.setTimeout(() => this.hideFirefoxGlitch(), 8500);
+    this.firefoxHideTimer = window.setTimeout(() => this.hideFirefoxGlitch(), durationMs);
   }
 
   hideFirefoxGlitch() {
@@ -274,7 +274,7 @@ export class DialogueManager {
     if (typeof target.onEnter === 'function') {
       target.onEnter(this.state, {
         toast: this.onToast,
-        showFirefoxGlitch: (m) => this.showFirefoxGlitch(m),
+        showFirefoxGlitch: (m, ms) => this.showFirefoxGlitch(m, ms),
       });
       changed = true;
     }
@@ -332,18 +332,38 @@ export class DialogueManager {
   renderChoices(choices) {
     this.el.choices.innerHTML = '';
     choices.forEach((choice, index) => {
+      const blocked =
+        typeof choice.isBlocked === 'function' ? choice.isBlocked(this.state) : Boolean(choice.isBlocked);
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'choice-btn';
+      btn.className = `choice-btn${blocked ? ' choice-btn-blocked' : ''}`;
+      if (blocked) {
+        btn.setAttribute('aria-disabled', 'true');
+      }
       btn.textContent = `${index + 1}. ${choice.text}`;
       btn.addEventListener('click', (event) => {
         event.stopPropagation();
-        this.audio.playClick();
-        this.selectChoice(choice);
+        this.activateChoice(choice, btn);
       });
       this.el.choices.appendChild(btn);
     });
     this.el.choices.classList.remove('hidden');
+  }
+
+  activateChoice(choice, btn = null) {
+    const blocked =
+      typeof choice.isBlocked === 'function' ? choice.isBlocked(this.state) : Boolean(choice.isBlocked);
+    if (blocked) {
+      this.audio.playFirefoxGlitch();
+      choice.onBlockedClick?.(this.state, {
+        btn,
+        showFirefoxGlitch: (m, ms) => this.showFirefoxGlitch(m, ms),
+        toast: this.onToast,
+      });
+      return;
+    }
+    this.audio.playClick();
+    this.selectChoice(choice);
   }
 
   selectChoice(choice) {
@@ -424,8 +444,8 @@ export class DialogueManager {
     if (!this.isOpen || this.isTyping) return false;
     const choices = this.getVisibleChoices();
     if (index >= 0 && index < choices.length) {
-      this.audio.playClick();
-      this.selectChoice(choices[index]);
+      const btn = this.el.choices.children[index] || null;
+      this.activateChoice(choices[index], btn);
       return true;
     }
     return false;

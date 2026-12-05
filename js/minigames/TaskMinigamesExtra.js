@@ -55,8 +55,8 @@ export function renderClearSpam(container, { audio, toast, closeModal, onComplet
       alive: true,
       x: 10 + Math.random() * 72,
       y: 10 + Math.random() * 72,
-      vx: (Math.random() < 0.5 ? -1 : 1) * (0.42 + Math.random() * 0.36),
-      vy: (Math.random() < 0.5 ? -1 : 1) * (0.36 + Math.random() * 0.34),
+      vx: (Math.random() < 0.5 ? -1 : 1) * (0.28 + Math.random() * 0.22),
+      vy: (Math.random() < 0.5 ? -1 : 1) * (0.24 + Math.random() * 0.22),
     };
     el.addEventListener('click', () => {
       if (!ent.alive) return;
@@ -90,8 +90,8 @@ export function renderClearSpam(container, { audio, toast, closeModal, onComplet
       alive: true,
       x: 12 + Math.random() * 70,
       y: 12 + Math.random() * 70,
-      vx: (Math.random() < 0.5 ? -1 : 1) * 0.22,
-      vy: (Math.random() < 0.5 ? -1 : 1) * 0.22,
+      vx: (Math.random() < 0.5 ? -1 : 1) * 0.16,
+      vy: (Math.random() < 0.5 ? -1 : 1) * 0.16,
     };
     el.addEventListener('click', () => {
       audio.playLegLost();
@@ -101,13 +101,23 @@ export function renderClearSpam(container, { audio, toast, closeModal, onComplet
     entities.push(ent);
   });
 
-  const tick = () => {
+  let lastTime = performance.now();
+  const tick = (now) => {
+    const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+    lastTime = now;
+    const step = dt * 60;
     for (const ent of entities) {
       if (!ent.alive) continue;
-      ent.x += ent.vx;
-      ent.y += ent.vy;
-      if (ent.x <= 2 || ent.x >= 80) ent.vx *= -1;
-      if (ent.y <= 4 || ent.y >= 80) ent.vy *= -1;
+      ent.x += ent.vx * step;
+      ent.y += ent.vy * step;
+      if (ent.x <= 2 || ent.x >= 80) {
+        ent.x = Math.max(2, Math.min(80, ent.x));
+        ent.vx *= -1;
+      }
+      if (ent.y <= 4 || ent.y >= 80) {
+        ent.y = Math.max(4, Math.min(80, ent.y));
+        ent.vy *= -1;
+      }
       ent.el.style.left = `${ent.x}%`;
       ent.el.style.top = `${ent.y}%`;
     }

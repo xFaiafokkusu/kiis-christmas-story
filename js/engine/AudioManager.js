@@ -68,6 +68,47 @@ export class AudioManager {
     this.playTone(660, 0.08, 'sine', 0.035, 0.055);
   }
 
+  playVcLeave() {
+    this.playTone(540, 0.06, 'sine', 0.035, 0);
+    this.playTone(340, 0.09, 'sine', 0.035, 0.055);
+  }
+
+  playChristmasNote(freq, duration = 0.28, volume = 0.075) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const gain1 = ctx.createGain();
+      const gain2 = ctx.createGain();
+
+      osc1.type = 'triangle';
+      osc1.frequency.setValueAtTime(freq, now);
+      gain1.gain.setValueAtTime(0.001, now);
+      gain1.gain.linearRampToValueAtTime(volume, now + 0.012);
+      gain1.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(freq * 2, now);
+      gain2.gain.setValueAtTime(0.001, now);
+      gain2.gain.linearRampToValueAtTime(volume * 0.28, now + 0.01);
+      gain2.gain.exponentialRampToValueAtTime(0.001, now + duration * 0.72);
+
+      osc1.connect(gain1);
+      gain1.connect(ctx.destination);
+      osc2.connect(gain2);
+      gain2.connect(ctx.destination);
+
+      osc1.start(now);
+      osc2.start(now);
+      osc1.stop(now + duration + 0.02);
+      osc2.stop(now + duration + 0.02);
+    } catch {
+      // Ignore audio errors when context is blocked.
+    }
+  }
+
   playTypeBlip() {
     this.playTone(680 + Math.random() * 140, 0.025, 'square', 0.016);
   }

@@ -127,6 +127,17 @@ export const SCENES = {
           'FAAC: "Look at her—three hours from showtime and still radiating vibrant, enthusiastic, peak gremlin-like energy! Always super receptive to her viewers, even while Henry buried the admin perms under six firewalls."',
       },
       {
+        id: 'hub_faac_fairy',
+        label: 'FAAC (UI Guide & Hints)',
+        x: 14,
+        y: 22,
+        width: 7,
+        height: 18,
+        getDialogueId: () => 'faac_navi_menu',
+        faacInspect:
+          'FAAC: "Hey! Listen! That’s me—your glowing holiday fairy guide! Left-click me (or the 🧚 Hey! Listen! button at the top-right) anytime for a UI walkthrough or a hint!"',
+      },
+      {
         id: 'hub_announcement_board',
         label: 'Announcement Board',
         x: 22,
@@ -797,17 +808,6 @@ export const SCENES = {
         },
         faacInspect:
           'FAAC: "Look at that oversized mod armor. Seed genuinely thinks he’s protecting the community—he doesn’t realize Henry is setting him up as the scapegoat."',
-      },
-      {
-        id: 'tower_seed_magazine',
-        label: 'Magazine: Meeting the Real Seed',
-        x: 39,
-        y: 30,
-        width: 11,
-        height: 26,
-        onInteract: (_state, engine) => engine.openImage(SEED_MAGAZINE_MODAL),
-        faacInspect:
-          'FAAC: "Wait—Seed framed his own \'MEETING THE REAL SEED\' interview right beside Henry’s console?! Apparently his favorite Kii emote is \'Kii ded\'!"',
       },
       {
         id: 'henry_console',

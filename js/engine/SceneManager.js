@@ -1,7 +1,8 @@
 import { getHotspotBounds } from './RunRandomizer.js';
 import { SceneRenderer } from './SceneRenderer.js';
 
-const GUSTAVO_SCENES = new Set(['discord_hub', 'studio_locker', 'mod_sanctuary']);
+const GUSTAVO_SCENES = new Set(['mod_sanctuary']);
+const DEFAULT_GUSTAVO_SANCTUARY_POS = { x: 80, y: 4, width: 10, height: 13 };
 const ANTONIO_SCENES = new Set([
   'discord_hub',
   'meme_archive',
@@ -150,15 +151,8 @@ export class SceneManager {
       this.audio.stopBackroomsLoop();
     }
 
-    // Roll dynamic Gustavo Easter egg behind server racks using this run's randomized spot
-    const targetGustavoScene = this.state.run?.layout?.gustavoScene || 'studio_locker';
-    if (!this.state.hasSecret('gustavo_spotted') && sceneId === targetGustavoScene) {
-      this.state.setFlag('gustavoPresentInScene', sceneId);
-    } else if (
-      !this.state.hasSecret('gustavo_spotted') &&
-      GUSTAVO_SCENES.has(sceneId) &&
-      Math.random() < 0.25
-    ) {
+    // Gustavo sneaks exclusively into #mod-sanctuary until discovered
+    if (!this.state.hasSecret('gustavo_spotted') && GUSTAVO_SCENES.has(sceneId)) {
       this.state.setFlag('gustavoPresentInScene', sceneId);
     } else {
       this.state.setFlag('gustavoPresentInScene', null);
@@ -205,25 +199,23 @@ export class SceneManager {
 
     const hotspots = [...this.activeScene.hotspots];
 
-    // Add dynamic Gustavo hotspot if present in this scene
+    // Add sneaky Gustavo ceiling-vent hotspot in #mod-sanctuary
     if (this.state.getFlag('gustavoPresentInScene') === this.activeScene.id) {
-      const gPos = this.state.run?.layout?.gustavoPos || {
-        x: 50,
-        y: 12,
-        width: 11,
-        height: 18,
-      };
+      const gPos =
+        this.state.run?.layout?.gustavoScene === 'mod_sanctuary' &&
+        this.state.run?.layout?.gustavoPos
+          ? this.state.run.layout.gustavoPos
+          : DEFAULT_GUSTAVO_SANCTUARY_POS;
       hotspots.push({
         id: 'gustavo_easter_egg',
-        label: 'Gustavo (Peeking)',
+        label: '??? (Suspicious Shadow)',
         x: gPos.x,
         y: gPos.y,
         width: gPos.width,
         height: gPos.height,
-        glitched: true,
         dialogueId: 'gustavo_encounter',
         faacInspect:
-          'FAAC: "Wait—is that Gustavo casually peeking out from the shadows?! Inspect or talk to him before he vanishes!"',
+          'FAAC: "Hey! Listen! How did Gustavo slip past Striker, Orlando, AND the laser grid in #mod-sanctuary without mod perms?! He’s just... staring out of the vent. Menacingly."',
       });
     }
 

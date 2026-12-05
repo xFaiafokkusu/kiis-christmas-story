@@ -49,13 +49,11 @@ export const TASK_MINIGAME_META = {
   bot_override: { title: 'Discord Bot Override', shortLabel: 'BOT CIRCUIT' },
 };
 
-const GUSTAVO_SPOTS = {
-  discord_hub: { x: 6, y: 20, width: 11, height: 20 },
-  meme_archive: { x: 84, y: 6, width: 11, height: 14 },
-  voice_lounge: { x: 62, y: 12, width: 11, height: 18 },
-  studio_locker: { x: 50, y: 8, width: 11, height: 18 },
-  mod_sanctuary: { x: 80, y: 6, width: 11, height: 14 },
-};
+const GUSTAVO_SANCTUARY_SPOTS = [
+  { x: 35, y: 5, width: 10, height: 13 }, // ceiling vent above Orlando & nibarder
+  { x: 55, y: 4, width: 10, height: 13 }, // dark vent above FAAC Legacy Terminal
+  { x: 80, y: 4, width: 10, height: 13 }, // shadowy alcove above Admin Tower Elevator
+];
 
 export function generateRunLayout(loopCount = 1) {
   const hubCacheItems = shuffle([
@@ -101,8 +99,9 @@ export function generateRunLayout(loopCount = 1) {
   const requiredSigners = shuffledSigners.slice(0, 3);
   const candidateSigners = shuffle(shuffledSigners.slice(0, 5));
 
-  const gustavoScenes = Object.keys(GUSTAVO_SPOTS);
-  const gustavoScene = gustavoScenes[randInt(0, gustavoScenes.length - 1)];
+  const gustavoScene = 'mod_sanctuary';
+  const gustavoPos =
+    GUSTAVO_SANCTUARY_SPOTS[randInt(0, GUSTAVO_SANCTUARY_SPOTS.length - 1)];
 
   const anenoSaleCandidates = ['buy_glitch_dust', 'buy_card_aneno'];
   const sansSaleCandidates = ['buy_maid_outfit', 'buy_gustavo_portrait', 'buy_card_bq'];
@@ -283,7 +282,7 @@ export function generateRunLayout(loopCount = 1) {
       ]),
     },
     gustavoScene,
-    gustavoPos: GUSTAVO_SPOTS[gustavoScene],
+    gustavoPos,
   };
 }
 

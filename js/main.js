@@ -12,6 +12,13 @@ const els = {
   loopBadge: document.getElementById('loop-badge'),
   legsDisplay: document.getElementById('legs-display'),
   channelList: document.getElementById('channel-list'),
+  vcDock: document.getElementById('vc-dock'),
+  vcDockStatus: document.getElementById('vc-dock-status'),
+  vcDockSong: document.getElementById('vc-dock-song'),
+  vcDockAvatar: document.getElementById('vc-dock-avatar'),
+  btnVcMute: document.getElementById('btn-vc-mute'),
+  btnVcDeafen: document.getElementById('btn-vc-deafen'),
+  btnVcLeave: document.getElementById('btn-vc-leave'),
   btnOpenKiichuBot: document.getElementById('btn-open-kiichubot'),
   btnInspectMode: document.getElementById('btn-inspect-mode'),
   btnHints: document.getElementById('btn-hints'),
@@ -52,30 +59,527 @@ let sceneManager = null;
 let dialogueManager = null;
 let modalsManager = null;
 
-const VC1_RAID_MEMBERS = [
-  { name: 'Alter/Turlod', color: '#475569', muted: true },
-  { name: 'Labidabidabi 1', color: '#6366f1', speaking: true },
-  { name: 'Labidabidabi 2', color: '#f97316', speaking: true },
-  { name: 'Labidabidabi 3', color: '#38bdf8', speaking: true },
-  { name: 'Labidabidabi 4', color: '#92400e', speaking: true },
-  { name: 'Labidabidabi 5', color: '#1e293b', speaking: true },
-  { name: 'Labidabidabi 6', color: '#facc15', speaking: true },
-  { name: 'Labidabidabi 7', color: '#a855f7', speaking: true },
-  { name: 'Svobodovskiy', color: '#64748b', muted: true },
-  { name: 'Tsumiki', color: '#c084fc', speaking: true },
+const VC1_KIICHAN = {
+  name: 'Kiichan',
+  color: '#e85a77',
+  note: 'C6',
+  freq: 1046.5,
+  isPlayer: true,
+};
+
+const VC1_LABIDABIDABIS = [
+  { name: 'Labidabidabi 1', color: '#6366f1', note: 'G4', freq: 392.0 },
+  { name: 'Labidabidabi 2', color: '#f97316', note: 'A4', freq: 440.0 },
+  { name: 'Labidabidabi 3', color: '#38bdf8', note: 'B4', freq: 493.88 },
+  { name: 'Labidabidabi 4', color: '#92400e', note: 'C5', freq: 523.25 },
+  { name: 'Labidabidabi 5', color: '#334155', note: 'D5', freq: 587.33 },
+  { name: 'Labidabidabi 6', color: '#facc15', note: 'E5', freq: 659.25 },
+  { name: 'Labidabidabi 7', color: '#a855f7', note: 'F5', freq: 698.46 },
+  { name: 'Labidabidabi 8', color: '#10b981', note: 'G5', freq: 783.99 },
 ];
 
+// Multi-carol Christmas playlist using Labidabidabi 1–8 (notes 0..7 = G4..G5)
+const VC1_CHRISTMAS_SONGS = [
+  {
+    title: 'We Wish You a Merry Christmas',
+    beatMs: 330,
+    steps: [
+      { notes: [0], beats: 1 },
+      { notes: [3], beats: 1 },
+      { notes: [3], beats: 0.5 },
+      { notes: [4], beats: 0.5 },
+      { notes: [3], beats: 0.5 },
+      { notes: [2], beats: 0.5 },
+      { notes: [1], beats: 1 },
+      { notes: [1], beats: 1 },
+      { notes: [1], beats: 1 },
+      { notes: [4], beats: 1 },
+      { notes: [4], beats: 0.5 },
+      { notes: [5], beats: 0.5 },
+      { notes: [4], beats: 0.5 },
+      { notes: [3], beats: 0.5 },
+      { notes: [2], beats: 1 },
+      { notes: [0], beats: 1 },
+      { notes: [0], beats: 1 },
+      { notes: [5], beats: 1 },
+      { notes: [5], beats: 0.5 },
+      { notes: [6], beats: 0.5 },
+      { notes: [5], beats: 0.5 },
+      { notes: [4], beats: 0.5 },
+      { notes: [3], beats: 1 },
+      { notes: [1], beats: 1 },
+      { notes: [0], beats: 0.5 },
+      { notes: [0], beats: 0.5 },
+      { notes: [1], beats: 1 },
+      { notes: [4], beats: 1 },
+      { notes: [2], beats: 1 },
+      { notes: [3], beats: 2 },
+      // Good tidings we bring to you and your kin...
+      { notes: [0], beats: 1 },
+      { notes: [3], beats: 1 },
+      { notes: [3], beats: 1 },
+      { notes: [3], beats: 1 },
+      { notes: [2], beats: 2 },
+      { notes: [2], beats: 1 },
+      { notes: [3], beats: 1 },
+      { notes: [2], beats: 1 },
+      { notes: [1], beats: 1 },
+      { notes: [0], beats: 2 },
+      { notes: [4], beats: 1 },
+      { notes: [5], beats: 1 },
+      { notes: [4], beats: 1 },
+      { notes: [3], beats: 1 },
+      { notes: [7], beats: 1 },
+      { notes: [0], beats: 1 },
+      { notes: [0], beats: 0.5 },
+      { notes: [0], beats: 0.5 },
+      { notes: [1], beats: 1 },
+      { notes: [4], beats: 1 },
+      { notes: [2], beats: 1 },
+      { notes: [3, 5, 7], beats: 2.4 },
+    ],
+  },
+  {
+    title: 'Jingle Bells',
+    beatMs: 280,
+    steps: [
+      { notes: [5], beats: 1 },
+      { notes: [5], beats: 1 },
+      { notes: [5], beats: 2 },
+      { notes: [5], beats: 1 },
+      { notes: [5], beats: 1 },
+      { notes: [5], beats: 2 },
+      { notes: [5], beats: 1 },
+      { notes: [7], beats: 1 },
+      { notes: [3], beats: 1.5 },
+      { notes: [4], beats: 0.5 },
+      { notes: [5], beats: 3.5 },
+      { notes: [6], beats: 1 },
+      { notes: [6], beats: 1 },
+      { notes: [6], beats: 1.5 },
+      { notes: [6], beats: 0.5 },
+      { notes: [6], beats: 1 },
+      { notes: [5], beats: 1 },
+      { notes: [5], beats: 1 },
+      { notes: [5], beats: 0.5 },
+      { notes: [5], beats: 0.5 },
+      { notes: [5], beats: 1 },
+      { notes: [4], beats: 1 },
+      { notes: [4], beats: 1 },
+      { notes: [5], beats: 1 },
+      { notes: [4], beats: 2 },
+      { notes: [7], beats: 2 },
+      // Chorus repeat with classic ending
+      { notes: [5], beats: 1 },
+      { notes: [5], beats: 1 },
+      { notes: [5], beats: 2 },
+      { notes: [5], beats: 1 },
+      { notes: [5], beats: 1 },
+      { notes: [5], beats: 2 },
+      { notes: [5], beats: 1 },
+      { notes: [7], beats: 1 },
+      { notes: [3], beats: 1.5 },
+      { notes: [4], beats: 0.5 },
+      { notes: [5], beats: 3.5 },
+      { notes: [6], beats: 1 },
+      { notes: [6], beats: 1 },
+      { notes: [6], beats: 1.5 },
+      { notes: [6], beats: 0.5 },
+      { notes: [6], beats: 1 },
+      { notes: [5], beats: 1 },
+      { notes: [5], beats: 1 },
+      { notes: [5], beats: 0.5 },
+      { notes: [5], beats: 0.5 },
+      { notes: [7], beats: 1 },
+      { notes: [7], beats: 1 },
+      { notes: [6], beats: 1 },
+      { notes: [4], beats: 1 },
+      { notes: [3, 5, 7], beats: 2.8 },
+    ],
+  },
+  {
+    title: 'Deck the Halls',
+    beatMs: 290,
+    steps: [
+      { notes: [7], beats: 1.5 },
+      { notes: [6], beats: 0.5 },
+      { notes: [5], beats: 1 },
+      { notes: [4], beats: 1 },
+      { notes: [3], beats: 1 },
+      { notes: [4], beats: 1 },
+      { notes: [5], beats: 1 },
+      { notes: [3], beats: 1 },
+      { notes: [4], beats: 0.5 },
+      { notes: [5], beats: 0.5 },
+      { notes: [6], beats: 0.5 },
+      { notes: [4], beats: 0.5 },
+      { notes: [5], beats: 1.5 },
+      { notes: [4], beats: 0.5 },
+      { notes: [3], beats: 1 },
+      { notes: [2], beats: 1 },
+      { notes: [3], beats: 2 },
+      // Second A-phrase
+      { notes: [7], beats: 1.5 },
+      { notes: [6], beats: 0.5 },
+      { notes: [5], beats: 1 },
+      { notes: [4], beats: 1 },
+      { notes: [3], beats: 1 },
+      { notes: [4], beats: 1 },
+      { notes: [5], beats: 1 },
+      { notes: [3], beats: 1 },
+      { notes: [4], beats: 0.5 },
+      { notes: [5], beats: 0.5 },
+      { notes: [6], beats: 0.5 },
+      { notes: [4], beats: 0.5 },
+      { notes: [5], beats: 1.5 },
+      { notes: [4], beats: 0.5 },
+      { notes: [3], beats: 1 },
+      { notes: [2], beats: 1 },
+      { notes: [3, 5, 7], beats: 2.4 },
+    ],
+  },
+  {
+    title: 'O Christmas Tree',
+    beatMs: 340,
+    steps: [
+      { notes: [0], beats: 1 },
+      { notes: [3], beats: 0.75 },
+      { notes: [3], beats: 0.25 },
+      { notes: [3], beats: 1 },
+      { notes: [4], beats: 1 },
+      { notes: [5], beats: 0.75 },
+      { notes: [5], beats: 0.25 },
+      { notes: [5], beats: 1.5 },
+      { notes: [5], beats: 0.5 },
+      { notes: [4], beats: 0.5 },
+      { notes: [5], beats: 0.5 },
+      { notes: [6], beats: 1 },
+      { notes: [2], beats: 1 },
+      { notes: [4], beats: 1 },
+      { notes: [3], beats: 2 },
+      // Second A-phrase
+      { notes: [0], beats: 1 },
+      { notes: [3], beats: 0.75 },
+      { notes: [3], beats: 0.25 },
+      { notes: [3], beats: 1 },
+      { notes: [4], beats: 1 },
+      { notes: [5], beats: 0.75 },
+      { notes: [5], beats: 0.25 },
+      { notes: [5], beats: 1.5 },
+      { notes: [5], beats: 0.5 },
+      { notes: [4], beats: 0.5 },
+      { notes: [5], beats: 0.5 },
+      { notes: [6], beats: 1 },
+      { notes: [2], beats: 1 },
+      { notes: [4], beats: 1 },
+      { notes: [3, 5, 7], beats: 2.4 },
+    ],
+  },
+  {
+    title: 'Hark! The Herald Angels Sing',
+    beatMs: 320,
+    steps: [
+      { notes: [0], beats: 1 },
+      { notes: [3], beats: 1 },
+      { notes: [3], beats: 1.5 },
+      { notes: [2], beats: 0.5 },
+      { notes: [3], beats: 1 },
+      { notes: [5], beats: 1 },
+      { notes: [5], beats: 1 },
+      { notes: [4], beats: 1 },
+      { notes: [7], beats: 1 },
+      { notes: [7], beats: 1 },
+      { notes: [7], beats: 1.5 },
+      { notes: [6], beats: 0.5 },
+      { notes: [5], beats: 1 },
+      { notes: [4], beats: 1 },
+      { notes: [5], beats: 2 },
+      { notes: [0], beats: 1 },
+      { notes: [3], beats: 1 },
+      { notes: [3], beats: 1.5 },
+      { notes: [2], beats: 0.5 },
+      { notes: [3], beats: 1 },
+      { notes: [5], beats: 1 },
+      { notes: [5], beats: 1 },
+      { notes: [4], beats: 1 },
+      { notes: [7], beats: 1 },
+      { notes: [4], beats: 1 },
+      { notes: [4], beats: 1.5 },
+      { notes: [2], beats: 0.5 },
+      { notes: [2], beats: 1 },
+      { notes: [1], beats: 1 },
+      { notes: [0], beats: 2 },
+      // Refrain
+      { notes: [7], beats: 1 },
+      { notes: [7], beats: 1 },
+      { notes: [7], beats: 1 },
+      { notes: [3], beats: 1 },
+      { notes: [6], beats: 1 },
+      { notes: [5], beats: 1 },
+      { notes: [5], beats: 1 },
+      { notes: [4], beats: 1 },
+      { notes: [7], beats: 1 },
+      { notes: [7], beats: 1 },
+      { notes: [7], beats: 1 },
+      { notes: [3], beats: 1 },
+      { notes: [6], beats: 1 },
+      { notes: [5], beats: 1 },
+      { notes: [5], beats: 1 },
+      { notes: [4], beats: 1 },
+      { notes: [7], beats: 1.5 },
+      { notes: [5], beats: 0.5 },
+      { notes: [4], beats: 1 },
+      { notes: [3], beats: 1 },
+      { notes: [4], beats: 1 },
+      { notes: [5], beats: 1 },
+      { notes: [3, 5, 7], beats: 2.6 },
+    ],
+  },
+];
+
+let vc1Connected = false;
+let vc1PlayerMuted = true;
+let vc1PlayerDeafened = false;
+let vc1Joining = false;
 let vc1ShownCount = 0;
-let vc1Animating = false;
+let vc1SongIndex = 0;
 let vc1CascadeTimers = [];
-let vc1AutoTimer = null;
+let vc1TuneTimers = [];
+let vc1TunePlaying = false;
+const vc1ActiveNotes = new Set();
+const vc1SoloTimers = new Map();
+
+function getVc1Member(idx) {
+  return idx === 8 ? VC1_KIICHAN : VC1_LABIDABIDABIS[idx];
+}
+
+function syncVc1SpeakingUI() {
+  els.channelList.querySelectorAll('.vc-member-row[data-vc-idx]').forEach((row) => {
+    const idx = Number.parseInt(row.dataset.vcIdx, 10);
+    const active = vc1ActiveNotes.has(idx);
+    row.classList.toggle('is-singing', active);
+    row.querySelector('.vc-avatar-dot')?.classList.toggle('speaking', active);
+  });
+  els.vcDockAvatar?.classList.toggle('speaking', vc1ActiveNotes.has(8));
+}
+
+function syncVc1DockUI() {
+  if (!els.vcDock) return;
+  els.vcDock.classList.toggle('hidden', !vc1Connected);
+  if (!vc1Connected) return;
+
+  if (vc1PlayerDeafened) {
+    els.vcDockStatus.textContent = '🔇 Deafened • VC1';
+    els.vcDockSong.textContent = 'VC audio silenced';
+  } else if (!vc1PlayerMuted) {
+    els.vcDockStatus.textContent = '🎙️ Mic Live • VC1';
+    els.vcDockSong.textContent = 'Click notes or press 1–9';
+  } else if (vc1Joining) {
+    els.vcDockStatus.textContent = '🟢 Joining VC1...';
+    els.vcDockSong.textContent = 'Friends arriving in VC1...';
+  } else {
+    els.vcDockStatus.textContent = '🟢 Voice Connected';
+    els.vcDockSong.textContent = `🎶 ${VC1_CHRISTMAS_SONGS[vc1SongIndex].title}`;
+  }
+
+  els.btnVcMute.classList.toggle('is-muted', vc1PlayerMuted);
+  els.btnVcMute.setAttribute('aria-pressed', String(vc1PlayerMuted));
+  els.btnVcMute.textContent = vc1PlayerMuted ? '🔇' : '🎙️';
+  els.btnVcMute.title = vc1PlayerMuted
+    ? 'Unmute mic (stops auto music so you can play notes!)'
+    : 'Mute mic (resumes Labidabidabi Christmas music)';
+
+  els.btnVcDeafen.classList.toggle('is-muted', vc1PlayerDeafened);
+  els.btnVcDeafen.setAttribute('aria-pressed', String(vc1PlayerDeafened));
+  els.btnVcDeafen.textContent = vc1PlayerDeafened ? '🔕' : '🎧';
+  els.btnVcDeafen.title = vc1PlayerDeafened ? 'Undeafen VC audio' : 'Deafen VC audio';
+}
+
+function stopVc1Tune() {
+  while (vc1TuneTimers.length > 0) {
+    window.clearTimeout(vc1TuneTimers.pop());
+  }
+  for (const timerId of vc1SoloTimers.values()) {
+    window.clearTimeout(timerId);
+  }
+  vc1SoloTimers.clear();
+  vc1ActiveNotes.clear();
+  vc1TunePlaying = false;
+  syncVc1SpeakingUI();
+}
 
 function clearVc1Timers() {
   while (vc1CascadeTimers.length > 0) {
     window.clearTimeout(vc1CascadeTimers.pop());
   }
-  vc1Animating = false;
+  stopVc1Tune();
+  vc1Joining = false;
+}
+
+function flashVc1MemberNote(idx, durationMs = 280) {
+  const member = getVc1Member(idx);
+  if (!member) return;
+  if (!vc1PlayerDeafened) {
+    audio.playChristmasNote(member.freq, Math.max(0.2, durationMs / 1000));
+  }
+  if (vc1SoloTimers.has(idx)) {
+    window.clearTimeout(vc1SoloTimers.get(idx));
+  }
+  vc1ActiveNotes.add(idx);
+  const tid = window.setTimeout(() => {
+    vc1SoloTimers.delete(idx);
+    vc1ActiveNotes.delete(idx);
+    syncVc1SpeakingUI();
+  }, Math.max(80, durationMs - 30));
+  vc1SoloTimers.set(idx, tid);
+  syncVc1SpeakingUI();
+}
+
+function playVc1ChristmasPlaylist(songIdx = vc1SongIndex) {
+  stopVc1Tune();
+  if (!vc1Connected || !vc1PlayerMuted || vc1PlayerDeafened || audio.muted) {
+    syncVc1DockUI();
+    return;
+  }
+
+  vc1SongIndex =
+    ((songIdx % VC1_CHRISTMAS_SONGS.length) + VC1_CHRISTMAS_SONGS.length) %
+    VC1_CHRISTMAS_SONGS.length;
+  const song = VC1_CHRISTMAS_SONGS[vc1SongIndex];
+  vc1TunePlaying = true;
+  syncVc1DockUI();
+
+  let offsetMs = 0;
+  for (const step of song.steps) {
+    const durMs = Math.max(140, Math.round(step.beats * song.beatMs));
+    const startT = window.setTimeout(() => {
+      if (!vc1Connected || !vc1PlayerMuted || vc1PlayerDeafened || audio.muted) return;
+      vc1ActiveNotes.clear();
+      for (const idx of step.notes) {
+        const m = getVc1Member(idx);
+        if (m) {
+          vc1ActiveNotes.add(idx);
+          audio.playChristmasNote(
+            m.freq,
+            Math.max(0.2, durMs / 1000),
+            step.notes.length > 1 ? 0.05 : 0.072
+          );
+        }
+      }
+      syncVc1SpeakingUI();
+    }, offsetMs);
+    vc1TuneTimers.push(startT);
+
+    const offT = window.setTimeout(() => {
+      vc1ActiveNotes.clear();
+      syncVc1SpeakingUI();
+    }, offsetMs + Math.max(90, durMs - 45));
+    vc1TuneTimers.push(offT);
+
+    offsetMs += durMs;
+  }
+
+  const nextSongT = window.setTimeout(() => {
+    vc1TunePlaying = false;
+    vc1ActiveNotes.clear();
+    syncVc1SpeakingUI();
+    if (vc1Connected && vc1PlayerMuted && !vc1PlayerDeafened && !audio.muted) {
+      playVc1ChristmasPlaylist(vc1SongIndex + 1);
+    }
+  }, offsetMs + 1000);
+  vc1TuneTimers.push(nextSongT);
+}
+
+function joinVc1() {
+  if (vc1Connected) return;
+  clearVc1Timers();
+  vc1Connected = true;
+  vc1PlayerMuted = true;
+  vc1PlayerDeafened = false;
+  vc1Joining = true;
   vc1ShownCount = 0;
+  audio.playVcJoin();
+  renderChannels();
+  syncVc1DockUI();
+  showToast('🔊 Joined VC1 (Muted) — wait, who else is joining?!');
+
+  VC1_LABIDABIDABIS.forEach((_, idx) => {
+    const t = window.setTimeout(() => {
+      vc1ShownCount = idx + 1;
+      if (idx === VC1_LABIDABIDABIS.length - 1) {
+        vc1Joining = false;
+        if (!state.getFlag('vc1ChoirRewarded')) {
+          state.setFlag('vc1ChoirRewarded', true);
+          state.addStardust(15);
+          state.addFoxTrust(5);
+          showToast('🎶 Labidabidabi 1–8 joined VC1 for a Christmas concert! +15 ✨ & +5 🦊');
+        } else {
+          showToast('🎶 Labidabidabi 1–8 joined VC1 and started playing Christmas carols!');
+        }
+        const startMusicT = window.setTimeout(() => {
+          playVc1ChristmasPlaylist(vc1SongIndex);
+        }, 420);
+        vc1CascadeTimers.push(startMusicT);
+      }
+      renderChannels();
+      syncVc1DockUI();
+      flashVc1MemberNote(idx, 220);
+    }, 320 + idx * 210);
+    vc1CascadeTimers.push(t);
+  });
+}
+
+function leaveVc1(silent = false) {
+  if (!vc1Connected && !vc1Joining) return;
+  clearVc1Timers();
+  vc1Connected = false;
+  vc1PlayerMuted = true;
+  vc1PlayerDeafened = false;
+  vc1ShownCount = 0;
+  if (!silent) {
+    audio.playVcLeave();
+    showToast('📞 Disconnected from VC1.');
+  }
+  renderChannels();
+  syncVc1DockUI();
+}
+
+function toggleVc1Mute() {
+  if (!vc1Connected) return;
+  if (vc1PlayerDeafened && vc1PlayerMuted) {
+    vc1PlayerDeafened = false;
+  }
+  vc1PlayerMuted = !vc1PlayerMuted;
+  audio.playClick();
+  if (!vc1PlayerMuted) {
+    stopVc1Tune();
+    showToast('🎙️ Unmuted! Auto-music stopped — click notes or press 1–9 to play your own tune!');
+  } else {
+    showToast('🔇 Muted — Labidabidabi Christmas music resumed!');
+    if (!vc1Joining && !vc1PlayerDeafened && !audio.muted) {
+      playVc1ChristmasPlaylist(vc1SongIndex);
+    }
+  }
+  renderChannels();
+  syncVc1DockUI();
+}
+
+function toggleVc1Deafen() {
+  if (!vc1Connected) return;
+  vc1PlayerDeafened = !vc1PlayerDeafened;
+  audio.playClick();
+  if (vc1PlayerDeafened) {
+    vc1PlayerMuted = true;
+    stopVc1Tune();
+    showToast('🔕 Deafened — VC1 audio silenced.');
+  } else {
+    showToast('🎧 Undeafened VC1.');
+    if (vc1PlayerMuted && !vc1Joining && !audio.muted) {
+      playVc1ChristmasPlaylist(vc1SongIndex);
+    }
+  }
+  renderChannels();
+  syncVc1DockUI();
 }
 
 function showToast(message) {
@@ -88,72 +592,166 @@ function showToast(message) {
   }, 3200);
 }
 
+const SPEEDRUN_MILESTONE_FLAGS = [
+  'hubPowerRestored',
+  'archiveTaskDone',
+  'streamKeyDecrypted',
+  'assetLockerSorted',
+  'botOverrideCleared',
+  'sanctuaryGateOpen',
+  'sanctuaryTaskDone',
+  'trapdoorUnlocked',
+  'officeHatchUnlocked',
+  'elevatorUnlocked',
+  'seedAllied',
+  'serverOverrideComplete',
+];
+const FIREFOX_SPEEDRUN_LINE =
+  "Woah, what are you doing? who do you think you are? a speedrunner? Is this a speedrun? Mom! I'm gonna be in a Television!";
+
+let seenRunMilestones = new Set();
+let recentMilestoneTimes = [];
+let trackedLoopCount = 1;
+
+function resetSpeedrunTracker() {
+  seenRunMilestones = new Set();
+  recentMilestoneTimes = [];
+}
+
+function checkSpeedrunProgress() {
+  if (!dialogueManager) return;
+  const disclaimerVisible = !els.disclaimerOverlay.classList.contains('hidden');
+  if (disclaimerVisible) return;
+
+  if (trackedLoopCount !== state.loopCount) {
+    trackedLoopCount = state.loopCount;
+    resetSpeedrunTracker();
+  }
+
+  const now = Date.now();
+  if (!state.run.startedAt) {
+    state.run.startedAt = now;
+    state.save();
+  }
+
+  for (const key of [...seenRunMilestones]) {
+    if (!state.getFlag(key)) {
+      seenRunMilestones.delete(key);
+    }
+  }
+  for (const key of SPEEDRUN_MILESTONE_FLAGS) {
+    if (state.getFlag(key) && !seenRunMilestones.has(key)) {
+      seenRunMilestones.add(key);
+      recentMilestoneTimes.push(now);
+    }
+  }
+  recentMilestoneTimes = recentMilestoneTimes.filter((t) => now - t <= 55000);
+
+  if (state.getFlag('firefoxSpeedrunTriggered')) return;
+
+  const elapsedSec = (now - state.run.startedAt) / 1000;
+  const tp = state.getTaskProgress();
+
+  const fastHubClear = Boolean(state.getFlag('hubPowerRestored')) && elapsedSec <= 40;
+  const fastMidGame =
+    (tp.done >= 2 ||
+      Boolean(state.getFlag('sanctuaryGateOpen')) ||
+      Boolean(state.getFlag('trapdoorUnlocked'))) &&
+    elapsedSec <= 95;
+  const fastAdminTower =
+    (Boolean(state.getFlag('elevatorUnlocked')) ||
+      Boolean(state.getFlag('officeHatchUnlocked')) ||
+      state.currentScene === 'admin_tower') &&
+    elapsedSec <= 180;
+  const rapidBurst = recentMilestoneTimes.length >= 3;
+
+  if (fastHubClear || fastMidGame || fastAdminTower || rapidBurst) {
+    state.run.flags.firefoxSpeedrunTriggered = true;
+    state.save();
+    dialogueManager.showFirefoxGlitch(FIREFOX_SPEEDRUN_LINE, 11000);
+  }
+}
+
+const EGG_EMOJI_RE =
+  /(?:\p{Regional_Indicator}{2}|(?:\p{Extended_Pictographic})(?:\uFE0F|\uFE0E)?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?)*)/gu;
+let eggEmojiObserver = null;
+
+function replaceEmojisWithEggs(root) {
+  if (!root) return;
+  if (root.nodeType === Node.TEXT_NODE) {
+    const val = root.nodeValue;
+    if (!val) return;
+    const next = val.replace(EGG_EMOJI_RE, '🥚');
+    if (next !== val) root.nodeValue = next;
+    return;
+  }
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node = walker.nextNode();
+  while (node) {
+    const tag = node.parentElement?.tagName;
+    if (tag !== 'SCRIPT' && tag !== 'STYLE' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
+      const val = node.nodeValue;
+      if (val) {
+        const next = val.replace(EGG_EMOJI_RE, '🥚');
+        if (next !== val) node.nodeValue = next;
+      }
+    }
+    node = walker.nextNode();
+  }
+}
+
+function syncEggEmojiMode() {
+  const enabled = Boolean(state.getFlag('eggEmojiMode'));
+  const stage = document.getElementById('game-stage') || document.body;
+  if (enabled) {
+    replaceEmojisWithEggs(stage);
+    if (!eggEmojiObserver && stage) {
+      eggEmojiObserver = new MutationObserver((mutations) => {
+        for (const m of mutations) {
+          if (m.type === 'characterData') {
+            replaceEmojisWithEggs(m.target);
+          } else if (m.type === 'childList') {
+            for (const added of m.addedNodes) {
+              replaceEmojisWithEggs(added);
+            }
+          }
+        }
+      });
+      eggEmojiObserver.observe(stage, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    }
+  } else if (eggEmojiObserver) {
+    eggEmojiObserver.disconnect();
+    eggEmojiObserver = null;
+  }
+}
+
 const state = new GameState({
   initialScene: INITIAL_SCENE,
   onChange: () => {
     renderHud();
     renderInventory();
     renderChannels();
+    checkSpeedrunProgress();
+    syncEggEmojiMode();
   },
   onTimeoutBan: () => {
     modalsManager?.openTimeoutBan();
   },
   onHardWipe: () => {
-    clearVc1Timers();
+    leaveVc1(true);
+    resetSpeedrunTracker();
+    syncEggEmojiMode();
     audio.stopBackroomsLoop();
     dialogueManager?.close();
     dialogueManager?.hideFaacInspect();
     dialogueManager?.hideFirefoxGlitch();
     sceneManager?.loadScene(INITIAL_SCENE);
-    scheduleVc1RaidCheck();
   },
 });
-
-function triggerVc1RaidEvent() {
-  if (state.getFlag('vc1RaidActive') && !vc1Animating && vc1ShownCount >= VC1_RAID_MEMBERS.length) {
-    return;
-  }
-  clearVc1Timers();
-  vc1Animating = true;
-  vc1ShownCount = 0;
-  state.setFlag('vc1RaidActive', true);
-  showToast('🔊 VC1: Alter/Turlod & the Labidabidabis are joining VC!');
-
-  VC1_RAID_MEMBERS.forEach((_, idx) => {
-    const t = window.setTimeout(() => {
-      vc1ShownCount = idx + 1;
-      audio.playVcJoin();
-      if (idx === 7) {
-        showToast('🔊 VC1: Labidabidabi 1–7 flooded the voice channel!');
-      }
-      if (idx === VC1_RAID_MEMBERS.length - 1) {
-        vc1Animating = false;
-      }
-      renderChannels();
-    }, 340 * (idx + 1));
-    vc1CascadeTimers.push(t);
-  });
-}
-
-function scheduleVc1RaidCheck() {
-  if (vc1AutoTimer !== null) {
-    window.clearTimeout(vc1AutoTimer);
-    vc1AutoTimer = null;
-  }
-  const delayMs = 32000 + Math.random() * 38000;
-  vc1AutoTimer = window.setTimeout(() => {
-    if (state.getFlag('vc1RaidActive')) return;
-    const disclaimerVisible = !els.disclaimerOverlay.classList.contains('hidden');
-    if (state.getFlag('hubPowerRestored') && !disclaimerVisible) {
-      const chance = state.currentScene === 'voice_lounge' ? 0.85 : 0.45;
-      if (Math.random() < chance) {
-        triggerVc1RaidEvent();
-        return;
-      }
-    }
-    scheduleVc1RaidCheck();
-  }, delayMs);
-}
 
 function renderHud() {
   const isMetaRevealed = state.loopCount > 1 || state.meta.endingsUnlocked.length > 0;
@@ -280,51 +878,90 @@ function renderChannels() {
   });
   els.channelList.appendChild(botBtn);
 
-  if (state.getFlag('hubPowerRestored')) {
-    const vcDivider = document.createElement('div');
-    vcDivider.className = 'channel-divider';
-    vcDivider.textContent = 'VOICE CHANNELS';
-    els.channelList.appendChild(vcDivider);
+  const vcDivider = document.createElement('div');
+  vcDivider.className = 'channel-divider';
+  vcDivider.textContent = 'VOICE CHANNELS';
+  els.channelList.appendChild(vcDivider);
 
-    const vcBtn = document.createElement('button');
-    vcBtn.type = 'button';
-    vcBtn.className = 'channel-item vc-channel-btn';
-    const raidActive = Boolean(state.getFlag('vc1RaidActive'));
-    vcBtn.innerHTML = `<span>🔊🔒 VC1</span><span>${raidActive ? 'LIVE' : 'Join'}</span>`;
-    vcBtn.title = raidActive
-      ? 'Inspect the Labidabidabi VC1 chaos!'
-      : 'Peek at VC1 voice channel';
-    vcBtn.addEventListener('click', () => {
-      if (dialogueManager.isOpen) return;
-      audio.playClick();
-      if (!state.getFlag('vc1RaidActive')) {
-        triggerVc1RaidEvent();
+  const vcBtn = document.createElement('button');
+  vcBtn.type = 'button';
+  vcBtn.className = `channel-item vc-channel-btn${vc1Connected ? ' is-connected' : ''}`;
+  vcBtn.innerHTML = `<span>🔊 VC1</span><span>${vc1Connected ? 'LIVE' : 'Join'}</span>`;
+  vcBtn.title = vc1Connected
+    ? 'About the Labidabidabi VC1 Christmas choir'
+    : 'Join empty VC1 voice channel as Kiichan';
+  vcBtn.addEventListener('click', () => {
+    if (dialogueManager.isOpen) return;
+    audio.playClick();
+    if (!vc1Connected) {
+      joinVc1();
+    } else {
+      dialogueManager.start('vc1_labidabidabi_event');
+    }
+  });
+  els.channelList.appendChild(vcBtn);
+
+  if (vc1Connected) {
+    const list = document.createElement('div');
+    list.className = 'vc-member-list';
+    const canManualPlay = !vc1PlayerMuted && !vc1PlayerDeafened;
+
+    // Player (Kiichan) joins VC1 first, muted by default
+    const kiiActive = vc1ActiveNotes.has(8);
+    const kiiRow = document.createElement('button');
+    kiiRow.type = 'button';
+    kiiRow.className = `vc-member-row${kiiActive ? ' is-singing' : ''}${canManualPlay ? ' can-play' : ''}`;
+    kiiRow.dataset.vcIdx = '8';
+    kiiRow.title = canManualPlay
+      ? `Click or press 9 to play ${VC1_KIICHAN.name}'s note (${VC1_KIICHAN.note})`
+      : 'Kiichan (Muted — click 🔇 at bottom to unmute & play your own tune)';
+    kiiRow.innerHTML = `
+      <span class="vc-avatar-dot ${kiiActive ? 'speaking' : ''}" style="background:${VC1_KIICHAN.color};"></span>
+      <span class="vc-member-name">${VC1_KIICHAN.name}</span>
+      ${
+        vc1PlayerDeafened
+          ? '<span class="vc-muted-icon" title="Deafened">🔕</span>'
+          : vc1PlayerMuted
+            ? '<span class="vc-muted-icon" title="Muted">🔇</span>'
+            : `<span class="vc-note-pill">♪ ${VC1_KIICHAN.note}</span>`
+      }
+    `;
+    kiiRow.addEventListener('click', () => {
+      if (canManualPlay) {
+        flashVc1MemberNote(8, 300);
       } else {
-        dialogueManager.start('vc1_labidabidabi_event');
+        showToast('🔇 You are muted! Unmute yourself at the bottom to play notes on your own.');
       }
     });
-    els.channelList.appendChild(vcBtn);
+    list.appendChild(kiiRow);
 
-    if (raidActive) {
-      const list = document.createElement('div');
-      list.className = 'vc-member-list';
-      const visibleCount = vc1Animating ? vc1ShownCount : VC1_RAID_MEMBERS.length;
-      const members = VC1_RAID_MEMBERS.slice(0, visibleCount);
-      if (state.getFlag('vc1JoinedAs8')) {
-        members.push({ name: 'Labidabidabi 8 (You)', color: '#e85a77', speaking: true });
-      }
-      for (const m of members) {
-        const row = document.createElement('div');
-        row.className = 'vc-member-row';
-        row.innerHTML = `
-          <span class="vc-avatar-dot ${m.speaking ? 'speaking' : ''}" style="background:${m.color};"></span>
-          <span class="vc-member-name">${m.name}</span>
-          ${m.muted ? '<span class="vc-muted-icon" title="Server/Self Muted">🔇</span>' : ''}
-        `;
-        list.appendChild(row);
-      }
-      els.channelList.appendChild(list);
-    }
+    // Labidabidabi 1–8 join right after Kiichan
+    const visibleCount = vc1Joining ? vc1ShownCount : VC1_LABIDABIDABIS.length;
+    const members = VC1_LABIDABIDABIS.slice(0, visibleCount);
+    members.forEach((m, idx) => {
+      const active = vc1ActiveNotes.has(idx);
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = `vc-member-row${active ? ' is-singing' : ''}${canManualPlay ? ' can-play' : ''}`;
+      row.dataset.vcIdx = String(idx);
+      row.title = canManualPlay
+        ? `Click or press ${idx + 1} to play ${m.name} (${m.note})`
+        : `${m.name} (${m.note}) — playing Christmas tunes! Unmute to play manually`;
+      row.innerHTML = `
+        <span class="vc-avatar-dot ${active ? 'speaking' : ''}" style="background:${m.color};"></span>
+        <span class="vc-member-name">${m.name}</span>
+        <span class="vc-note-pill">♪ ${m.note}</span>
+      `;
+      row.addEventListener('click', () => {
+        if (canManualPlay) {
+          flashVc1MemberNote(idx, 300);
+        } else {
+          showToast('🔇 Unmute yourself at the bottom to stop the auto-tune and play notes yourself!');
+        }
+      });
+      list.appendChild(row);
+    });
+    els.channelList.appendChild(list);
   }
 }
 
@@ -389,20 +1026,6 @@ modalsManager = new ModalsManager({
   toast: showToast,
 });
 
-function getNaviHintText() {
-  if (!state.getFlag('hubPowerRestored')) {
-    return 'Hey! Listen! Search #general racks/crates for Festive Fairy Lights + Broken Server Cable, then open #crafting-bench in the left ribbon!';
-  }
-  const tp = state.getTaskProgress();
-  if (!state.getFlag('routeTasksComplete')) {
-    return `Watch out! You have ${tp.done}/${tp.total} ${tp.routeTitle} tasks cleared. Check !tasks in #kiichu-bot or toggle Hints!`;
-  }
-  if (!state.getFlag('elevatorUnlocked') && !state.getFlag('officeHatchUnlocked')) {
-    return 'Hey! Look! Visit Striker & Orlando in #voice-lounge or craft an Admin Pass—just don’t test the Admin Elevator empty-handed or you’ll lose a Leg!';
-  }
-  return 'Listen! Head up to #admin-tower or check !profile in #kiichu-bot to track 100% completion (and show Firefox any crafted items for a roast)!';
-}
-
 // Ribbon & HUD Button Listeners
 els.btnOpenKiichuBot.addEventListener('click', () => {
   if (dialogueManager.isOpen) return;
@@ -412,7 +1035,8 @@ els.btnOpenKiichuBot.addEventListener('click', () => {
 
 els.btnFaacNavi.addEventListener('click', () => {
   if (dialogueManager.isOpen) return;
-  dialogueManager.showFaacInspect('Navi-FAAC Hint', getNaviHintText());
+  audio.playFaac();
+  dialogueManager.start('faac_navi_menu');
 });
 
 els.btnInspectMode.addEventListener('click', () => {
@@ -431,10 +1055,24 @@ els.btnHints.addEventListener('click', () => {
 
 els.btnAudio.addEventListener('click', () => {
   const muted = audio.toggleMute();
+  if (muted) {
+    stopVc1Tune();
+  } else if (vc1Connected && vc1PlayerMuted && !vc1PlayerDeafened && !vc1Joining) {
+    playVc1ChristmasPlaylist(vc1SongIndex);
+  }
   state.meta.muted = muted;
   state.save();
   els.btnAudio.setAttribute('aria-pressed', String(!muted));
   els.btnAudio.textContent = muted ? '🔇' : '🔊';
+});
+
+els.btnVcMute?.addEventListener('click', () => toggleVc1Mute());
+els.btnVcDeafen?.addEventListener('click', () => toggleVc1Deafen());
+els.btnVcLeave?.addEventListener('click', () => leaveVc1(false));
+els.vcDockSong?.addEventListener('click', () => {
+  if (!vc1Connected || !vc1PlayerMuted || vc1PlayerDeafened || vc1Joining || audio.muted) return;
+  audio.playClick();
+  playVc1ChristmasPlaylist(vc1SongIndex + 1);
 });
 
 // Keyboard shortcuts
@@ -463,6 +1101,18 @@ window.addEventListener('keydown', (event) => {
     return;
   }
 
+  if (vc1Connected && !vc1PlayerMuted && !vc1PlayerDeafened) {
+    const noteDigit = Number.parseInt(event.key, 10);
+    if (noteDigit >= 1 && noteDigit <= 8) {
+      flashVc1MemberNote(noteDigit - 1, 300);
+      return;
+    }
+    if (noteDigit === 9) {
+      flashVc1MemberNote(8, 300);
+      return;
+    }
+  }
+
   if (event.key === 'Escape') {
     state.clearSelection();
     if (sceneManager.inspectMode) {
@@ -478,6 +1128,12 @@ els.sceneViewport.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // Boot game
 state.load();
+trackedLoopCount = state.loopCount;
+for (const key of SPEEDRUN_MILESTONE_FLAGS) {
+  if (state.getFlag(key)) {
+    seenRunMilestones.add(key);
+  }
+}
 audio.setMuted(Boolean(state.meta.muted));
 els.btnAudio.setAttribute('aria-pressed', String(!state.meta.muted));
 els.btnAudio.textContent = state.meta.muted ? '🔇' : '🔊';
@@ -487,11 +1143,17 @@ sceneManager.loadScene(startScene);
 renderHud();
 renderInventory();
 renderChannels();
+syncVc1DockUI();
+syncEggEmojiMode();
 
 if (els.btnDisclaimerPlay) {
   els.btnDisclaimerPlay.addEventListener('click', () => {
     audio.playClick();
     els.disclaimerOverlay.classList.add('hidden');
+    if (!state.run.startedAt) {
+      state.run.startedAt = Date.now();
+      state.save();
+    }
     if (!state.getFlag('introSeen')) {
       state.setFlag('introSeen', true);
       dialogueManager.start('kiichan_intro');
@@ -500,6 +1162,10 @@ if (els.btnDisclaimerPlay) {
   els.btnDisclaimerPlay.focus();
 }
 
-scheduleVc1RaidCheck();
+window.addEventListener('vc1-next-song', () => {
+  if (vc1Connected && vc1PlayerMuted && !vc1PlayerDeafened && !vc1Joining) {
+    playVc1ChristmasPlaylist(vc1SongIndex + 1);
+  }
+});
 
 state.notifyParent('kiis-game:ready', { scene: startScene });

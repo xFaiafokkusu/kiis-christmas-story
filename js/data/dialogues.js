@@ -5,6 +5,36 @@ function stationTitle(state, stationId, fallback) {
   return (mgId && TASK_MINIGAME_META[mgId]?.title) || fallback;
 }
 
+function handleBlockedEggClick(state, api) {
+  const clicks = (state.getFlag('eggHuntStubbornClicks') || 0) + 1;
+  state.setFlag('eggHuntStubbornClicks', clicks);
+  if (api?.btn) {
+    api.btn.classList.remove('choice-shake');
+    void api.btn.offsetWidth;
+    api.btn.classList.add('choice-shake');
+  }
+  if (clicks === 1) {
+    api?.showFirefoxGlitch?.(
+      'Firefox: "Hey! I grayed that button out for a reason! Stop clicking it!"',
+      7500
+    );
+  } else if (clicks === 2) {
+    api?.showFirefoxGlitch?.(
+      'Firefox: "Bro, it is LITERALLY grayed out. Keep poking it and I’m deleting the button from the game!"',
+      8500
+    );
+  } else {
+    state.setFlag('eggHuntDeleted', true);
+    state.setFlag('eggEmojiMode', true);
+    api?.btn?.remove();
+    api?.toast?.('🥚 EGG MODE ACTIVATED: Every emoji is now an egg!');
+    api?.showFirefoxGlitch?.(
+      'Firefox: "FINE. Button DELETED. Gone forever. Are you happy now?! You wanted eggs SO badly—every single emoji in the game is an egg now. 🥚"',
+      12000
+    );
+  }
+}
+
 /**
  * Narrative scripts, branching choices, community NPC cameos,
  * Firefox Sequence Break reactions, and all 3 Timeline Endings + Backrooms.
@@ -315,7 +345,7 @@ export const DIALOGUES = {
   aneno_grasshiro_lore: {
     speaker: 'Timeless',
     portrait: '🤝',
-    text: 'I don’t have mod perms, I just read every log channel! Henry buried the core override routes behind #mod-sanctuary—and keep an eye out for Gustavo peeking behind server racks (or ANTonio scurrying past your boots)!',
+    text: 'I don’t have mod perms, I just read every log channel! Henry buried the core override routes behind #mod-sanctuary—and keep an eye out for Gustavo somehow hiding inside #mod-sanctuary without mod perms (or ANTonio scurrying past your boots)!',
   },
 
   sans_kasako_talk: {
@@ -960,6 +990,9 @@ export const DIALOGUES = {
       },
       {
         text: 'Ask Seed about the hidden Easter Eggs (bacon’s tip)',
+        condition: (state) => !state.getFlag('eggHuntDeleted'),
+        isBlocked: (state) => Boolean(state.getFlag('eggHuntBlocked')),
+        onBlockedClick: handleBlockedEggClick,
         next: 'egg_hunt_seed',
       },
       {
@@ -1002,6 +1035,9 @@ export const DIALOGUES = {
     choices: [
       {
         text: 'Ask about the hidden Easter Eggs (bacon’s tip)',
+        condition: (state) => !state.getFlag('eggHuntDeleted'),
+        isBlocked: (state) => Boolean(state.getFlag('eggHuntBlocked')),
+        onBlockedClick: handleBlockedEggClick,
         next: 'egg_hunt_seed',
       },
       {
@@ -1018,10 +1054,14 @@ export const DIALOGUES = {
     choices: [
       {
         text: 'DM Henry for egg hints',
+        condition: (state) => !state.getFlag('eggHuntDeleted'),
+        isBlocked: (state) => Boolean(state.getFlag('eggHuntBlocked')),
+        onBlockedClick: handleBlockedEggClick,
         next: 'egg_hunt_henry',
       },
       {
         text: 'Wait... stop looping me!',
+        condition: (state) => Boolean(state.getFlag('eggHuntAskedHenry')),
         next: null,
       },
     ],
@@ -1030,10 +1070,14 @@ export const DIALOGUES = {
   egg_hunt_henry: {
     speaker: 'Henry (DM Reply)',
     portrait: '🥚',
+    setFlags: { eggHuntAskedHenry: true },
     text: 'Ah yes, you have done well reaching this far. If you managed to message me, it means you have fallen victim to the classic blunder of misinformation. You must retrace your steps and inquire upon the original source of information. (i.e ask bacon for hints.) Good luck on your ventures.',
     choices: [
       {
         text: 'Ask bacon for egg hints',
+        condition: (state) => !state.getFlag('eggHuntDeleted'),
+        isBlocked: (state) => Boolean(state.getFlag('eggHuntBlocked')),
+        onBlockedClick: handleBlockedEggClick,
         next: 'egg_hunt_bacon',
       },
       {
@@ -1049,7 +1093,13 @@ export const DIALOGUES = {
     onEnter: (state, api) => {
       const cycles = (state.getFlag('eggHuntDialogueCycles') || 0) + 1;
       state.setFlag('eggHuntDialogueCycles', cycles);
-      if (cycles >= 2) {
+      if (cycles >= 7) {
+        state.setFlag('eggHuntBlocked', true);
+        api?.showFirefoxGlitch?.(
+          `Firefox: "WAIT A SECOND. ${cycles} full loops?! Are you mental?! That’s it—I’m graying out the button. You are cut off from asking for egg hints!"`,
+          11000
+        );
+      } else if (cycles >= 2) {
         api?.showFirefoxGlitch?.(
           `Firefox: "You’ve completed ${cycles} laps around the Bacon → Seed → Henry Easter Egg loop! Spoiler: you will NEVER get the real answer!"`
         );
@@ -1059,6 +1109,9 @@ export const DIALOGUES = {
     choices: [
       {
         text: 'DM Seed for egg hints',
+        condition: (state) => !state.getFlag('eggHuntDeleted'),
+        isBlocked: (state) => Boolean(state.getFlag('eggHuntBlocked')),
+        onBlockedClick: handleBlockedEggClick,
         next: 'egg_hunt_seed',
       },
       {
@@ -1121,8 +1174,8 @@ export const DIALOGUES = {
   /* ---------------- Dynamic Gustavo Easter Egg ---------------- */
   gustavo_encounter: {
     speaker: 'Gustavo',
-    portrait: '🧔',
-    text: 'You spot Gustavo casually standing behind the server rack. He blinks once, hands you a gleaming holographic aura, and vanishes into the pixels.',
+    portrait: '🕶️',
+    text: 'You peer into the top-secret, laser-guarded shadows of #mod-sanctuary... and find Gustavo casually staring back from a ceiling vent. Zero mod perms. Zero explanation. He blinks once, hands you a gleaming holographic aura, and phases straight back into the JPEG artifacts.',
     unlockSecret: 'gustavo_spotted',
     addStardust: 25,
     addFoxTrust: 10,
@@ -1155,7 +1208,7 @@ export const DIALOGUES = {
       const repeatLines = [
         "*wiggles antennae* Just visiting Kiichan again! I brought one (1) festive cookie crumb. Don't spend it all at sans & kasako's stall!",
         "*waves all six legs* Good news, Kiichan—Henry's corporate bots tried to schedule my ant hill, so I unplugged their router cord!",
-        '*tiny salute* Checking in on my favorite fox! If you see Gustavo peeking behind a server rack, tell him ANTonio says hi!',
+        '*tiny salute* Checking in on my favorite fox! If you see Gustavo hiding in a ceiling vent in #mod-sanctuary, tell him ANTonio says hi!',
         "*scurries in a festive circle* Six legs means I can never get timeout-banned down to zero! You've got this, Kiichan!",
       ];
       return repeatLines[(visits - 2) % repeatLines.length];
@@ -1267,28 +1320,114 @@ export const DIALOGUES = {
 
   /* ---------------- VC1 Labidabidabi Raid Event ---------------- */
   vc1_labidabidabi_event: {
-    speaker: 'bossman (in VC1)',
-    portrait: '🔊',
-    text: 'Whoa—SEVEN people just hopped into VC1 as Labidabidabi 1 through 7 chanting in unison! Alter/Turlod and Svobodovskiy went completely mute in shock, Tsumiki is vibing along, and Koyi STILL refuses to touch VC!',
+    speaker: 'Kiichan & Labidabidabi 1–8',
+    portrait: '🎶',
+    text: 'The moment Kiichan hopped into an empty VC1, Labidabidabi 1 through 8 all piled in with notes G4–G5 and started cycling through Christmas carols automatically! Click the 🔇 Mic button in the Voice Connected bar at the bottom to unmute, pause their music, and play any note yourself (keys 1–9 or clicking members)!',
     choices: [
       {
-        text: 'Rename yourself "Labidabidabi 8" and join the chant!',
-        condition: (state) => !state.getFlag('vc1JoinedAs8'),
-        next: 'vc1_join_labidabidabi_8',
+        text: 'Skip to the next Christmas carol! ⏭️',
+        next: 'vc1_skip_carol',
       },
       {
-        text: 'Leave VC1 alone (too chaotic)',
+        text: 'Back to vibing in VC1',
         next: null,
       },
     ],
   },
 
-  vc1_join_labidabidabi_8: {
-    speaker: 'Labidabidabi 1–8',
+  vc1_skip_carol: {
+    speaker: 'Labidabidabi Choir',
     portrait: '🎶',
-    setFlags: { vc1JoinedAs8: true },
-    addStardust: 15,
-    addFoxTrust: 5,
-    text: 'You swap your nickname to "Labidabidabi 8" and hop on mic! All eight Labidabidabis harmonize over Christmas Eve static while Svobodovskiy silently watches from afar. +15 Stardust & +5 Fox Trust!',
+    text: 'Labidabidabi 1–8 switch straight to the next holiday carol in VC1!',
+    onEnter: () => window.dispatchEvent(new CustomEvent('vc1-next-song')),
+  },
+
+  /* ---------------- Navi-FAAC UI Navigation Guide & Hints ---------------- */
+  faac_navi_menu: {
+    speaker: 'FAAC',
+    portrait: '🧚',
+    text: 'Hey! Listen! Confused by all the Discord buttons or wondering what to do next? Pick a topic and I’ll walk you right through it!',
+    choices: [
+      {
+        text: 'How do I navigate the UI & controls?',
+        next: 'faac_ui_tour_1',
+      },
+      {
+        text: 'What should I do next? (Current Hint)',
+        next: 'faac_navi_current_hint',
+      },
+      {
+        text: 'Explain #crafting-bench, #kiichu-bot & VC1',
+        next: 'faac_ui_tools_help',
+      },
+      {
+        text: 'I’ve got it, thanks FAAC!',
+        next: null,
+      },
+    ],
+  },
+
+  faac_ui_tour_1: {
+    speaker: 'FAAC (1/3 — Left Sidebar)',
+    portrait: '🧚',
+    text: 'On the far left is your Discord Sidebar! Top section lists unlocked room CHANNELS (locked ones have 🔒, and unexplored exits show #??? until you walk through room exit signs!). Below that under TOOLS & BOTS live #crafting-bench, #kiichu-bot, and VOICE CHANNELS (🔊 VC1).',
+    next: 'faac_ui_tour_2',
+  },
+
+  faac_ui_tour_2: {
+    speaker: 'FAAC (2/3 — Rooms & Your Bag)',
+    portrait: '🧚',
+    text: 'In the main room: LEFT-CLICK people, objects, or glowing exit signs at the bottom corners to talk, search, or move rooms. RIGHT-CLICK anything (or toggle Inspect in the bottom-left) for my lore & clues! To USE an item: click it in the bottom Bag bar first, then click who/what in the room needs it!',
+    next: 'faac_ui_tour_3',
+  },
+
+  faac_ui_tour_3: {
+    speaker: 'FAAC (3/3 — Hints, Legs & Top Bar)',
+    portrait: '🧚',
+    text: 'Can’t tell what’s clickable? Toggle the Hints button in the bottom-left to outline every interactive hotspot in the room! Watch 🦵 3/3 in the sidebar—Mod Strikes cost Legs, and hitting 0/3 wipes your save! Click 🧚 Hey! Listen! in the top-right (or me here!) whenever you need help!',
+  },
+
+  faac_ui_tools_help: {
+    speaker: 'FAAC (Tools & Discord Features)',
+    portrait: '🧚',
+    text: '🛠️ #crafting-bench combines Bag items into fixes, gifts, and passes. 🤖 #kiichu-bot lets you type commands like !tasks (active quest steps), !profile (100% tracker & stats), !dailies, !collection, !codes, !claim, or !reset. 🔊 VC1 is empty until you join—then Labidabidabi 1–8 play Christmas carols automatically (or unmute at the bottom to play notes 1–9 yourself!).',
+    choices: [
+      {
+        text: 'Back to FAAC menu',
+        next: 'faac_navi_menu',
+      },
+      {
+        text: 'Got it!',
+        next: null,
+      },
+    ],
+  },
+
+  faac_navi_current_hint: {
+    speaker: 'FAAC (Current Hint)',
+    portrait: '🧚',
+    text: (state) => {
+      if (!state.getFlag('hubPowerRestored')) {
+        return 'Hey! Listen! Right now #general is locked down! Search the racks, crate, and snow pile on the right side of #general for Festive Fairy Lights + Broken Server Cable, combine them in #crafting-bench (left sidebar), then click the dark Announcement Board!';
+      }
+      const tp = state.getTaskProgress();
+      if (!state.getFlag('routeTasksComplete')) {
+        return `Listen! You have ${tp.done}/${tp.total} ${tp.routeTitle} tasks done. Open #kiichu-bot in the left sidebar and click !tasks to see your exact targets, or toggle Hints (bottom-left) to highlight room objects!`;
+      }
+      if (!state.getFlag('elevatorUnlocked') && !state.getFlag('officeHatchUnlocked')) {
+        return 'Watch out! Visit Striker & Orlando in #voice-lounge, craft an Admin Pass in #crafting-bench, or inspect the glowing Lobby Trapdoor—just don’t test the Admin Elevator empty-handed or you’ll lose a Leg!';
+      }
+      return 'Head up to #admin-tower to confront Henry! You can also run !profile in #kiichu-bot to track 100% Backrooms completion—or show Firefox any crafted items for a roast!';
+    },
+    choices: [
+      {
+        text: 'Show me the UI tour instead',
+        next: 'faac_ui_tour_1',
+      },
+      {
+        text: 'Thanks, FAAC!',
+        next: null,
+      },
+    ],
   },
 };
