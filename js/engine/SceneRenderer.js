@@ -199,17 +199,47 @@ export class SceneRenderer {
     ctx.fillText(powered ? 'Holiday Stream in 3h' : 'Power link severed...', 244, 178);
 
     // BQ & sir Grass golden statues (x:47%, y:20%, w:17%, h:38%)
+    ctx.fillStyle = '#451a03';
+    ctx.fillRect(448, 276, 168, 36);
     ctx.fillStyle = '#78350f';
-    ctx.fillRect(454, 272, 156, 38);
+    ctx.fillRect(454, 268, 156, 12);
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(448, 276, 168, 36);
     const drawStatue = (cx, label) => {
-      ctx.fillStyle = '#facc15';
-      ctx.fillRect(cx - 17, 174, 34, 98);
+      // Sculpted golden shoulders & bust
+      ctx.fillStyle = '#ca8a04';
       ctx.beginPath();
-      ctx.arc(cx, 154, 20, 0, Math.PI * 2);
+      ctx.roundRect(cx - 22, 180, 44, 88, [12, 12, 2, 2]);
       ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.roundRect(cx - 18, 184, 34, 80, [10, 10, 0, 0]);
+      ctx.fill();
+      // Bust head + crown halo accent
+      ctx.fillStyle = '#ca8a04';
+      ctx.beginPath();
+      ctx.arc(cx, 158, 21, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(cx - 2, 156, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fef9c3';
+      ctx.beginPath();
+      ctx.arc(cx - 7, 149, 5, 0, Math.PI * 2);
+      ctx.fill();
+      // Brass nameplate plaque
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(cx - 28, 283, 56, 18);
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(cx - 28, 283, 56, 18);
       ctx.fillStyle = '#fef08a';
-      ctx.font = 'bold 11px sans-serif';
-      ctx.fillText(label, cx - 22, 295);
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, cx, 296);
+      ctx.textAlign = 'left';
     };
     drawStatue(494, 'BQ');
     drawStatue(570, 'sir Grass');
@@ -231,28 +261,20 @@ export class SceneRenderer {
     }
 
     // Holiday Supply Crate (x:83%, y:28%, w:13%, h:22%)
-    ctx.fillStyle = state.getFlag('searched_hub_gift_crate') ? '#57534e' : '#991b1b';
-    ctx.fillRect(798, 154, 122, 112);
-    ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(798, 154, 122, 112);
-    ctx.fillStyle = '#fef3c7';
-    ctx.font = 'bold 11px monospace';
-    ctx.fillText('SUPPLY CRATE', 816, 214);
+    this.drawSupplyCrate(ctx, 798, 154, 122, 112, {
+      searched: Boolean(state.getFlag('searched_hub_gift_crate')),
+      label: 'SUPPLY CRATE',
+      festive: true,
+    });
 
     // Snowy cable pile (x:83%, y:56%, w:14%, h:21%)
-    ctx.fillStyle = '#e2e8f0';
-    ctx.beginPath();
-    ctx.ellipse(862, 362, 60, 30, 0, 0, Math.PI * 2);
-    ctx.fill();
-    if (!state.getFlag('searched_hub_cable_pile')) {
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(828, 358);
-      ctx.quadraticCurveTo(862, 336, 896, 368);
-      ctx.stroke();
-    }
+    this.drawSnowCablePile(
+      ctx,
+      862,
+      362,
+      Boolean(state.getFlag('searched_hub_cable_pile')),
+      time
+    );
 
     // Lobby Trapdoor (randomized floor slot)
     const trap = this.pxBounds(
@@ -263,23 +285,11 @@ export class SceneRenderer {
     );
     const isMeta = state.loopCount > 1 || state.meta.endingsUnlocked.length > 0;
     const hatchUnlocked = Boolean(state.getFlag('trapdoorUnlocked'));
-    ctx.fillStyle = hatchUnlocked ? '#0891b2' : '#334155';
-    ctx.fillRect(trap.x, trap.y, trap.w, trap.h);
-    ctx.strokeStyle =
-      hatchUnlocked || isMeta
-        ? Math.sin(time / 180) > 0
-          ? '#22d3ee'
-          : '#f472b6'
-        : '#475569';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(trap.x, trap.y, trap.w, trap.h);
-    ctx.fillStyle = hatchUnlocked || isMeta ? '#cffafe' : '#94a3b8';
-    ctx.font = 'bold 11px monospace';
-    ctx.fillText(
-      hatchUnlocked ? 'HATCH OPEN' : isMeta ? 'TRAPDOOR [?]' : 'MAINT. HATCH',
-      trap.x + 18,
-      trap.cy + 4
-    );
+    this.drawTrapdoorHatch(ctx, trap.x, trap.y, trap.w, trap.h, {
+      unlocked: hatchUnlocked,
+      isMeta,
+      time,
+    });
 
     // Dynamic bottom channel exits
     const leftDest = SCENE_NAV_LABELS[getExitDestination('discord_hub', 'left', state)];
@@ -388,19 +398,14 @@ export class SceneRenderer {
       { x: 70, y: 20, width: 22, height: 34 },
       state
     );
-    ctx.fillStyle = '#451a03';
-    ctx.fillRect(shelf.x + 6, shelf.y + 6, shelf.w - 12, shelf.h - 12);
-    ctx.fillStyle = '#f59e0b';
-    ctx.fillRect(shelf.x + 18, shelf.y + 46, shelf.w - 36, 8);
-    ctx.fillRect(shelf.x + 18, shelf.y + 112, shelf.w - 36, 8);
-    if (!state.getFlag('searched_archive_vod_shelf')) {
-      ctx.fillStyle = '#dc2626';
-      ctx.fillRect(shelf.x + 34, shelf.y + 20, 48, 22);
-      ctx.fillStyle = '#f43f5e';
-      ctx.beginPath();
-      ctx.arc(shelf.cx + 32, shelf.y + 90, 14, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    this.drawArchiveShelf(
+      ctx,
+      shelf.x + 6,
+      shelf.y + 6,
+      shelf.w - 12,
+      shelf.h - 12,
+      Boolean(state.getFlag('searched_archive_vod_shelf'))
+    );
 
     const crate = this.pxBounds(
       'meme_archive',
@@ -408,12 +413,12 @@ export class SceneRenderer {
       { x: 70, y: 58, width: 22, height: 20 },
       state
     );
-    ctx.fillStyle = state.getFlag('searched_meme_crate') ? '#44403c' : '#78350f';
-    ctx.fillRect(crate.x + 10, crate.y + 6, crate.w - 20, crate.h - 12);
-    ctx.fillStyle = '#fbbf24';
-    ctx.font = 'bold 12px monospace';
-    const shimmer = Math.sin(time / 240) > 0 ? 'VAULT CRATE' : 'HIDDEN STASH';
-    ctx.fillText(shimmer, crate.x + 48, crate.cy + 4);
+    const vaultLabel = Math.sin(time / 240) > 0 ? 'VAULT CRATE' : 'HIDDEN STASH';
+    this.drawSupplyCrate(ctx, crate.x + 10, crate.y + 6, crate.w - 20, crate.h - 12, {
+      searched: Boolean(state.getFlag('searched_meme_crate')),
+      label: vaultLabel,
+      festive: false,
+    });
 
     const backDest = SCENE_NAV_LABELS[getExitDestination('meme_archive', 'back', state)];
     const sideDest = SCENE_NAV_LABELS[getExitDestination('meme_archive', 'side', state)];
@@ -458,17 +463,39 @@ export class SceneRenderer {
     ctx.strokeStyle = '#22d3ee';
     ctx.lineWidth = 3;
     ctx.strokeRect(tet.x + 14, tet.y + 14, tet.w - 28, tet.h - 24);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(tet.x + 22, tet.y + 18, tet.w - 44, 24);
     ctx.fillStyle = '#082f49';
-    ctx.fillRect(tet.x + 30, tet.y + 42, tet.w - 60, 96);
+    ctx.fillRect(tet.x + 28, tet.y + 48, tet.w - 56, 102);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(tet.x + 28, tet.y + 48, tet.w - 56, 102);
     ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(tet.cx - 24, tet.y + 76, 22, 22);
+    ctx.fillRect(tet.cx - 24, tet.y + 82, 22, 22);
     ctx.fillStyle = '#facc15';
-    ctx.fillRect(tet.cx - 2, tet.y + 76, 22, 22);
+    ctx.fillRect(tet.cx - 2, tet.y + 82, 22, 22);
     ctx.fillStyle = '#f43f5e';
-    ctx.fillRect(tet.cx - 2, tet.y + 98, 22, 22);
+    ctx.fillRect(tet.cx - 2, tet.y + 104, 22, 22);
+    // Arcade joystick & buttons
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(tet.x + 24, tet.y + 160, tet.w - 48, 28);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(tet.cx - 38, tet.y + 164, 4, 14);
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.arc(tet.cx - 36, tet.y + 163, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ['#22d3ee', '#facc15', '#ec4899'].forEach((col, i) => {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(tet.cx + 10 + i * 16, tet.y + 174, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    });
     ctx.fillStyle = '#e0f2fe';
     ctx.font = 'bold 12px monospace';
-    ctx.fillText('TETR.IO', tet.cx - 26, tet.y + 34);
+    ctx.textAlign = 'center';
+    ctx.fillText('TETR.IO', tet.cx, tet.y + 34);
+    ctx.textAlign = 'left';
 
     // Lounge Supply Table
     const table = this.pxBounds(
@@ -477,14 +504,15 @@ export class SceneRenderer {
       { x: 52, y: 46, width: 20, height: 28 },
       state
     );
-    ctx.fillStyle = '#7c2d12';
-    ctx.fillRect(table.x + 12, table.y + 54, table.w - 24, 88);
-    if (!state.getFlag('searched_lounge_snack_table')) {
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(table.x + 34, table.y + 34, 24, 20);
-      ctx.fillStyle = '#ef4444';
-      ctx.fillRect(table.cx + 4, table.y + 32, 54, 22);
-    }
+    this.drawSnackTable(
+      ctx,
+      table.x + 10,
+      table.y + 20,
+      table.w - 20,
+      table.h - 26,
+      Boolean(state.getFlag('searched_lounge_snack_table')),
+      time
+    );
 
     // Striker & Orlando Sanctuary Gate (fixed far right)
     ctx.fillStyle = state.getFlag('sanctuaryGateOpen') ? '#064e3b' : '#3b0764';
@@ -530,13 +558,9 @@ export class SceneRenderer {
     ctx.fillText('LORE ARCHIVE WALL', 68, 188);
 
     // Studio Prop Locker (left bottom)
-    ctx.fillStyle = state.getFlag('searched_studio_supply_crate') ? '#44403c' : '#78350f';
-    ctx.fillRect(52, 290, 184, 118);
-    ctx.strokeStyle = '#f59e0b';
-    ctx.strokeRect(52, 290, 184, 118);
-    ctx.fillStyle = '#fef3c7';
-    ctx.font = 'bold 12px monospace';
-    ctx.fillText('PROP LOCKER', 96, 354);
+    this.drawPropLocker(ctx, 52, 290, 184, 118, {
+      searched: Boolean(state.getFlag('searched_studio_supply_crate')),
+    });
 
     // Stream Key Decryption Console (shuffled slot)
     const sk = this.pxBounds(
@@ -547,22 +571,14 @@ export class SceneRenderer {
     );
     const skTaskId = state?.run?.layout?.stationTasks?.stream_key_console;
     const skLabel = (skTaskId && TASK_MINIGAME_META[skTaskId]?.shortLabel) || 'STREAM KEY';
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(sk.x + 6, sk.y + 12, sk.w - 12, sk.h - 24);
-    ctx.strokeStyle = state.getFlag('streamKeyDecrypted') ? '#34d399' : '#38bdf8';
-    ctx.strokeRect(sk.x + 6, sk.y + 12, sk.w - 12, sk.h - 24);
-    ctx.fillStyle = state.getFlag('streamKeyDecrypted') ? '#6ee7b7' : '#bae6fd';
-    ctx.font = 'bold 12px monospace';
-    ctx.fillText(state.getFlag('streamKeyDecrypted') ? '[DONE]' : skLabel, sk.x + 26, sk.y + 46);
-    ctx.beginPath();
-    ctx.strokeStyle = '#f4c95d';
-    ctx.lineWidth = 2;
-    for (let dx = 0; dx < sk.w - 40; dx += 6) {
-      const y = sk.cy + 14 + Math.sin(dx * 0.08 + time / 200) * 18;
-      if (dx === 0) ctx.moveTo(sk.x + 20 + dx, y);
-      else ctx.lineTo(sk.x + 20 + dx, y);
-    }
-    ctx.stroke();
+    this.drawTerminalRack(ctx, sk.x + 6, sk.y + 12, sk.w - 12, sk.h - 24, {
+      accent: '#38bdf8',
+      title: 'BROADCAST 01',
+      sub: skLabel,
+      done: Boolean(state.getFlag('streamKeyDecrypted')),
+      mode: 'wave',
+      time,
+    });
 
     // Asset Locker Terminal (shuffled slot)
     const al = this.pxBounds(
@@ -573,15 +589,14 @@ export class SceneRenderer {
     );
     const alTaskId = state?.run?.layout?.stationTasks?.asset_locker_terminal;
     const alLabel = (alTaskId && TASK_MINIGAME_META[alTaskId]?.shortLabel) || 'SORT ASSETS';
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(al.x + 6, al.y + 12, al.w - 12, al.h - 24);
-    ctx.strokeStyle = state.getFlag('assetLockerSorted') ? '#34d399' : '#f59e0b';
-    ctx.strokeRect(al.x + 6, al.y + 12, al.w - 12, al.h - 24);
-    ctx.fillStyle = '#fef3c7';
-    ctx.font = 'bold 12px monospace';
-    ctx.fillText('LOCKER TERMINAL', al.x + 28, al.y + 56);
-    ctx.fillStyle = state.getFlag('assetLockerSorted') ? '#34d399' : '#fbbf24';
-    ctx.fillText(state.getFlag('assetLockerSorted') ? '[DONE]' : `[${alLabel}]`, al.x + 28, al.y + 108);
+    this.drawTerminalRack(ctx, al.x + 6, al.y + 12, al.w - 12, al.h - 24, {
+      accent: '#f59e0b',
+      title: 'ASSET TERMINAL',
+      sub: alLabel,
+      done: Boolean(state.getFlag('assetLockerSorted')),
+      mode: 'folders',
+      time,
+    });
 
     // Automated Mod Bot Firewall (shuffled slot)
     const bot = this.pxBounds(
@@ -592,14 +607,14 @@ export class SceneRenderer {
     );
     const botTaskId = state?.run?.layout?.stationTasks?.mod_bot_firewall;
     const botLabel = (botTaskId && TASK_MINIGAME_META[botTaskId]?.shortLabel) || 'BOT CIRCUIT';
-    ctx.fillStyle = '#111827';
-    ctx.fillRect(bot.x + 6, bot.y + 12, bot.w - 12, bot.h - 24);
-    ctx.strokeStyle = state.getFlag('botOverrideCleared') ? '#34d399' : '#f43f5e';
-    ctx.strokeRect(bot.x + 6, bot.y + 12, bot.w - 12, bot.h - 24);
-    ctx.fillStyle = state.getFlag('botOverrideCleared') ? '#6ee7b7' : '#fda4af';
-    ctx.font = 'bold 12px monospace';
-    ctx.fillText('SECURITY NODE', bot.x + 28, bot.y + 56);
-    ctx.fillText(state.getFlag('botOverrideCleared') ? '[DONE]' : `[${botLabel}]`, bot.x + 28, bot.y + 108);
+    this.drawTerminalRack(ctx, bot.x + 6, bot.y + 12, bot.w - 12, bot.h - 24, {
+      accent: '#f43f5e',
+      title: 'SECURITY NODE',
+      sub: botLabel,
+      done: Boolean(state.getFlag('botOverrideCleared')),
+      mode: 'circuit',
+      time,
+    });
 
     const backDest = SCENE_NAV_LABELS[getExitDestination('studio_locker', 'back', state)];
     const sideDest = SCENE_NAV_LABELS[getExitDestination('studio_locker', 'side', state)];
@@ -665,15 +680,14 @@ export class SceneRenderer {
       { x: 54, y: 22, width: 21, height: 42 },
       state
     );
-    ctx.fillStyle = '#1c1917';
-    ctx.fillRect(ft.x + 12, ft.y + 8, ft.w - 24, ft.h - 14);
-    ctx.strokeStyle = state.loopCount >= 3 ? '#22d3ee' : '#f59e0b';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(ft.x + 12, ft.y + 8, ft.w - 24, ft.h - 14);
-    ctx.fillStyle = '#fbbf24';
-    ctx.font = 'bold 12px monospace';
-    ctx.fillText('FAAC LEGACY', ft.cx - 42, ft.y + 46);
-    ctx.fillText('TERMINAL', ft.cx - 32, ft.y + 64);
+    this.drawTerminalRack(ctx, ft.x + 12, ft.y + 8, ft.w - 24, ft.h - 14, {
+      accent: state.loopCount >= 3 ? '#22d3ee' : '#f59e0b',
+      title: 'FAAC LEGACY',
+      sub: state.getFlag('serverOverrideComplete') ? 'SYNCED' : 'TERMINAL',
+      done: Boolean(state.getFlag('serverOverrideComplete')),
+      mode: 'legacy',
+      time,
+    });
 
     // Glitched Floor Tile below FAAC terminal
     const tile = this.pxBounds(
@@ -683,26 +697,16 @@ export class SceneRenderer {
       state
     );
     const stats = state.getCompletionStats();
-    ctx.fillStyle = stats.readyForBackrooms ? '#facc15' : '#334155';
-    ctx.fillRect(tile.x + 6, tile.y + 4, tile.w - 12, tile.h - 8);
-    ctx.strokeStyle = Math.sin(time / 160) > 0 ? '#facc15' : '#22d3ee';
-    ctx.strokeRect(tile.x + 6, tile.y + 4, tile.w - 12, tile.h - 8);
-    ctx.fillStyle = stats.readyForBackrooms ? '#0f172a' : '#94a3b8';
-    ctx.font = 'bold 10px monospace';
-    ctx.fillText(
-      stats.readyForBackrooms ? 'BACKROOMS OPEN' : 'GLITCHED TILE',
-      tile.cx - 42,
-      tile.cy + 4
-    );
+    this.drawGlitchedFloorTile(ctx, tile.x + 6, tile.y + 4, tile.w - 12, tile.h - 8, {
+      open: stats.readyForBackrooms,
+      time,
+    });
 
     // Admin Tower Elevator (fixed far right)
-    ctx.fillStyle = state.getFlag('elevatorUnlocked') ? '#1e3a8a' : '#27272a';
-    ctx.fillRect(756, 126, 168, 270);
-    ctx.strokeStyle = '#f4c95d';
-    ctx.strokeRect(756, 126, 168, 270);
-    ctx.fillStyle = '#fde68a';
-    ctx.font = 'bold 13px sans-serif';
-    ctx.fillText('ADMIN LIFT', 800, 250);
+    this.drawAdminElevator(ctx, 756, 126, 168, 270, {
+      unlocked: Boolean(state.getFlag('elevatorUnlocked')),
+      time,
+    });
 
     this.drawNavSign(ctx, 36, 452, 220, 56, '<- #voice-lounge');
   }
@@ -728,14 +732,7 @@ export class SceneRenderer {
     this.drawCharacterSprite(ctx, 308, 272, '#22d3ee', '#cffafe', 'Firefox', false);
 
     // Henry's Office Hatch (x:58%, y:24%, w:26%, h:52%)
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(560, 134, 244, 266);
-    ctx.strokeStyle = '#f4c95d';
-    ctx.strokeRect(560, 134, 244, 266);
-    ctx.fillStyle = '#fef08a';
-    ctx.font = 'bold 14px monospace';
-    ctx.fillText("HENRY'S OFFICE", 618, 250);
-    ctx.fillText('HATCH [PASSCODE]', 614, 276);
+    this.drawOfficeHatch(ctx, 560, 134, 244, 266, time);
 
     this.drawNavSign(ctx, 36, 452, 220, 56, '<- #general');
   }
@@ -796,20 +793,10 @@ export class SceneRenderer {
     ctx.fillRect(420, 22, 180, 24);
     ctx.fillRect(710, 22, 160, 24);
 
-    const drawStation = (x, title) => {
-      ctx.fillStyle = '#1c1917';
-      ctx.fillRect(x, 148, 156, 224);
-      ctx.strokeStyle = '#fef08a';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x, 148, 156, 224);
-      ctx.fillStyle = '#fef08a';
-      ctx.font = 'bold 12px monospace';
-      ctx.fillText(title, x + 14, 186);
-    };
-    drawStation(42, 'CHAT LOGS');
-    drawStation(222, 'DEV_SECRET.TXT');
-    drawStation(582, 'ASCII GALLERY');
-    drawStation(762, 'CREDITS');
+    this.drawBackroomsStation(ctx, 42, 148, 156, 224, { title: 'CHAT LOGS', kind: 'logs', time });
+    this.drawBackroomsStation(ctx, 222, 148, 156, 224, { title: 'DEV_SECRET.TXT', kind: 'dev', time });
+    this.drawBackroomsStation(ctx, 582, 148, 156, 224, { title: 'ASCII GALLERY', kind: 'ascii', time });
+    this.drawBackroomsStation(ctx, 762, 148, 156, 224, { title: 'CREDITS', kind: 'credits', time });
 
     // Center Minigame Arcade Cabinet (All 22 Minigames)
     const ax = 402;
@@ -1268,6 +1255,639 @@ export class SceneRenderer {
     if (!compact) {
       ctx.fillText('REAL SEED', x + 12, y + h - 5);
     }
+  }
+
+  drawSupplyCrate(ctx, x, y, w, h, { searched = false, label = 'SUPPLY CRATE', festive = false } = {}) {
+    ctx.save();
+    const baseFill = searched ? '#44403c' : festive ? '#991b1b' : '#78350f';
+    const plankEdge = searched ? '#292524' : festive ? '#7f1d1d' : '#451a03';
+    const trimCol = searched ? '#78716c' : '#facc15';
+
+    // Outer wooden/festive body & lid bevel
+    ctx.fillStyle = baseFill;
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.fillRect(x + 2, y + 2, w - 4, 10);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+    ctx.fillRect(x + 2, y + h - 10, w - 4, 8);
+
+    // Horizontal plank grooves
+    ctx.strokeStyle = plankEdge;
+    ctx.lineWidth = 2;
+    const rows = Math.max(2, Math.floor(h / 28));
+    for (let i = 1; i < rows; i += 1) {
+      const py = y + Math.round((h * i) / rows);
+      ctx.beginPath();
+      ctx.moveTo(x + 5, py);
+      ctx.lineTo(x + w - 5, py);
+      ctx.stroke();
+    }
+
+    // Diagonal crate brace
+    ctx.strokeStyle = searched ? 'rgba(120, 113, 108, 0.35)' : 'rgba(250, 204, 21, 0.25)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(x + 8, y + h - 8);
+    ctx.lineTo(x + w - 8, y + 8);
+    ctx.stroke();
+
+    // Inner recessed frame + gold/iron border
+    ctx.strokeStyle = trimCol;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, w, h);
+    ctx.strokeStyle = plankEdge;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x + 6, y + 6, w - 12, h - 12);
+
+    // Corner metal brackets with rivets
+    ctx.fillStyle = trimCol;
+    const b = 10;
+    [
+      [x, y],
+      [x + w - b, y],
+      [x, y + h - b],
+      [x + w - b, y + h - b],
+    ].forEach(([bx, by]) => {
+      ctx.fillRect(bx, by, b, b);
+      ctx.fillStyle = '#1c1917';
+      ctx.fillRect(bx + 4, by + 4, 2, 2);
+      ctx.fillStyle = trimCol;
+    });
+
+    // Festive ribbon or opened lid shadow
+    if (festive && !searched) {
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.85)';
+      ctx.fillRect(x + Math.round(w / 2) - 4, y + 2, 8, h - 4);
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.ellipse(x + Math.round(w / 2) - 9, y + 4, 9, 4, -0.35, 0, Math.PI * 2);
+      ctx.ellipse(x + Math.round(w / 2) + 9, y + 4, 9, 4, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (searched) {
+      ctx.fillStyle = 'rgba(9, 13, 26, 0.55)';
+      ctx.fillRect(x + 10, y + 10, w - 20, 14);
+    }
+
+    // Center stencil plate
+    const plateW = Math.min(w - 16, 108);
+    const plateH = 22;
+    const plateX = x + Math.round((w - plateW) / 2);
+    const plateY = y + Math.round((h - plateH) / 2);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.fillRect(plateX, plateY, plateW, plateH);
+    ctx.strokeStyle = trimCol;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(plateX, plateY, plateW, plateH);
+    ctx.fillStyle = searched ? '#a8a29e' : '#fef3c7';
+    ctx.font = 'bold 10px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(searched ? 'EMPTY' : label, x + w / 2, plateY + 14);
+    ctx.restore();
+  }
+
+  drawSnowCablePile(ctx, cx, cy, searched, time) {
+    ctx.save();
+    // Ice-blue shadow + layered snow mound
+    ctx.fillStyle = '#94a3b8';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 8, 62, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 2, 58, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.ellipse(cx - 12, cy - 4, 34, 16, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Snow sparkles
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(cx - 32, cy + 6, 3, 3);
+    ctx.fillRect(cx + 22, cy - 8, 3, 3);
+
+    if (!searched) {
+      // Coiled blue network cable + RJ-45 plug + subtle spark
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - 34, cy + 4);
+      ctx.bezierCurveTo(cx - 18, cy - 22, cx + 12, cy + 16, cx + 34, cy - 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Connector head
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(cx + 32, cy - 7, 11, 9);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(cx + 39, cy - 5, 3, 5);
+
+      if (Math.sin(time / 180) > 0.35) {
+        ctx.fillStyle = '#bae6fd';
+        ctx.beginPath();
+        ctx.arc(cx + 44, cy - 3, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  drawTrapdoorHatch(ctx, x, y, w, h, { unlocked = false, isMeta = false, time = 0 } = {}) {
+    ctx.save();
+    const pulse = (Math.sin(time / 180) + 1) / 2;
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+
+    // Outer recessed floor rim
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(x, y, w, h);
+
+    if (unlocked) {
+      // Open portal shaft + ladder rungs
+      ctx.fillStyle = '#042f2e';
+      ctx.fillRect(x + 7, y + 7, w - 14, h - 14);
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 7, y + 7, w - 14, h - 14);
+      ctx.fillStyle = '#67e8f9';
+      ctx.fillRect(cx - 18, y + 10, 4, h - 20);
+      ctx.fillRect(cx + 14, y + 10, 4, h - 20);
+      for (let ry = y + 18; ry < y + h - 14; ry += 12) {
+        ctx.fillRect(cx - 14, ry, 28, 3);
+      }
+    } else {
+      // Twin metallic hatch plates + rivets + pull ring
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(x + 6, y + 6, w - 12, h - 12);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(x + 8, y + 8, w - 16, Math.round((h - 18) / 2));
+      // Diagonal industrial tread lines
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+      ctx.lineWidth = 1.5;
+      for (let dx = 12; dx < w - 14; dx += 14) {
+        ctx.beginPath();
+        ctx.moveTo(x + dx, y + 10);
+        ctx.lineTo(x + dx - 6, y + h - 10);
+        ctx.stroke();
+      }
+      // Center seam + steel pull ring
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x + 6, cy);
+      ctx.lineTo(x + w - 6, cy);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 8, 6, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Outer metallic frame & glitch trim
+    ctx.strokeStyle = unlocked || isMeta ? (pulse > 0.5 ? '#22d3ee' : '#f472b6') : '#64748b';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(x, y, w, h);
+
+    // 4 corner bolts
+    ctx.fillStyle = '#cbd5e1';
+    [
+      [x + 4, y + 4],
+      [x + w - 7, y + 4],
+      [x + 4, y + h - 7],
+      [x + w - 7, y + h - 7],
+    ].forEach(([bx, by]) => ctx.fillRect(bx, by, 3, 3));
+
+    // Compact label badge
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.fillRect(x + 12, y + h - 22, w - 24, 16);
+    ctx.fillStyle = unlocked || isMeta ? '#cffafe' : '#cbd5e1';
+    ctx.font = 'bold 9.5px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(unlocked ? 'HATCH OPEN' : isMeta ? 'TRAPDOOR [?]' : 'MAINT. HATCH', cx, y + h - 11);
+    ctx.restore();
+  }
+
+  drawArchiveShelf(ctx, x, y, w, h, searched) {
+    ctx.save();
+    ctx.fillStyle = '#2c1205';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#b45309';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(x, y, w, h);
+
+    const shelf1Y = y + Math.round(h * 0.38);
+    const shelf2Y = y + Math.round(h * 0.72);
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(x + 4, shelf1Y, w - 8, 7);
+    ctx.fillRect(x + 4, shelf2Y, w - 8, 7);
+
+    // Background archived books / binders
+    const spines = ['#334155', '#475569', '#1e3a8a', '#312e81', '#3f6212'];
+    spines.forEach((col, i) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(x + 14 + i * 16, shelf2Y - 26, 12, 26);
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.fillRect(x + 16 + i * 16, shelf2Y - 20, 8, 3);
+    });
+
+    if (!searched) {
+      // Unsearched Holiday Stream VOD tape & pink satin ribbon spool
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(x + 18, shelf1Y - 22, 54, 20);
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillRect(x + 24, shelf1Y - 17, 28, 7);
+
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      ctx.arc(x + w - 42, shelf1Y - 14, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fbcfe8';
+      ctx.beginPath();
+      ctx.arc(x + w - 42, shelf1Y - 14, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+    ctx.fillRect(x + 14, y + h - 24, w - 28, 17);
+    ctx.fillStyle = '#fde68a';
+    ctx.font = 'bold 10px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('ARCHIVE SHELF', x + w / 2, y + h - 12);
+    ctx.restore();
+  }
+
+  drawSnackTable(ctx, x, y, w, h, searched, time) {
+    ctx.save();
+    // Wooden table legs & beveled top
+    ctx.fillStyle = '#451a03';
+    ctx.fillRect(x + 12, y + 48, 12, h - 50);
+    ctx.fillRect(x + w - 24, y + 48, 12, h - 50);
+
+    ctx.fillStyle = '#7c2d12';
+    ctx.fillRect(x, y + 28, w, 24);
+    ctx.fillStyle = '#9a3412';
+    ctx.fillRect(x + 4, y + 30, w - 8, 8);
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x, y + 28, w, 24);
+
+    // Festive runner cloth
+    ctx.fillStyle = '#b91c1c';
+    ctx.fillRect(x + Math.round(w * 0.25), y + 29, Math.round(w * 0.5), 26);
+
+    if (!searched) {
+      // Steaming mug of cocoa + sine steam curl
+      const mx = x + 36;
+      const my = y + 10;
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(mx, my, 20, 18);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(mx + 21, my + 9, 5, -Math.PI / 2, Math.PI / 2);
+      ctx.stroke();
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(mx + 2, my + 2, 16, 4);
+
+      const drift = Math.sin(time / 240) * 3;
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.55)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(mx + 10, my - 2);
+      ctx.quadraticCurveTo(mx + 10 + drift, my - 10, mx + 10 - drift, my - 17);
+      ctx.stroke();
+
+      // Folded red & gold blanket
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(x + w - 70, y + 8, 48, 20);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(x + w - 70, y + 14, 48, 4);
+    }
+    ctx.restore();
+  }
+
+  drawPropLocker(ctx, x, y, w, h, { searched = false } = {}) {
+    ctx.save();
+    // Steel locker cabinet + beveled top
+    ctx.fillStyle = searched ? '#3f3f46' : '#573018';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.fillRect(x + 2, y + 2, w - 4, 8);
+    ctx.strokeStyle = searched ? '#71717a' : '#f59e0b';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, w, h);
+
+    // Twin door panels
+    const doorW = Math.round((w - 18) / 2);
+    const doorH = h - 16;
+    [x + 6, x + 12 + doorW].forEach((dx, idx) => {
+      ctx.fillStyle = searched ? '#27272a' : '#451a03';
+      ctx.fillRect(dx, y + 8, doorW, doorH);
+      ctx.strokeStyle = searched ? '#52525b' : '#b45309';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(dx, y + 8, doorW, doorH);
+
+      // Top louver vents
+      ctx.fillStyle = '#090d16';
+      for (let v = 0; v < 3; v += 1) {
+        ctx.fillRect(dx + 12, y + 16 + v * 6, doorW - 24, 3);
+      }
+
+      // Metallic vertical handle
+      ctx.fillStyle = '#cbd5e1';
+      const hx = idx === 0 ? dx + doorW - 10 : dx + 7;
+      ctx.fillRect(hx, y + Math.round(h / 2) - 8, 3, 18);
+    });
+
+    // Center padlock / status clasp
+    ctx.fillStyle = searched ? '#52525b' : '#facc15';
+    ctx.fillRect(x + Math.round(w / 2) - 5, y + Math.round(h / 2) - 4, 10, 12);
+
+    // Stencil nameplate
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    ctx.fillRect(x + 36, y + h - 26, w - 72, 18);
+    ctx.strokeStyle = searched ? '#71717a' : '#f59e0b';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 36, y + h - 26, w - 72, 18);
+    ctx.fillStyle = searched ? '#a1a1aa' : '#fef3c7';
+    ctx.font = 'bold 10.5px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(searched ? 'LOCKER OPEN' : 'PROP LOCKER', x + w / 2, y + h - 14);
+    ctx.restore();
+  }
+
+  drawTerminalRack(ctx, x, y, w, h, { accent, title, sub, done = false, mode = 'wave', time = 0 } = {}) {
+    ctx.save();
+    const borderCol = done ? '#34d399' : accent;
+    const cx = x + w / 2;
+
+    // Rack chassis
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+    ctx.fillRect(x + 2, y + 2, w - 4, 10);
+    ctx.strokeStyle = borderCol;
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(x, y, w, h);
+
+    // Header plate + LED
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(x + 8, y + 8, w - 16, 26);
+    ctx.fillStyle = done ? '#34d399' : accent;
+    ctx.beginPath();
+    ctx.arc(x + 18, y + 21, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = done ? '#6ee7b7' : '#f8fafc';
+    ctx.font = 'bold 11px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(title, cx + 4, y + 25);
+
+    // CRT / LCD Display Screen
+    const sx = x + 12;
+    const sy = y + 42;
+    const sw = w - 24;
+    const sh = Math.max(76, h - 106);
+    ctx.fillStyle = '#020617';
+    ctx.fillRect(sx, sy, sw, sh);
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(sx, sy, sw, sh);
+
+    if (mode === 'wave') {
+      ctx.beginPath();
+      ctx.strokeStyle = done ? '#34d399' : '#f4c95d';
+      ctx.lineWidth = 2;
+      for (let dx = 4; dx < sw - 4; dx += 5) {
+        const wy = sy + sh / 2 + Math.sin(dx * 0.09 + time / 200) * 16;
+        if (dx === 4) ctx.moveTo(sx + dx, wy);
+        else ctx.lineTo(sx + dx, wy);
+      }
+      ctx.stroke();
+    } else if (mode === 'folders') {
+      ['#38bdf8', '#facc15', '#f472b6'].forEach((col, idx) => {
+        const fx = sx + 14 + idx * Math.floor((sw - 38) / 3);
+        const fy = sy + Math.round(sh / 2) - 10;
+        ctx.fillStyle = col;
+        ctx.fillRect(fx, fy - 4, 12, 4);
+        ctx.fillRect(fx, fy, 26, 20);
+      });
+    } else if (mode === 'circuit') {
+      ctx.strokeStyle = done ? '#34d399' : '#f43f5e';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(sx + 16, sy + 20);
+      ctx.lineTo(cx, sy + 20);
+      ctx.lineTo(cx, sy + sh - 22);
+      ctx.lineTo(sx + sw - 16, sy + sh - 22);
+      ctx.stroke();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(cx - 22, sy + sh - 22, 6, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Legacy FAAC-OS CRT lines & USB indicator
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 10px monospace';
+      ctx.fillText('FAAC-OS v1997', cx, sy + 24);
+      ctx.fillStyle = '#22d3ee';
+      ctx.fillRect(sx + 16, sy + 34, sw - 32, 3);
+      ctx.fillRect(sx + 16, sy + 44, sw - 52, 3);
+    }
+
+    // Sub-task status badge below screen
+    const subY = sy + sh + 8;
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(sx, subY, sw, 22);
+    ctx.fillStyle = done ? '#34d399' : accent;
+    ctx.font = 'bold 10.5px monospace';
+    ctx.fillText(done ? '[DONE]' : `[${sub}]`, cx, subY + 15);
+
+    // Bottom control buttons
+    const deckY = y + h - 22;
+    ['#38bdf8', '#facc15', '#34d399'].forEach((col, i) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(sx + i * 22, deckY, 14, 8);
+    });
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(sx + sw - 32, deckY, 32, 8);
+    ctx.restore();
+  }
+
+  drawGlitchedFloorTile(ctx, x, y, w, h, { open = false, time = 0 } = {}) {
+    ctx.save();
+    const pulse = (Math.sin(time / 160) + 1) / 2;
+    ctx.fillStyle = open ? '#facc15' : '#1e293b';
+    ctx.fillRect(x, y, w, h);
+
+    // Subtle tile bevel & glitch fragments
+    ctx.strokeStyle = pulse > 0.5 ? '#facc15' : '#22d3ee';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, w, h);
+
+    ctx.fillStyle = open ? 'rgba(254, 249, 195, 0.7)' : 'rgba(34, 211, 238, 0.45)';
+    const off = Math.round(Math.sin(time / 130) * 6);
+    ctx.fillRect(x + 10 + off, y + 5, 22, 4);
+    ctx.fillRect(x + w - 34 - off, y + h - 9, 20, 4);
+
+    ctx.fillStyle = open ? '#0f172a' : '#cbd5e1';
+    ctx.font = 'bold 10px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(open ? 'BACKROOMS OPEN' : 'GLITCHED TILE', x + w / 2, y + h / 2 + 4);
+    ctx.restore();
+  }
+
+  drawAdminElevator(ctx, x, y, w, h, { unlocked = false, time = 0 } = {}) {
+    ctx.save();
+    const cx = x + w / 2;
+    // Obsidian frame
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = unlocked ? '#34d399' : '#f4c95d';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(x, y, w, h);
+
+    // Overhead status display
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(x + 26, y + 10, w - 52, 24);
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 26, y + 10, w - 52, 24);
+    ctx.fillStyle = unlocked ? '#4ade80' : '#f4c95d';
+    ctx.font = 'bold 11px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(unlocked ? '▲ TOWER OPEN' : '▲ ADMIN LIFT', cx, y + 26);
+
+    // Twin metallic doors
+    const dy = y + 42;
+    const dh = h - 48;
+    const dw = Math.round((w - 28) / 2);
+    [x + 12, x + 16 + dw].forEach((dx) => {
+      ctx.fillStyle = unlocked ? '#1e3a8a' : '#27272a';
+      ctx.fillRect(dx, dy, dw, dh);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+      ctx.fillRect(dx + 8, dy + 8, 12, dh - 16);
+      ctx.strokeStyle = '#3f3f46';
+      ctx.strokeRect(dx, dy, dw, dh);
+    });
+
+    // Side keycard reader pad
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(x + w - 24, y + 122, 16, 30);
+    ctx.fillStyle = unlocked ? '#22c55e' : Math.sin(time / 220) > 0 ? '#ef4444' : '#7f1d1d';
+    ctx.beginPath();
+    ctx.arc(x + w - 16, y + 132, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawOfficeHatch(ctx, x, y, w, h, time) {
+    ctx.save();
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#f4c95d';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x, y, w, h);
+
+    // Inner armored door plate & corner bolts
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(x + 14, y + 14, w - 28, h - 28);
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 14, y + 14, w - 28, h - 28);
+
+    // Circular bulkhead locking wheel
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(cx, cy - 12, 36, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - 34, cy - 12);
+    ctx.lineTo(cx + 34, cy - 12);
+    ctx.moveTo(cx, cy - 46);
+    ctx.lineTo(cx, cy + 22);
+    ctx.stroke();
+
+    // Glowing passcode keypad on right side
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(x + w - 42, cy - 16, 20, 34);
+    ctx.strokeStyle = Math.sin(time / 220) > 0 ? '#22d3ee' : '#f4c95d';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x + w - 42, cy - 16, 20, 34);
+
+    ctx.fillStyle = '#fef08a';
+    ctx.font = 'bold 13px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText("HENRY'S OFFICE", cx, y + h - 42);
+    ctx.font = 'bold 11px monospace';
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillText('HATCH [PASSCODE]', cx, y + h - 24);
+    ctx.restore();
+  }
+
+  drawBackroomsStation(ctx, x, y, w, h, { title, kind, time = 0 } = {}) {
+    ctx.save();
+    const cx = x + w / 2;
+    ctx.fillStyle = '#1c1917';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, w, h);
+
+    // Top nameplate bar
+    ctx.fillStyle = '#292524';
+    ctx.fillRect(x + 8, y + 8, w - 16, 28);
+    ctx.fillStyle = '#fef08a';
+    ctx.font = 'bold 11px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(title, cx, y + 26);
+
+    // Inset CRT/display box
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(x + 12, y + 46, w - 24, 118);
+    ctx.strokeStyle = 'rgba(254, 240, 138, 0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x + 12, y + 46, w - 24, 118);
+
+    if (kind === 'logs') {
+      ['#facc15', '#38bdf8', '#f472b6', '#e2e8f0'].forEach((col, i) => {
+        ctx.fillStyle = col;
+        ctx.fillRect(x + 24, y + 66 + i * 20, w - 56 - (i % 2) * 20, 8);
+      });
+    } else if (kind === 'dev') {
+      ctx.fillStyle = '#4ade80';
+      ctx.font = 'bold 11px monospace';
+      ctx.fillText('> README.TXT', cx, y + 92);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText(Math.sin(time / 240) > 0 ? '[DEV NOTES _]' : '[DEV NOTES  ]', cx, y + 114);
+    } else if (kind === 'ascii') {
+      ctx.fillStyle = '#a5f3fc';
+      ctx.font = 'bold 12px monospace';
+      ctx.fillText('/\\_/\\', cx, y + 92);
+      ctx.fillText('(✦.✦)', cx, y + 112);
+      ctx.fillText('> 🎄 <', cx, y + 132);
+    } else {
+      ctx.fillStyle = '#facc15';
+      ctx.font = 'bold 26px sans-serif';
+      ctx.fillText('★', cx, y + 110);
+      ctx.font = 'bold 10px monospace';
+      ctx.fillStyle = '#fef08a';
+      ctx.fillText('100% FINALE', cx, y + 136);
+    }
+
+    ctx.fillStyle = '#a8a29e';
+    ctx.font = 'bold 10px monospace';
+    ctx.fillText('INSPECT', cx, y + h - 22);
+    ctx.restore();
   }
 
   drawNavSign(ctx, x, y, w, h, label) {
