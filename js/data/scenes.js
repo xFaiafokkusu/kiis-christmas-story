@@ -859,9 +859,9 @@ export const SCENES = {
         y: 27,
         width: 16,
         height: 42,
-        getDialogueId: () => 'backrooms_logs_read',
+        onInteract: (_state, engine) => engine.openMinigame('backrooms_chat_logs'),
         faacInspect:
-          'FAAC: "Echoes of real chaotic late-night voice calls and wholesome holiday wishes suspended in amber."',
+          'FAAC: "Echoes of real chaotic late-night voice calls, golden Discord screenshots, and wholesome holiday wishes suspended in amber."',
       },
       {
         id: 'backrooms_dev_notes',

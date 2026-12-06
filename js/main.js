@@ -495,6 +495,11 @@ function playVc1ChristmasPlaylist(songIdx = vc1SongIndex) {
   vc1TuneTimers.push(nextSongT);
 }
 
+function syncBgMusicPause() {
+  const vcActive = vc1Connected && !vc1PlayerDeafened;
+  audio.setMusicPaused(vcActive);
+}
+
 function joinVc1() {
   if (vc1Connected) return;
   clearVc1Timers();
@@ -503,6 +508,7 @@ function joinVc1() {
   vc1PlayerDeafened = false;
   vc1Joining = true;
   vc1ShownCount = 0;
+  syncBgMusicPause();
   audio.playVcJoin();
   renderChannels();
   syncVc1DockUI();
@@ -545,6 +551,7 @@ function leaveVc1(silent = false) {
     audio.playVcLeave();
     showToast('📞 Disconnected from VC1.');
   }
+  syncBgMusicPause();
   renderChannels();
   syncVc1DockUI();
 }
@@ -565,6 +572,7 @@ function toggleVc1Mute() {
       playVc1ChristmasPlaylist(vc1SongIndex);
     }
   }
+  syncBgMusicPause();
   renderChannels();
   syncVc1DockUI();
 }
@@ -583,6 +591,7 @@ function toggleVc1Deafen() {
       playVc1ChristmasPlaylist(vc1SongIndex);
     }
   }
+  syncBgMusicPause();
   renderChannels();
   syncVc1DockUI();
 }
@@ -762,7 +771,7 @@ const state = new GameState({
     resetSpeedrunTracker();
     lastInventoryKey = '';
     lastChannelsKey = '';
-    audio.stopBackroomsLoop();
+    audio.setMusicTrack('ambient');
     dialogueManager?.close();
     dialogueManager?.hideFaacInspect();
     dialogueManager?.hideFirefoxGlitch();
@@ -872,7 +881,7 @@ function renderChannels(force = false) {
 
   els.channelList.innerHTML = '';
   for (const { scene, unlocked, discovered } of sceneMeta) {
-    if ((scene.id === 'trapdoor_tunnel' || scene.id === 'backrooms') && !unlocked) {
+    if (!unlocked) {
       continue;
     }
     const accessible = unlocked && discovered;
@@ -1225,6 +1234,7 @@ syncEggEmojiMode();
 
 if (els.btnDisclaimerPlay) {
   els.btnDisclaimerPlay.addEventListener('click', () => {
+    audio.setStarted(true);
     audio.playClick();
     els.disclaimerOverlay.classList.add('hidden');
     if (!state.run.startedAt) {

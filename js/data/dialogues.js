@@ -122,6 +122,7 @@ export const DIALOGUES = {
     speaker: 'FAAC',
     portrait: '🎩',
     text: 'The Announcement Board is completely blacked out. Craft an Emergency Override Link from the fairy lights and snapped server cable, then use it here!',
+    learnRecipe: 'recipe_override_link',
   },
 
   hub_board_restore: {
@@ -148,6 +149,7 @@ export const DIALOGUES = {
     portrait: '💡',
     text: 'Nice find! You unhook a strand of Festive Fairy Lights tucked away here. Combine them with a Broken Server Cable to restore #general power.',
     giveItem: 'festive_fairy_lights',
+    learnRecipe: 'recipe_override_link',
   },
 
   hub_cache_cable: {
@@ -155,6 +157,7 @@ export const DIALOGUES = {
     portrait: '🔌',
     text: 'Aha! You pull a Broken Server Cable out of this spot. Pair it with Festive Fairy Lights in Crafting!',
     giveItem: 'broken_server_cable',
+    learnRecipe: 'recipe_override_link',
   },
 
   hub_cache_bonus: {
@@ -175,6 +178,7 @@ export const DIALOGUES = {
     portrait: '📼',
     text: 'Score! You discover an Old Stream VOD and a spare Holiday Ribbon tucked inside! Combine them in Crafting for Kiichan.',
     giveItem: 'old_stream_vod',
+    learnRecipe: 'recipe_gift_box',
     onEnter: (state) => state.addItem('holiday_ribbon'),
   },
 
@@ -183,6 +187,7 @@ export const DIALOGUES = {
     portrait: '🖼️',
     text: 'Hidden in the stash sits a pristine Rare Reaction Image! Pair it with your Stardust Pouch to craft an Underground Archive Pass.',
     giveItem: 'rare_reaction_image',
+    learnRecipe: 'recipe_archive_pass',
   },
 
   stash_found_cocoa: {
@@ -190,6 +195,7 @@ export const DIALOGUES = {
     portrait: '☕',
     text: 'You uncover a steaming mug of Warm Cocoa and a Soft Blanket! Combine them to craft a Cozy Coaxing Kit.',
     giveItem: 'warm_cocoa',
+    learnRecipe: 'recipe_cozy_kit',
     onEnter: (state) => state.addItem('soft_blanket'),
   },
 
@@ -265,6 +271,7 @@ export const DIALOGUES = {
     speaker: 'FAAC',
     portrait: '🧚',
     text: 'Hey! Listen! That channel’s link is dead! Craft an Emergency Override Link in #crafting-bench (Festive Fairy Lights + Broken Server Cable) and plug it into the Announcement Board!',
+    learnRecipe: 'recipe_override_link',
   },
 
   hub_trapdoor_prompt: {
@@ -353,8 +360,13 @@ export const DIALOGUES = {
     portrait: '🕶️',
     text: (state) =>
       state.equippedCosmetic === 'maid_outfit'
-        ? 'kasako: "Look at you rocking our finest Maid Outfit!" sans: "Heheh. Charm stats through the roof, kid. Want another banner or rare card?"'
+        ? 'kasako: "Look at you rocking our finest Maid Outfit!" sans: "Heheh. Charm stats through the roof, kid. Pro tip: pair that Maid Outfit with our Gustavo Portrait Banner in #crafting-bench for a bizarre Mystery Disguise!"'
         : 'sans: "Psst... hey kid. Looking for rare cosmetics? We got maid outfits, Gustavo portraits, and exclusive trading cards." kasako: "I don’t draw Kiichan, but I’ve got portrait art of all her legendary friends."',
+    onEnter: (state) => {
+      if (state.equippedCosmetic === 'maid_outfit') {
+        state.learnRecipe('recipe_mystery_disguise');
+      }
+    },
     choices: [
       {
         text: 'Browse Shady Cosmetics Stall',
@@ -389,6 +401,7 @@ export const DIALOGUES = {
     text: 'You recover an Old Stream VOD and a Holiday Ribbon from the archival shelf! Combine them in Crafting to wrap a gift for Kiichan.',
     setFlags: { tookArchiveGiftParts: true },
     giveItem: 'old_stream_vod',
+    learnRecipe: 'recipe_gift_box',
     onEnter: (state) => state.addItem('holiday_ribbon'),
   },
 
@@ -404,6 +417,7 @@ export const DIALOGUES = {
     text: 'Inside the crate sits a pristine Rare Reaction Image! Pair it with your Stardust Pouch to craft an Underground Archive Pass.',
     setFlags: { tookRareMeme: true },
     giveItem: 'rare_reaction_image',
+    learnRecipe: 'recipe_archive_pass',
   },
 
   meme_crate_empty: {
@@ -501,6 +515,7 @@ export const DIALOGUES = {
     text: 'You grab a mug of Warm Cocoa and a Soft Blanket from the Voice Lounge table. Combine them to craft a Cozy Coaxing Kit!',
     setFlags: { tookCocoaBlanket: true },
     giveItem: 'warm_cocoa',
+    learnRecipe: 'recipe_cozy_kit',
     onEnter: (state) => state.addItem('soft_blanket'),
   },
 
@@ -518,6 +533,11 @@ export const DIALOGUES = {
         return 'Striker: "Wait—is that a Maid Outfit?! Almost worthy of a server slander cameo..." Orlando: "Look, I’m here between managing Raeka and yapping in Kii’s chat, and we still need a TETR.IO Pass, Mystery Disguise, or Legacy Admin Pass!"';
       }
       return 'Striker: "Hold it right there. Nobody enters #mod-sanctuary without proving their APM." Orlando: "Even as a frequent chatter, rules are rules—clear that tough 15-line TETR.IO sprint or show us a proper pass!"';
+    },
+    onEnter: (state) => {
+      if (state.equippedCosmetic === 'maid_outfit') {
+        state.learnRecipe('recipe_mystery_disguise');
+      }
     },
     choices: [
       {
@@ -623,6 +643,11 @@ export const DIALOGUES = {
       return state.hasItem('restored_master_key')
         ? `This terminal requires "${taskName}". Since you hold a Restored Master Key, you can bypass it immediately or play the task!`
         : `Henry’s lockdown assigned "${taskName}" to this broadcast console. Clear it to recover broadcast integrity!`;
+    },
+    onEnter: (state) => {
+      if (state.hasItem('memory_crystal')) {
+        state.learnRecipe('recipe_restored_key');
+      }
     },
     choices: [
       {
@@ -766,7 +791,8 @@ export const DIALOGUES = {
     text: (state) =>
       state.getFlag('miyaGiftClaimed')
         ? 'Miya: "Check your bag for the FAAC Signature and Memory Crystal! Combine Mod Badge + Glitch Dust + FAAC Signature to craft the Legacy Admin Pass."'
-        : 'Miya hands you an official FAAC Signature seal and a glowing Memory Crystal! "Use these to craft passes or restore the scrambled stream key."',
+        : 'Miya hands you an official FAAC Signature seal and a glowing Memory Crystal! "Use these to craft a Legacy Admin Pass (Mod Badge + Glitch Dust + FAAC Signature) or restore the scrambled stream key!"',
+    learnRecipes: ['recipe_legacy_admin', 'recipe_restored_key'],
     onEnter: (state) => {
       if (!state.getFlag('miyaGiftClaimed')) {
         state.setFlag('miyaGiftClaimed', true);
@@ -859,12 +885,14 @@ export const DIALOGUES = {
     speaker: 'Admin Elevator Security',
     portrait: '🚨',
     loseLeg: true,
+    learnRecipes: ['recipe_fake_admin', 'recipe_mystery_disguise'],
     text: 'ACCESS VIOLATION! You tried calling the #admin-tower elevator without any Admin Pass or Mystery Disguise! (-1 Leg 🦵 — lose all 3 legs and your save deletes!)',
   },
 
   elevator_locked: {
     speaker: 'Admin Elevator',
     portrait: '🔒',
+    learnRecipes: ['recipe_fake_admin', 'recipe_mystery_disguise'],
     text: 'ACCESS DENIED. Present a Fake Admin Pass, Legacy Admin Pass, or Mystery Disguise to ride up to #admin-tower.',
     choices: [
       {
@@ -918,14 +946,23 @@ export const DIALOGUES = {
   firefox_tunnel_talk: {
     speaker: 'Firefox',
     portrait: '🦊',
-    text: (state) =>
-      state.loopCount === 1
-        ? 'Wait... you cracked the trapdoor on Loop 1?! I love a sequence-breaker! Take this Memory Crystal and let’s pry open Henry’s private office.'
-        : state.hasKnownCode('FROST-ADMIN-1234')
-          ? `Loop ${state.loopCount} shortcut active! Run !codes in #kiichu-bot for Henry’s office passcode and punch it into that hatch—or grab a Memory Crystal if you need one.`
-          : `Loop ${state.loopCount} shortcut active! Whenever you’re ready, punch Henry’s office code into that hatch—or grab a Memory Crystal if you need one.`,
+    text: (state) => {
+      const logHint = state.hasItem('old_memory_log')
+        ? ' Also, pair that Encrypted Memory Log with Warm Cocoa & a Soft Blanket in #crafting-bench for a Peace Offering Package!'
+        : '';
+      if (state.loopCount === 1) {
+        return `Wait... you cracked the trapdoor on Loop 1?! I love a sequence-breaker! Take this Memory Crystal (pair it with your Corrupted Stream Key in #crafting-bench!) and let’s pry open Henry’s private office.${logHint}`;
+      }
+      return state.hasKnownCode('FROST-ADMIN-1234')
+        ? `Loop ${state.loopCount} shortcut active! Run !codes in #kiichu-bot for Henry’s office passcode and punch it into that hatch—or pair this Memory Crystal with your Corrupted Stream Key in #crafting-bench!${logHint}`
+        : `Loop ${state.loopCount} shortcut active! Whenever you’re ready, punch Henry’s office code into that hatch—or pair this Memory Crystal with your Corrupted Stream Key in #crafting-bench!${logHint}`;
+    },
     onEnter: (state) => {
       state.addItem('memory_crystal');
+      state.learnRecipe('recipe_restored_key');
+      if (state.hasItem('old_memory_log')) {
+        state.learnRecipe('recipe_peace_offering');
+      }
       state.unlockCard('card_firefox_glitch');
     },
   },
@@ -964,6 +1001,12 @@ export const DIALOGUES = {
   seed_after_banter: {
     speaker: 'Seed',
     portrait: '🛡️',
+    onEnter: (state) => {
+      state.learnRecipe('recipe_cozy_kit');
+      if (state.hasItem('old_memory_log')) {
+        state.learnRecipe('recipe_peace_offering');
+      }
+    },
     text: (state) =>
       state.hasItem('peace_offering_package') || state.hasItem('cozy_coaxing_kit')
         ? 'Control? But... Kiichan built this place for everyone! ...Wait, what’s that cozy package you’re holding?'
@@ -1219,7 +1262,7 @@ export const DIALOGUES = {
   backrooms_logs_read: {
     speaker: 'Floating Chat Logs',
     portrait: '💬',
-    text: '[02:14 AM] Kiichan: "Wait are we really doing an advent calendar?" | [02:15 AM] Orlando: "Always." | [02:16 AM] aneno: "drop the gustavo emote" | [02:17 AM] bossman: "minecraft server is up!" | [07/11/2021 19:59] Deleted User: "faac is forever best girl"',
+    text: '[02:14 AM] Kiichan: "Wait are we really doing an advent calendar?" | [02:15 AM] Orlando: "Always." | [02:16 AM] aneno: "drop the gustavo emote" | [02:17 AM] bossman: "minecraft server is up!" | [07/11/2021 19:59] Deleted User: "faac is forever best girl" | [15:17] Kiwi Akeywa: "do u wanna hear me bark" | [09:49] Kiwi Akeywa: "SORRY IM AMERICAN" | [11:56 AM] [BOK] Henchii: "The floor is the floor man / But if youre asking about sleeping on hardwood, then sometimes sure / I like it when its cold" | [24/10/2022 14:58] Henwy Twan: "So Seed wanted me to become Gustavo and I told him I would only do it if he got 10 more people"',
   },
 
   backrooms_dev_read: {
@@ -1370,7 +1413,7 @@ export const DIALOGUES = {
   faac_ui_tour_1: {
     speaker: 'FAAC (1/3 — Left Sidebar)',
     portrait: '🧚',
-    text: 'On the far left is your Discord Sidebar! Top section lists unlocked room CHANNELS (locked ones have 🔒, and unexplored exits show #??? until you walk through room exit signs!). Below that under TOOLS & BOTS live #crafting-bench and #kiichu-bot.',
+    text: 'On the far left is your Discord Sidebar! Top section lists unlocked room CHANNELS (new channels appear as you unlock them, and unexplored exits show #??? until you walk through room exit signs!). Below that under TOOLS & BOTS live #crafting-bench and #kiichu-bot.',
     next: 'faac_ui_tour_2',
   },
 
@@ -1406,6 +1449,11 @@ export const DIALOGUES = {
   faac_navi_current_hint: {
     speaker: 'FAAC (Current Hint)',
     portrait: '🧚',
+    onEnter: (state) => {
+      if (!state.getFlag('hubPowerRestored')) {
+        state.learnRecipe('recipe_override_link');
+      }
+    },
     text: (state) => {
       if (!state.getFlag('hubPowerRestored')) {
         return 'Hey! Listen! Right now #general is locked down! Search the racks, crate, and snow pile on the right side of #general for Festive Fairy Lights + Broken Server Cable, combine them in #crafting-bench (left sidebar), then click the dark Announcement Board!';

@@ -1,3 +1,5 @@
+import { CRAFTING_RECIPES } from '../data/items.js';
+
 const KIICHAN_PORTRAIT_SVG = `
 <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
   <defs>
@@ -262,6 +264,21 @@ export class DialogueManager {
       this.state.learnCode(target.learnCode);
       this.onToast(`Code recorded: ${target.learnCode}`);
       changed = true;
+    }
+    const learnedRecipes = [
+      ...(target.learnRecipe ? [target.learnRecipe] : []),
+      ...(Array.isArray(target.learnRecipes) ? target.learnRecipes : []),
+    ];
+    for (const recipeId of learnedRecipes) {
+      if (this.state.learnRecipe(recipeId)) {
+        const recipe = CRAFTING_RECIPES.find((r) => r.id === recipeId);
+        const itemName = (recipe && this.items[recipe.result]?.name) || recipeId;
+        if (!target.giveItem) {
+          this.audio.playPickup();
+        }
+        this.onToast(`📜 Recipe learned: ${itemName}`);
+        changed = true;
+      }
     }
     if (target.equipCosmetic) {
       this.state.equipCosmetic(target.equipCosmetic);

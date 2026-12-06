@@ -8,6 +8,11 @@ export class AudioManager {
     this.muted = false;
     this.backroomsTimer = null;
     this.backroomsStep = 0;
+    this.ambientTimer = null;
+    this.ambientStep = 0;
+    this.desiredTrack = null;
+    this.musicPaused = false;
+    this.started = false;
   }
 
   ensureContext() {
@@ -29,9 +34,7 @@ export class AudioManager {
 
   setMuted(muted) {
     this.muted = Boolean(muted);
-    if (this.muted) {
-      this.stopBackroomsLoop();
-    }
+    this.syncMusic();
   }
 
   toggleMute() {
@@ -176,11 +179,99 @@ export class AudioManager {
     this.playTone(pair[1], 0.16, 'triangle', 0.06, 0.08);
   }
 
+  playSoftNote(freq, duration = 0.45, type = 'sine', volume = 0.016) {
+    const ctx = this.ensureContext();
+    if (!ctx || !Number.isFinite(freq) || freq <= 0) return;
+    try {
+      const dur = Math.max(0.08, duration);
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0005, now);
+      gain.gain.linearRampToValueAtTime(Math.max(0.002, volume), now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0005, now + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.onended = () => {
+        osc.disconnect();
+        gain.disconnect();
+      };
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    } catch {
+      // Ignore audio errors when context is blocked.
+    }
+  }
+
+  setStarted(started = true) {
+    this.started = Boolean(started);
+    this.syncMusic();
+  }
+
+  setMusicTrack(track) {
+    this.desiredTrack = track || null;
+    this.syncMusic();
+  }
+
+  setMusicPaused(paused) {
+    this.musicPaused = Boolean(paused);
+    this.syncMusic();
+  }
+
+  syncMusic() {
+    if (this.muted || this.musicPaused || !this.started || !this.desiredTrack) {
+      this.stopAmbientLoop();
+      this.stopBackroomsLoop();
+      return;
+    }
+    if (this.desiredTrack === 'backrooms') {
+      this.stopAmbientLoop();
+      this.startBackroomsLoop();
+    } else if (this.desiredTrack === 'ambient') {
+      this.stopBackroomsLoop();
+      this.startAmbientLoop();
+    }
+  }
+
+  startAmbientLoop() {
+    if (this.muted || this.musicPaused || !this.started || this.ambientTimer !== null) return;
+    // Soft winter music-box loop (C major / A minor, subtle background texture)
+    const melody = [
+      523.25, 0, 659.25, 783.99,
+      659.25, 0, 587.33, 523.25,
+      440.0, 0, 523.25, 659.25,
+      587.33, 0, 493.88, 392.0,
+    ];
+    const bass = [261.63, 220.0, 174.61, 196.0];
+    this.ambientTimer = window.setInterval(() => {
+      if (this.muted || this.musicPaused || document.hidden) return;
+      const stepIdx = this.ambientStep % melody.length;
+      const note = melody[stepIdx];
+      if (note > 0) {
+        this.playSoftNote(note, 0.5, 'sine', 0.015);
+      }
+      if (stepIdx % 4 === 0) {
+        const bassNote = bass[Math.floor(stepIdx / 4) % bass.length];
+        this.playSoftNote(bassNote, 0.95, 'sine', 0.011);
+      }
+      this.ambientStep += 1;
+    }, 560);
+  }
+
+  stopAmbientLoop() {
+    if (this.ambientTimer !== null) {
+      window.clearInterval(this.ambientTimer);
+      this.ambientTimer = null;
+    }
+  }
+
   startBackroomsLoop() {
-    if (this.muted || this.backroomsTimer !== null) return;
+    if (this.muted || this.musicPaused || !this.started || this.backroomsTimer !== null) return;
     const melody = [261.63, 311.13, 392.0, 349.23, 293.66, 311.13, 246.94, 196.0];
     this.backroomsTimer = window.setInterval(() => {
-      if (this.muted) return;
+      if (this.muted || this.musicPaused || document.hidden) return;
       const note = melody[this.backroomsStep % melody.length];
       this.playTone(note, 0.28, 'triangle', 0.035, 0);
       if (this.backroomsStep % 2 === 0) {

@@ -50,6 +50,7 @@ export class GameState {
       loopCount: 1,
       endingsUnlocked: [],
       knownCodes: [],
+      knownRecipes: [],
       carryoverItems: [],
       discoveredCards: [],
       secretsFound: [],
@@ -221,6 +222,23 @@ export class GameState {
 
   hasEnding(endingId) {
     return this.meta.endingsUnlocked.includes(endingId);
+  }
+
+  hasRecipe(recipeId) {
+    return Array.isArray(this.meta.knownRecipes) && this.meta.knownRecipes.includes(recipeId);
+  }
+
+  learnRecipe(recipeId) {
+    if (!Array.isArray(this.meta.knownRecipes)) {
+      this.meta.knownRecipes = [];
+    }
+    if (recipeId && !this.meta.knownRecipes.includes(recipeId)) {
+      this.meta.knownRecipes.push(recipeId);
+      this.save();
+      this.onChange();
+      return true;
+    }
+    return false;
   }
 
   learnCode(code) {
@@ -448,6 +466,7 @@ export class GameState {
                 ),
               ]
             : [],
+          knownRecipes: Array.isArray(parsed.meta.knownRecipes) ? parsed.meta.knownRecipes : [],
           carryoverItems: Array.isArray(parsed.meta.carryoverItems) ? parsed.meta.carryoverItems : [],
           discoveredCards: Array.isArray(parsed.meta.discoveredCards) ? parsed.meta.discoveredCards : [],
           secretsFound: Array.isArray(parsed.meta.secretsFound) ? parsed.meta.secretsFound : [],
@@ -476,6 +495,27 @@ export class GameState {
               ? parsed.run.layout
               : fresh.layout,
         };
+        if (!Array.isArray(parsed.meta?.knownRecipes)) {
+          const itemToRecipe = {
+            emergency_override_link: 'recipe_override_link',
+            archival_gift_box: 'recipe_gift_box',
+            fake_admin_pass: 'recipe_fake_admin',
+            legacy_admin_pass: 'recipe_legacy_admin',
+            cozy_coaxing_kit: 'recipe_cozy_kit',
+            peace_offering_package: 'recipe_peace_offering',
+            underground_archive_pass: 'recipe_archive_pass',
+            mystery_disguise: 'recipe_mystery_disguise',
+            restored_master_key: 'recipe_restored_key',
+          };
+          if (this.getFlag('hubPowerRestored')) {
+            this.learnRecipe('recipe_override_link');
+          }
+          for (const [itemId, recipeId] of Object.entries(itemToRecipe)) {
+            if (this.hasItem(itemId)) {
+              this.learnRecipe(recipeId);
+            }
+          }
+        }
         this.healStarterSoftlock();
       }
       return true;

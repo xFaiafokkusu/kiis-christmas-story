@@ -137,24 +137,22 @@ export class ModalsManager {
   }
 
   openCrafting() {
-    const isMetaRevealed =
-      this.state.loopCount > 1 || this.state.meta.endingsUnlocked.length > 0;
-
     this.open('Meme & Relic Crafting Bench', (body) => {
       const render = () => {
-        const visibleRecipes = CRAFTING_RECIPES.filter((r) => {
-          if (isMetaRevealed) return true;
-          if (r.id === 'recipe_restored_key' && !this.state.hasItem('memory_crystal')) {
-            return false;
-          }
-          if (r.id === 'recipe_peace_offering' && !this.state.hasItem('old_memory_log')) {
-            return false;
-          }
-          return true;
-        });
+        const visibleRecipes = CRAFTING_RECIPES.filter((r) =>
+          this.state.hasRecipe(r.id)
+        );
 
-        body.innerHTML = `
+        body.innerHTML =
+          visibleRecipes.length === 0
+            ? `
           <p style="margin-top:0;color:#cbd5e1;">Combine items in your bag to craft useful tools and community gifts.</p>
+          <div class="panel-card" style="padding:14px;text-align:center;color:#94a3b8;">
+            No crafting recipes discovered yet! Explore rooms and talk to friends—recipes appear here once someone mentions them.
+          </div>
+        `
+            : `
+          <p style="margin-top:0;color:#cbd5e1;">Combine discovered recipes using items in your bag. New recipes appear here as friends mention them!</p>
           <div class="recipe-list">
             ${visibleRecipes.map((r) => {
               const out = ITEMS[r.result];
@@ -355,8 +353,13 @@ export class ModalsManager {
             if (offer.giveCard) this.state.unlockCard(offer.giveCard);
             if (offer.learnCode) this.state.learnCode(offer.learnCode);
             if (offer.hintText) {
+              const learnedFake = this.state.learnRecipe('recipe_fake_admin');
+              const learnedDisguise = this.state.learnRecipe('recipe_mystery_disguise');
               this.close();
               this.dialogue.showQuickLine(offer.hintText, 'Timeless', '🤝');
+              if (learnedFake || learnedDisguise) {
+                this.toast('📜 Recipes learned: Fake Admin Pass & Mystery Disguise');
+              }
               return;
             }
 
@@ -394,13 +397,19 @@ export class ModalsManager {
       this.state.addItem('mod_badge');
       this.state.addItem('glitch_dust');
       this.state.addStardust(20);
-      this.toast('Locker terminal cleared! +Mod Badge Fragment, +Glitch Dust, +20 Stardust');
+      const learned = this.state.learnRecipe('recipe_fake_admin');
+      this.toast(
+        `Locker terminal cleared! +Mod Badge Fragment, +Glitch Dust, +20 Stardust${learned ? ' (Recipe: Fake Admin Pass)' : ''}`
+      );
     } else if (stationId === 'mod_bot_firewall') {
       this.state.setFlag('botOverrideCleared', true);
       this.state.addItem('mod_badge');
       this.state.addItem('glitch_dust');
       this.state.addStardust(15);
-      this.toast('Security node cleared! +Mod Badge Fragment, +Glitch Dust, +15 Stardust');
+      const learned = this.state.learnRecipe('recipe_fake_admin');
+      this.toast(
+        `Security node cleared! +Mod Badge Fragment, +Glitch Dust, +15 Stardust${learned ? ' (Recipe: Fake Admin Pass)' : ''}`
+      );
     } else if (stationId === 'archive_task_panel') {
       this.state.setFlag('archiveTaskDone', true);
       this.state.addStardust(15);
@@ -434,6 +443,12 @@ export class ModalsManager {
       hasKnownCode(code) {
         return base.hasKnownCode(code);
       },
+      hasRecipe(recipeId) {
+        return base.hasRecipe(recipeId);
+      },
+      learnRecipe() {
+        return false;
+      },
       loseLeg() {
         toast('🕹️ Arcade Sandbox: Leg strike ignored!');
         return false;
@@ -451,6 +466,89 @@ export class ModalsManager {
       save() {},
       saveNow() {},
     };
+  }
+
+  openBackroomsChatLogs() {
+    const shots = [
+      {
+        title: 'Kiwi Akeywa — 15:17',
+        src: './assets/images/chat-log-kiwi-bark.png',
+        caption: 'do u wanna hear me bark',
+        alt: 'Kiwi Akeywa Discord message: do u wanna hear me bark',
+      },
+      {
+        title: 'Kiwi Akeywa — 09:49',
+        src: './assets/images/chat-log-kiwi-american.png',
+        caption: 'SORRY IM AMERICAN',
+        alt: 'Kiwi Akeywa Discord message: SORRY IM AMERICAN',
+      },
+      {
+        title: '[BOK] Henchii — 11:56 AM',
+        src: './assets/images/chat-log-henchii-floor.png',
+        caption: 'The floor is the floor man / But if youre asking about sleeping on hardwood, then sometimes sure / I like it when its cold',
+        alt: '[BOK] Henchii Discord message about sleeping on cold hardwood floor',
+      },
+      {
+        title: 'Henwy Twan 🍣 — 24/10/2022 14:58',
+        src: './assets/images/chat-log-henwy-gustavo.png',
+        caption: 'So Seed wanted me to become Gustavo and I told him I would only do it if he got 10 more people',
+        alt: 'Henwy Twan Discord message about Seed wanting him to become Gustavo',
+      },
+      {
+        title: '[KLF/SEKS] Masha Kujou (Xav)',
+        src: './assets/images/chat-log-xav-phase.png',
+        caption: '@Kiwi Akeywa initiate "Fuck" phase rn / become The Fuck again',
+        alt: '[KLF/SEKS] Masha Kujou (Xav) Discord message to @Kiwi Akeywa',
+      },
+      {
+        title: 'The Fuck 👑 — Welcome @Firefox',
+        src: './assets/images/chat-log-welcome-firefox.png',
+        caption: "Hello @Firefox, Welcome to Kiichan's Fox Den! Feel free to keep up with Kiichan's latest updates and hang out with the community!",
+        alt: 'Welcome banner from The Fuck greeting @Firefox to Kiichan Fox Den',
+      },
+      {
+        title: 'Tier List — Wholesome: faia',
+        src: './assets/images/chat-log-wholesome-faia.png',
+        caption: 'Wholesome tier: faia',
+        alt: 'Community tier list placing faia in the Wholesome tier',
+      },
+      {
+        title: '🍣 SUSHI (HEAD MODS) — FAAC, Henry, Seed',
+        src: './assets/images/chat-log-head-mods.png',
+        caption: 'love you guys ❤️',
+        displayCaption: 'love you guys ❤️',
+        alt: 'SUSHI (HEAD MODS) list showing FAAC, Henry, and Seed',
+      },
+    ];
+
+    this.open('💬 Floating Historical Chat Logs', (body) => {
+      body.innerHTML = `
+        <div class="chat-logs-archive">
+          <div class="arcade-section-title" style="margin-top:0;">★ Golden Archived Screenshots</div>
+          <div class="chat-logs-shots">
+            ${shots
+              .map(
+                (shot, i) => `
+                <button type="button" class="panel-card chat-log-shot-card" data-shot-idx="${i}" title="Click to view full size">
+                  <img src="${shot.src}" alt="${shot.alt}" class="chat-log-shot-img" />
+                  ${shot.displayCaption ? `<span class="chat-log-shot-caption">${shot.displayCaption}</span>` : ''}
+                </button>
+              `
+              )
+              .join('')}
+          </div>
+        </div>
+      `;
+
+      body.querySelectorAll('.chat-log-shot-card').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const shot = shots[Number(btn.dataset.shotIdx)];
+          if (!shot) return;
+          this.audio.playClick();
+          this.openImageModal(shot);
+        });
+      });
+    });
   }
 
   openBackroomsArcade() {
@@ -501,6 +599,10 @@ export class ModalsManager {
   openMinigame(minigameId, { practice = false, returnToArcade = false } = {}) {
     if (minigameId === 'backrooms_arcade') {
       this.openBackroomsArcade();
+      return;
+    }
+    if (minigameId === 'backrooms_chat_logs') {
+      this.openBackroomsChatLogs();
       return;
     }
 

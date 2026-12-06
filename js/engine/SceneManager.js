@@ -147,12 +147,8 @@ export class SceneManager {
       this.state.setScene(sceneId);
     }
 
-    // Backrooms ambient chiptune audio control
-    if (sceneId === 'backrooms') {
-      this.audio.startBackroomsLoop();
-    } else {
-      this.audio.stopBackroomsLoop();
-    }
+    // Background ambient & Backrooms audio control
+    this.audio.setMusicTrack(sceneId === 'backrooms' ? 'backrooms' : 'ambient');
 
     // Gustavo sneaks exclusively into #mod-sanctuary until discovered
     if (!this.state.hasSecret('gustavo_spotted') && GUSTAVO_SCENES.has(sceneId)) {
