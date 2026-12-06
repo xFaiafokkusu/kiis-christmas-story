@@ -80,7 +80,7 @@ export function renderServerOverride(container, { state, audio, toast, closeModa
       activeSigners.length === requiredSet.size &&
       activeSigners.every((k) => requiredSet.has(k));
     const code = container.querySelector('#ov-code').value.trim().toUpperCase();
-    const p3 = state.hasItem('master_override_usb') && code === 'FAAC-1998-ORIG';
+    const p3 = state.hasItem('master_override_usb') && code === 'FAAC-1997-ORIG';
 
     if (!p1) {
       audio.playLegLost();

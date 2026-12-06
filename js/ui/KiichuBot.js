@@ -414,7 +414,7 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
           'bacon 🍣 — 11:30 PM',
           '<div style="border-left:3px solid #22c55e;padding-left:8px;">Fun fact if you DM Seed he will give you hints of locations of eggs we have hidden all over the server 😅</div>'
         );
-      } else if (code === '1234' || code === '1998') {
+      } else if (code === '1234' || code === '1997') {
         pushBotEmbed('Nice Try!', '<div>💻 Firefox: "Wrong box, hacker! Admin codes go in the actual hatch terminal, not Discord bot chat."</div>');
       } else {
         pushBotEmbed('Invalid Code', `<div>❌ Code <code>${escapeHtml(code)}</code> expired sometime before real-life events.</div>`);

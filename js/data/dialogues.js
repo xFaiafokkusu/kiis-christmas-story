@@ -807,8 +807,8 @@ export const DIALOGUES = {
   faac_terminal_run2: {
     speaker: 'FAAC',
     portrait: '💻',
-    text: 'The legacy terminal hums awake! It displays a historic authorization token: FAAC-1998-ORIG. Confront Henry in his office to extract the Master Override USB Key!',
-    learnCode: 'FAAC-1998-ORIG',
+    text: 'The legacy terminal hums awake! It displays a historic authorization token: FAAC-1997-ORIG. Confront Henry in his office to extract the Master Override USB Key!',
+    learnCode: 'FAAC-1997-ORIG',
   },
 
   faac_terminal_run3: {
@@ -1279,7 +1279,7 @@ export const DIALOGUES = {
   firefox_roast_legacy_admin: {
     speaker: 'Firefox',
     portrait: '🏅',
-    text: 'Look at Miss VIP flexing FAAC’s 1998 cryptographic signature like she owns the Discord server! Pretty ironic using an ancient dinosaur pass inside a 2026 HTML5 game.',
+    text: 'Look at Miss VIP flexing FAAC’s 1997 cryptographic signature like she owns the Discord server! Pretty ironic using an ancient dinosaur pass inside a 2026 HTML5 game.',
   },
 
   firefox_roast_cozy_kit: {

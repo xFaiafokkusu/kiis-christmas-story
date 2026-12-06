@@ -367,11 +367,11 @@ export class GameState {
     } else if (endingId === 'ending_b') {
       this.learnCode('LOBBY-TILE-07');
       this.learnCode('FROST-ADMIN-1234');
-      this.learnCode('FAAC-1998-ORIG');
+      this.learnCode('FAAC-1997-ORIG');
       this.addCarryoverItem('master_override_usb');
       this.addCarryoverItem('memory_crystal');
     } else if (endingId === 'ending_c') {
-      this.learnCode('FAAC-1998-ORIG');
+      this.learnCode('FAAC-1997-ORIG');
     }
 
     this.meta.loopCount += 1;
@@ -439,7 +439,15 @@ export class GameState {
           ...this.createFreshMeta(),
           ...parsed.meta,
           endingsUnlocked: Array.isArray(parsed.meta.endingsUnlocked) ? parsed.meta.endingsUnlocked : [],
-          knownCodes: Array.isArray(parsed.meta.knownCodes) ? parsed.meta.knownCodes : [],
+          knownCodes: Array.isArray(parsed.meta.knownCodes)
+            ? [
+                ...new Set(
+                  parsed.meta.knownCodes.map((c) =>
+                    c === 'FAAC-1998-ORIG' ? 'FAAC-1997-ORIG' : c
+                  )
+                ),
+              ]
+            : [],
           carryoverItems: Array.isArray(parsed.meta.carryoverItems) ? parsed.meta.carryoverItems : [],
           discoveredCards: Array.isArray(parsed.meta.discoveredCards) ? parsed.meta.discoveredCards : [],
           secretsFound: Array.isArray(parsed.meta.secretsFound) ? parsed.meta.secretsFound : [],
