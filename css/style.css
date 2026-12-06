@@ -155,7 +155,7 @@ body {
 }
 
 .mobile-only-btn {
-  display: none;
+  display: none !important;
 }
 
 .hud-btn:hover {
@@ -283,6 +283,19 @@ body {
 #scene-viewport {
   position: relative;
   flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+  overflow: hidden;
+  background: #070b17;
+}
+
+#scene-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
   background: #0d1326;
 }
@@ -2491,9 +2504,16 @@ html.is-mobile #game-stage {
 }
 
 html.is-mobile .mobile-only-btn {
-  display: inline-flex;
+  display: inline-flex !important;
   align-items: center;
   justify-content: center;
+}
+
+html.is-mobile #scene-frame {
+  width: min(100cqw, calc(100cqh * 16 / 9));
+  height: min(100cqh, calc(100cqw * 9 / 16));
+  aspect-ratio: 16 / 9;
+  flex-shrink: 0;
 }
 
 html.is-mobile #left-ribbon {
@@ -2602,6 +2622,13 @@ html.is-mobile .disclaimer-card {
     border-radius: 0;
   }
 
+  #scene-frame {
+    width: min(100cqw, calc(100cqh * 16 / 9));
+    height: min(100cqh, calc(100cqw * 9 / 16));
+    aspect-ratio: 16 / 9;
+    flex-shrink: 0;
+  }
+
   .arcade-grid,
   .card-grid,
   .recipe-list,
@@ -2610,16 +2637,18 @@ html.is-mobile .disclaimer-card {
   }
 }
 
-@media (orientation: portrait) {
-  html.is-mobile #stage-main {
-    justify-content: space-between;
+@media (orientation: landscape) {
+  html.is-mobile #scene-header {
+    padding: 3px 8px;
   }
 
-  html.is-mobile #scene-viewport {
-    flex: 0 0 auto;
-    width: 100%;
-    aspect-ratio: 16 / 10;
-    max-height: 58dvh;
-    margin: auto 0;
+  html.is-mobile #scene-header .hud-btn {
+    min-height: 28px;
+    padding: 3px 7px;
+  }
+
+  html.is-mobile #inventory-bar {
+    padding: 3px 8px;
+    min-height: 32px;
   }
 }
