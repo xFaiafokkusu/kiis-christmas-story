@@ -213,7 +213,8 @@ export function renderStabilizeCamera(container, { audio, toast, closeModal, onC
   let hits = 0;
   let rafId = null;
   let angle = Math.random() * Math.PI * 2;
-  let speed = 0.032;
+  let speed = 0.022;
+  let lastTime = performance.now();
 
   container.innerHTML = `
     <div class="minigame-wrap">
@@ -234,9 +235,11 @@ export function renderStabilizeCamera(container, { audio, toast, closeModal, onC
   const statusEl = container.querySelector('#cam-status');
   const targetBtn = container.querySelector('#cam-target');
 
-  targetBtn.addEventListener('click', () => {
+  targetBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (hits >= 3) return;
     hits += 1;
-    speed += 0.012;
+    speed += 0.008;
     audio.playPickup();
     hitsEl.textContent = `${hits} / 3 Calibrated`;
     statusEl.textContent = 'Tracking lock confirmed!';
@@ -249,8 +252,10 @@ export function renderStabilizeCamera(container, { audio, toast, closeModal, onC
     }
   });
 
-  const tick = () => {
-    angle += speed;
+  const tick = (now) => {
+    const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+    lastTime = now;
+    angle += speed * (dt * 60);
     const xPct = 50 + Math.cos(angle) * 32 + Math.sin(angle * 1.7) * 8;
     const yPct = 50 + Math.sin(angle * 1.3) * 30;
     targetBtn.style.left = `${xPct}%`;

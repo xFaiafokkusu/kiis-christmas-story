@@ -55,10 +55,11 @@ export function renderClearSpam(container, { audio, toast, closeModal, onComplet
       alive: true,
       x: 10 + Math.random() * 72,
       y: 10 + Math.random() * 72,
-      vx: (Math.random() < 0.5 ? -1 : 1) * (0.28 + Math.random() * 0.22),
-      vy: (Math.random() < 0.5 ? -1 : 1) * (0.24 + Math.random() * 0.22),
+      vx: (Math.random() < 0.5 ? -1 : 1) * (0.18 + Math.random() * 0.16),
+      vy: (Math.random() < 0.5 ? -1 : 1) * (0.15 + Math.random() * 0.15),
     };
-    el.addEventListener('click', () => {
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
       if (!ent.alive) return;
       ent.alive = false;
       el.remove();
@@ -90,10 +91,11 @@ export function renderClearSpam(container, { audio, toast, closeModal, onComplet
       alive: true,
       x: 12 + Math.random() * 70,
       y: 12 + Math.random() * 70,
-      vx: (Math.random() < 0.5 ? -1 : 1) * 0.16,
-      vy: (Math.random() < 0.5 ? -1 : 1) * 0.16,
+      vx: (Math.random() < 0.5 ? -1 : 1) * 0.12,
+      vy: (Math.random() < 0.5 ? -1 : 1) * 0.12,
     };
-    el.addEventListener('click', () => {
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
       audio.playLegLost();
       statusEl.textContent = "Careful—that's a friendly community emote!";
       statusEl.style.color = '#fde047';
