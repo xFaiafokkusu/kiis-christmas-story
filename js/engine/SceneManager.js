@@ -54,8 +54,9 @@ export class SceneManager {
    * @param {object} options.elements
    * @param {(endingId: string) => void} options.onTriggerEnding
    * @param {(opts: object) => void} [options.onOpenImage]
+   * @param {(minigameId: string) => void} [options.onOpenMinigame]
    */
-  constructor({ state, audio, scenes, items, dialogue, elements, onTriggerEnding, onOpenImage }) {
+  constructor({ state, audio, scenes, items, dialogue, elements, onTriggerEnding, onOpenImage, onOpenMinigame }) {
     this.state = state;
     this.audio = audio;
     this.scenes = scenes;
@@ -64,6 +65,7 @@ export class SceneManager {
     this.el = elements;
     this.onTriggerEnding = onTriggerEnding;
     this.onOpenImage = onOpenImage;
+    this.onOpenMinigame = onOpenMinigame;
 
     this.renderer = new SceneRenderer();
     this.activeScene = null;
@@ -349,6 +351,7 @@ export class SceneManager {
       refreshScene: () => this.renderHotspots(),
       triggerEnding: (endingId) => this.onTriggerEnding(endingId),
       openImage: (opts) => this.onOpenImage?.(opts),
+      openMinigame: (id) => this.onOpenMinigame?.(id),
     };
   }
 

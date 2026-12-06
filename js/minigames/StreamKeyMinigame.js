@@ -3,19 +3,21 @@
  */
 export function renderStreamKeyMinigame(
   container,
-  { state, audio, toast, closeModal, refreshScene, onComplete }
+  { state, audio, toast, closeModal, refreshScene, onComplete, isMobile = false }
 ) {
+  const BASE_TIME = isMobile ? 58 : 45;
+  const TOLERANCE = isMobile ? 5 : 4;
   const target = state.run?.layout?.streamKeyTargets || [68, 42, 81];
   const initial = state.run?.layout?.streamKeyInitial || [30, 75, 25];
   const values = [...initial];
-  let timeLeft = 28;
+  let timeLeft = BASE_TIME;
   let timerId = null;
 
   container.innerHTML = `
     <div class="minigame-wrap">
       <div class="minigame-bar">
-        <span>Tune the cyan wave within ±3 Hz of Kiichan's gold frequency curve before timeout.</span>
-        <strong id="sk-timer">Time: 28s</strong>
+        <span>Tune the cyan wave within ±${TOLERANCE} Hz of Kiichan's gold frequency curve before timeout.</span>
+        <strong id="sk-timer">Time: ${BASE_TIME}s</strong>
       </div>
       <canvas id="sk-canvas" width="680" height="170" style="width:100%;background:#070c18;border:1px solid #38bdf8;border-radius:8px;"></canvas>
       <div class="panel-card">
@@ -42,14 +44,14 @@ export function renderStreamKeyMinigame(
   const statusEl = container.querySelector('#sk-status');
   const lockBtn = container.querySelector('#sk-lock');
 
-  const isBandLocked = (idx) => Math.abs(values[idx] - target[idx]) <= 3;
+  const isBandLocked = (idx) => Math.abs(values[idx] - target[idx]) <= TOLERANCE;
   const isAligned = () => [0, 1, 2].every((idx) => isBandLocked(idx));
 
   const updateBadges = () => {
     [0, 1, 2].forEach((idx) => {
       const badge = container.querySelector(`#sk-b${idx}`);
       const diff = Math.abs(values[idx] - target[idx]);
-      if (diff <= 3) {
+      if (diff <= TOLERANCE) {
         badge.textContent = 'LOCKED';
         badge.style.color = '#34d399';
       } else if (diff <= 9) {
@@ -145,7 +147,7 @@ export function renderStreamKeyMinigame(
     timeLeft -= 1;
     timerEl.textContent = `Time: ${timeLeft}s`;
     if (timeLeft <= 0) {
-      timeLeft = 28;
+      timeLeft = BASE_TIME;
       const scrambleIdx = Math.floor(Math.random() * 3);
       values[scrambleIdx] = 15 + Math.floor(Math.random() * 80);
       const sEl = container.querySelector(`#sk-s${scrambleIdx}`);

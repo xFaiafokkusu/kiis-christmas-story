@@ -2,6 +2,7 @@ import { DIALOGUES } from './data/dialogues.js';
 import { ITEMS } from './data/items.js';
 import { INITIAL_SCENE, SCENES } from './data/scenes.js';
 import { AudioManager } from './engine/AudioManager.js';
+import { initDeviceDetection, isMobileDevice } from './engine/DeviceDetect.js';
 import { DialogueManager } from './engine/DialogueManager.js';
 import { GameState } from './engine/GameState.js';
 import { SceneManager } from './engine/SceneManager.js';
@@ -9,6 +10,10 @@ import { ModalsManager } from './ui/ModalsManager.js';
 
 const els = {
   sceneTitle: document.getElementById('scene-title'),
+  leftRibbon: document.getElementById('left-ribbon'),
+  ribbonBackdrop: document.getElementById('ribbon-backdrop'),
+  btnMobileMenu: document.getElementById('btn-mobile-menu'),
+  btnRibbonClose: document.getElementById('btn-ribbon-close'),
   loopBadge: document.getElementById('loop-badge'),
   legsDisplay: document.getElementById('legs-display'),
   channelList: document.getElementById('channel-list'),
@@ -835,7 +840,9 @@ function renderInventory(force = false) {
   } else if (sceneManager?.inspectMode) {
     els.selectedItemHint.textContent = 'Inspect Mode ON — click anything for FAAC lore!';
   } else {
-    els.selectedItemHint.textContent = 'Left-click: Interact | Right-click: FAAC Inspect';
+    els.selectedItemHint.textContent = isMobileDevice()
+      ? 'Tap: Interact | Toggle Inspect for FAAC lore'
+      : 'Left-click: Interact | Right-click: FAAC Inspect';
   }
 }
 
@@ -846,7 +853,7 @@ function renderChannels(force = false) {
     const discovered =
       visited.has(scene.id) ||
       scene.id === INITIAL_SCENE ||
-      ((scene.id === 'admin_tower' || scene.id === 'mod_sanctuary') && unlocked);
+      ((scene.id === 'admin_tower' || scene.id === 'mod_sanctuary' || scene.id === 'backrooms') && unlocked);
     return { scene, unlocked, discovered };
   });
 
@@ -882,6 +889,7 @@ function renderChannels(force = false) {
     btn.addEventListener('click', () => {
       if (!accessible || dialogueManager.isOpen) return;
       audio.playClick();
+      setMobileDrawerOpen(false);
       sceneManager.loadScene(scene.id);
     });
     els.channelList.appendChild(btn);
@@ -900,6 +908,7 @@ function renderChannels(force = false) {
   craftBtn.addEventListener('click', () => {
     if (dialogueManager.isOpen) return;
     audio.playClick();
+    setMobileDrawerOpen(false);
     modalsManager.openCrafting();
   });
   els.channelList.appendChild(craftBtn);
@@ -912,6 +921,7 @@ function renderChannels(force = false) {
   botBtn.addEventListener('click', () => {
     if (dialogueManager.isOpen) return;
     audio.playClick();
+    setMobileDrawerOpen(false);
     modalsManager.openKiichuBot();
   });
   els.channelList.appendChild(botBtn);
@@ -1047,6 +1057,7 @@ sceneManager = new SceneManager({
   },
   onTriggerEnding: (id) => modalsManager.openEnding(id),
   onOpenImage: (opts) => modalsManager.openImageModal(opts),
+  onOpenMinigame: (id) => modalsManager.openMinigame(id),
 });
 
 modalsManager = new ModalsManager({
@@ -1064,10 +1075,32 @@ modalsManager = new ModalsManager({
   toast: showToast,
 });
 
+function setMobileDrawerOpen(open) {
+  const isOpen = Boolean(open);
+  els.leftRibbon?.classList.toggle('drawer-open', isOpen);
+  els.ribbonBackdrop?.classList.toggle('hidden', !isOpen);
+  els.btnMobileMenu?.setAttribute('aria-expanded', String(isOpen));
+}
+
 // Ribbon & HUD Button Listeners
+els.btnMobileMenu?.addEventListener('click', () => {
+  audio.playClick();
+  setMobileDrawerOpen(!els.leftRibbon?.classList.contains('drawer-open'));
+});
+
+els.btnRibbonClose?.addEventListener('click', () => {
+  audio.playClick();
+  setMobileDrawerOpen(false);
+});
+
+els.ribbonBackdrop?.addEventListener('click', () => {
+  setMobileDrawerOpen(false);
+});
+
 els.btnOpenKiichuBot.addEventListener('click', () => {
   if (dialogueManager.isOpen) return;
   audio.playClick();
+  setMobileDrawerOpen(false);
   modalsManager.openKiichuBot();
 });
 
@@ -1082,6 +1115,7 @@ els.btnInspectMode.addEventListener('click', () => {
   const next = !sceneManager.inspectMode;
   sceneManager.setInspectMode(next);
   els.btnInspectMode.setAttribute('aria-pressed', String(next));
+  setMobileDrawerOpen(false);
   renderInventory();
 });
 
@@ -1089,6 +1123,7 @@ els.btnHints.addEventListener('click', () => {
   audio.playClick();
   const active = els.hotspotsLayer.classList.toggle('hints-active');
   els.btnHints.setAttribute('aria-pressed', String(active));
+  setMobileDrawerOpen(false);
 });
 
 els.btnAudio.addEventListener('click', () => {
@@ -1165,6 +1200,10 @@ window.addEventListener('keydown', (event) => {
 els.sceneViewport.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // Boot game
+initDeviceDetection((mobile) => {
+  if (!mobile) setMobileDrawerOpen(false);
+  renderInventory(true);
+});
 state.load();
 trackedLoopCount = state.loopCount;
 for (const key of SPEEDRUN_MILESTONE_FLAGS) {

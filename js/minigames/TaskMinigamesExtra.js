@@ -6,7 +6,7 @@
  *  8) renderCleanVent
  */
 
-export function renderClearSpam(container, { audio, toast, closeModal, onComplete }) {
+export function renderClearSpam(container, { audio, toast, closeModal, onComplete, isMobile = false }) {
   const SPAM_TAGS = [
     '[AUTO_MOD]',
     '[KPI_AD]',
@@ -49,14 +49,15 @@ export function renderClearSpam(container, { audio, toast, closeModal, onComplet
     el.textContent = label;
     arena.appendChild(el);
 
+    const speedScale = isMobile ? 0.72 : 1;
     const ent = {
       el,
       isSpam: true,
       alive: true,
       x: 10 + Math.random() * 72,
       y: 10 + Math.random() * 72,
-      vx: (Math.random() < 0.5 ? -1 : 1) * (0.18 + Math.random() * 0.16),
-      vy: (Math.random() < 0.5 ? -1 : 1) * (0.15 + Math.random() * 0.15),
+      vx: (Math.random() < 0.5 ? -1 : 1) * (0.11 + Math.random() * 0.1) * speedScale,
+      vy: (Math.random() < 0.5 ? -1 : 1) * (0.09 + Math.random() * 0.09) * speedScale,
     };
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -85,14 +86,15 @@ export function renderClearSpam(container, { audio, toast, closeModal, onComplet
     el.textContent = label;
     arena.appendChild(el);
 
+    const decoyScale = isMobile ? 0.72 : 1;
     const ent = {
       el,
       isSpam: false,
       alive: true,
       x: 12 + Math.random() * 70,
       y: 12 + Math.random() * 70,
-      vx: (Math.random() < 0.5 ? -1 : 1) * 0.12,
-      vy: (Math.random() < 0.5 ? -1 : 1) * 0.12,
+      vx: (Math.random() < 0.5 ? -1 : 1) * 0.09 * decoyScale,
+      vy: (Math.random() < 0.5 ? -1 : 1) * 0.09 * decoyScale,
     };
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -132,7 +134,8 @@ export function renderClearSpam(container, { audio, toast, closeModal, onComplet
   };
 }
 
-export function renderFuelCocoa(container, { audio, toast, closeModal, onComplete }) {
+export function renderFuelCocoa(container, { audio, toast, closeModal, onComplete, isMobile = false }) {
+  const POUR_RATE = isMobile ? 28 : 36;
   let cup = 1;
   let level = 0;
   let pouring = false;
@@ -142,7 +145,7 @@ export function renderFuelCocoa(container, { audio, toast, closeModal, onComplet
   container.innerHTML = `
     <div class="minigame-wrap">
       <div class="minigame-bar">
-        <span>Hold <strong>POUR</strong> to fill the mug into the narrow green band (73%–84%)!</span>
+        <span>Hold <strong>POUR</strong> to fill the mug into the green band (70%–86%)!</span>
         <strong id="cocoa-cup">Mug 1 / 3</strong>
       </div>
       <div class="panel-card" style="align-items:center;gap:12px;">
@@ -171,7 +174,7 @@ export function renderFuelCocoa(container, { audio, toast, closeModal, onComplet
   const stopPouring = () => {
     if (!pouring) return;
     pouring = false;
-    if (level >= 73 && level <= 84) {
+    if (level >= 70 && level <= 86) {
       audio.playPickup();
       if (cup >= 3) {
         audio.playSuccess();
@@ -186,19 +189,21 @@ export function renderFuelCocoa(container, { audio, toast, closeModal, onComplet
       statusEl.textContent = `Nice pour! Fill mug ${cup} of 3.`;
       statusEl.style.color = '#34d399';
       updateView();
-    } else if (level < 73) {
-      statusEl.textContent = 'Needs a bit more cocoa—keep pouring into 73%–84%!';
+    } else if (level < 70) {
+      statusEl.textContent = 'Needs a bit more cocoa—keep pouring into 70%–86%!';
       statusEl.style.color = '#fde047';
     }
   };
 
-  const startPouring = () => {
+  const startPouring = (e) => {
+    e?.preventDefault?.();
     pouring = true;
     audio.playClick();
   };
 
   pourBtn.addEventListener('pointerdown', startPouring);
   window.addEventListener('pointerup', stopPouring);
+  window.addEventListener('pointercancel', stopPouring);
 
   const onKeyDown = (e) => {
     if (e.code === 'Space' && !e.repeat) {
@@ -222,8 +227,8 @@ export function renderFuelCocoa(container, { audio, toast, closeModal, onComplet
     lastTime = now;
 
     if (pouring) {
-      level += dt * 58;
-      if (level > 84) {
+      level += dt * POUR_RATE;
+      if (level > 86) {
         pouring = false;
         level = 0;
         audio.playLegLost();
@@ -238,13 +243,14 @@ export function renderFuelCocoa(container, { audio, toast, closeModal, onComplet
 
   return () => {
     window.removeEventListener('pointerup', stopPouring);
+    window.removeEventListener('pointercancel', stopPouring);
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('keyup', onKeyUp);
     if (rafId !== null) window.cancelAnimationFrame(rafId);
   };
 }
 
-export function renderUploadOverlays(container, { audio, toast, closeModal, onComplete }) {
+export function renderUploadOverlays(container, { audio, toast, closeModal, onComplete, isMobile = false }) {
   let progress = 16;
   let finished = false;
 
@@ -277,17 +283,18 @@ export function renderUploadOverlays(container, { audio, toast, closeModal, onCo
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'spam-entity boost-node';
-    btn.textContent = '⚡ +12%';
+    btn.textContent = '⚡ +14%';
     btn.style.left = `${8 + Math.random() * 72}%`;
     btn.style.top = `${10 + Math.random() * 68}%`;
     arena.appendChild(btn);
 
-    const expire = window.setTimeout(() => btn.remove(), 1800);
-    btn.addEventListener('click', () => {
+    const expire = window.setTimeout(() => btn.remove(), isMobile ? 3500 : 2800);
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
       if (finished) return;
       window.clearTimeout(expire);
       btn.remove();
-      progress = Math.min(100, progress + 12);
+      progress = Math.min(100, progress + 14);
       audio.playPickup();
       updateBar();
       if (progress >= 100) {
@@ -302,11 +309,11 @@ export function renderUploadOverlays(container, { audio, toast, closeModal, onCo
 
   const drainId = window.setInterval(() => {
     if (finished) return;
-    progress = Math.max(5, progress - 3.2);
+    progress = Math.max(5, progress - (isMobile ? 1.1 : 1.5));
     updateBar();
-  }, 400);
+  }, 500);
 
-  const spawnId = window.setInterval(spawnNode, 680);
+  const spawnId = window.setInterval(spawnNode, isMobile ? 820 : 720);
   spawnNode();
   spawnNode();
 

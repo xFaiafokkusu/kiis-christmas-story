@@ -89,10 +89,11 @@ function generateSolvableCircuit() {
 
 export function renderBotOverrideMinigame(
   container,
-  { state, audio, toast, closeModal, refreshScene, onComplete }
+  { state, audio, toast, closeModal, refreshScene, onComplete, isMobile = false }
 ) {
+  const BASE_TIME = isMobile ? 75 : 60;
   let cells = generateSolvableCircuit();
-  let timeLeft = 35;
+  let timeLeft = BASE_TIME;
   let timerId = null;
 
   const getMask = (idx) => {
@@ -105,7 +106,7 @@ export function renderBotOverrideMinigame(
     <div class="minigame-wrap">
       <div class="minigame-bar">
         <span>Rotate tiles to link <strong>IN (top-left)</strong> to <strong>OUT (bottom-right)</strong>. Avoid red Alert nodes!</span>
-        <strong id="bot-timer" style="color:#fde047;">Time: 35s</strong>
+        <strong id="bot-timer" style="color:#fde047;">Time: ${BASE_TIME}s</strong>
       </div>
       <div id="bot-grid" class="circuit-grid"></div>
       <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -230,7 +231,7 @@ export function renderBotOverrideMinigame(
       timerEl.style.color = timeLeft <= 10 ? '#fda4af' : '#fde047';
     }
     if (timeLeft <= 0) {
-      timeLeft = 35;
+      timeLeft = BASE_TIME;
       cells = generateSolvableCircuit();
       audio.playLegLost();
       statusEl.textContent = 'Firewall scrambled! New circuit layout deployed.';

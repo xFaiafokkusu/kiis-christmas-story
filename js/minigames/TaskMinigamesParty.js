@@ -209,11 +209,11 @@ export function renderMatchEmotes(container, { audio, toast, closeModal, onCompl
   };
 }
 
-export function renderStabilizeCamera(container, { audio, toast, closeModal, onComplete }) {
+export function renderStabilizeCamera(container, { audio, toast, closeModal, onComplete, isMobile = false }) {
   let hits = 0;
   let rafId = null;
   let angle = Math.random() * Math.PI * 2;
-  let speed = 0.022;
+  let speed = isMobile ? 0.01 : 0.014;
   let lastTime = performance.now();
 
   container.innerHTML = `
@@ -239,7 +239,7 @@ export function renderStabilizeCamera(container, { audio, toast, closeModal, onC
     e.preventDefault();
     if (hits >= 3) return;
     hits += 1;
-    speed += 0.008;
+    speed += isMobile ? 0.003 : 0.004;
     audio.playPickup();
     hitsEl.textContent = `${hits} / 3 Calibrated`;
     statusEl.textContent = 'Tracking lock confirmed!';
@@ -441,7 +441,7 @@ export function renderWrapPresents(container, { audio, toast, closeModal, onComp
   renderGift();
 }
 
-export function renderWhackGremlins(container, { audio, toast, closeModal, onComplete }) {
+export function renderWhackGremlins(container, { audio, toast, closeModal, onComplete, isMobile = false }) {
   const GOAL = 8;
   let hits = 0;
   let finished = false;
@@ -471,7 +471,8 @@ export function renderWhackGremlins(container, { audio, toast, closeModal, onCom
   };
 
   slots.forEach((btn) => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
       if (finished) return;
       const idx = Number(btn.dataset.idx);
       const kind = activeKinds[idx];
@@ -517,8 +518,8 @@ export function renderWhackGremlins(container, { audio, toast, closeModal, onCom
       if (!finished && activeKinds[idx] !== null) {
         clearSlot(idx);
       }
-    }, 1150);
-  }, 460);
+    }, isMobile ? 2400 : 1900);
+  }, isMobile ? 740 : 620);
 
   return () => {
     finished = true;
@@ -526,7 +527,7 @@ export function renderWhackGremlins(container, { audio, toast, closeModal, onCom
   };
 }
 
-export function renderBalanceThermostat(container, { audio, toast, closeModal, onComplete }) {
+export function renderBalanceThermostat(container, { audio, toast, closeModal, onComplete, isMobile = false }) {
   const targetTemp = randInt(19, 25);
   let currentTemp = randInt(-14, -4);
   let holdTimer = null;
@@ -589,19 +590,22 @@ export function renderBalanceThermostat(container, { audio, toast, closeModal, o
 
   const bindHold = (selector, delta) => {
     const btn = container.querySelector(selector);
-    btn.addEventListener('pointerdown', () => {
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
       stepTemp(delta);
       stopHold();
-      holdTimer = window.setInterval(() => stepTemp(delta), 110);
+      holdTimer = window.setInterval(() => stepTemp(delta), isMobile ? 195 : 165);
     });
   };
 
   window.addEventListener('pointerup', stopHold);
+  window.addEventListener('pointercancel', stopHold);
   bindHold('#th-up', 1);
   bindHold('#th-down', -1);
 
   return () => {
     window.removeEventListener('pointerup', stopHold);
+    window.removeEventListener('pointercancel', stopHold);
     stopHold();
   };
 }

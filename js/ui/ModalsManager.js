@@ -1,4 +1,5 @@
 import { CRAFTING_RECIPES, ITEMS, SHOPS } from '../data/items.js';
+import { isMobileDevice } from '../engine/DeviceDetect.js';
 import { TASK_MINIGAME_META } from '../engine/RunRandomizer.js';
 import { renderAssetLockerMinigame } from '../minigames/AssetLockerMinigame.js';
 import { renderBotOverrideMinigame } from '../minigames/BotOverrideMinigame.js';
@@ -48,6 +49,41 @@ const SPECIAL_THANKS = [
   },
 ];
 
+const ARCADE_CATALOG = [
+  {
+    section: 'Featured & Story Minigames (6)',
+    items: [
+      { id: 'tetrio', title: 'TETR.IO Sprint Cabinet', desc: '15-line sprint, 90s limit, rising garbage' },
+      { id: 'voice_trivia', title: 'Voice Lounge Trivia — DJ bossman', desc: '6 timed community & LoL questions' },
+      { id: 'stream_key', title: 'Stream Key Decryption', desc: '3-band voice waveform tuner' },
+      { id: 'asset_locker', title: 'Asset Locker Sorting', desc: 'Rapid holiday file sorting' },
+      { id: 'bot_override', title: 'Discord Bot Override', desc: '4×4 conduit routing puzzle' },
+      { id: 'server_override', title: 'Multi-Tiered Server Override Console', desc: '3-phase finale console (token: FAAC-1997-ORIG)' },
+    ],
+  },
+  {
+    section: 'Server Task Minigames (16)',
+    items: [
+      { id: 'wire_patch', title: 'Fix Server Wiring', desc: 'Match all 4 color-coded server cables' },
+      { id: 'card_swipe', title: 'Mod ID Card Swipe', desc: 'Swipe card at just the right speed' },
+      { id: 'simon_memory', title: 'Server Reactor Sequence', desc: 'Repeat the flashing reactor pattern' },
+      { id: 'calibrate_distributor', title: 'Sync Holiday Bitrate', desc: 'Lock 3 spinning distributor dials' },
+      { id: 'clear_spam', title: 'Purge Spam Bots', desc: 'Click all 10 red spam bots without bonking friends' },
+      { id: 'fuel_cocoa', title: 'Brew Holiday Cocoa', desc: 'Hold to pour cocoa precisely into the target band' },
+      { id: 'upload_overlays', title: 'Upload Holiday Pack', desc: 'Stabilize packet bursts while uploading' },
+      { id: 'clean_vent', title: 'Defrost Emote Vent', desc: 'Clear frost & stuck emotes from the cooling vent' },
+      { id: 'number_pad', title: 'Unlock Server Manifold', desc: 'Tap numbers 1–10 in ascending order' },
+      { id: 'prime_lights', title: 'Light Holiday Tree', desc: 'Power all 6 bulbs across the tree circuit' },
+      { id: 'match_emotes', title: 'Match Community Emotes', desc: 'Flip cards to pair all community emotes' },
+      { id: 'stabilize_camera', title: 'Center VTuber Tracker', desc: 'Lock onto the drifting crosshair 3 times' },
+      { id: 'tune_radio', title: 'Tune North Pole Radio', desc: 'Dial frequency and fine-tune to crystal clear' },
+      { id: 'wrap_presents', title: 'Wrap Community Gifts', desc: 'Step through paper, tape, bow & gift tag in order' },
+      { id: 'whack_gremlins', title: 'Bonk Chat Gremlins', desc: 'Whack 8 popping chat gremlins before they vanish' },
+      { id: 'balance_thermostat', title: 'Defrost Server Thermostat', desc: 'Balance heater & chiller toggles to hit 24°C' },
+    ],
+  },
+];
+
 /**
  * Coordinates all modal overlays: Crafting Bench, KiichuBot, Community Shops,
  * Minigames, Code Keypads, Permadeath Bans, and Timeline Endings.
@@ -63,6 +99,7 @@ export class ModalsManager {
     this.toast = toast;
     this.cleanupFn = null;
     this.locked = false;
+    this.arcadeTested = new Set();
 
     this.el.closeBtn.addEventListener('click', () => this.close());
     this.el.backdrop.addEventListener('click', (e) => {
@@ -380,25 +417,99 @@ export class ModalsManager {
     this.refreshScene();
   }
 
-  openMinigame(minigameId) {
+  createPracticeState() {
+    const base = this.state;
+    const toast = this.toast;
+    return {
+      get loopCount() {
+        return base.loopCount;
+      },
+      get run() {
+        return base.run;
+      },
+      hasItem(id) {
+        if (id === 'master_override_usb') return true;
+        return base.hasItem(id);
+      },
+      hasKnownCode(code) {
+        return base.hasKnownCode(code);
+      },
+      loseLeg() {
+        toast('🕹️ Arcade Sandbox: Leg strike ignored!');
+        return false;
+      },
+      setFlag() {},
+      addItem() {},
+      removeItem() {
+        return true;
+      },
+      addStardust() {},
+      addFoxTrust() {},
+      unlockCard() {},
+      unlockSecret() {},
+      learnCode() {},
+      save() {},
+      saveNow() {},
+    };
+  }
+
+  openBackroomsArcade() {
+    this.open('🕹️ Backrooms Minigame Arcade (All 22 Games)', (body) => {
+      const testedCount = this.arcadeTested.size;
+      const sectionsHtml = ARCADE_CATALOG.map(
+        (group) => `
+          <div class="arcade-section-title">${group.section}</div>
+          <div class="arcade-grid">
+            ${group.items
+              .map((item) => {
+                const tested = this.arcadeTested.has(item.id);
+                return `
+                  <div class="panel-card arcade-card">
+                    <div class="arcade-card-info">
+                      <div class="arcade-card-title">
+                        <strong>${item.title}</strong>
+                        ${tested ? '<span class="arcade-tested-badge">✓ Tested</span>' : ''}
+                      </div>
+                      <span class="arcade-card-desc">${item.desc}</span>
+                    </div>
+                    <button type="button" class="btn-primary arcade-play-btn" data-game="${item.id}">Play</button>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+        `
+      ).join('');
+
+      body.innerHTML = `
+        <div class="arcade-intro">
+          <span><strong>Safe Sandbox Mode:</strong> Test any minigame directly from The Backrooms—zero Legs lost, no save/flag changes, and the Master Override USB Key is auto-mounted.</span>
+          <span class="kb-muted">Session tested: <strong>${testedCount}/22</strong></span>
+        </div>
+        ${sectionsHtml}
+      `;
+
+      body.querySelectorAll('.arcade-play-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.audio.playClick();
+          this.openMinigame(btn.dataset.game, { practice: true, returnToArcade: true });
+        });
+      });
+    });
+  }
+
+  openMinigame(minigameId, { practice = false, returnToArcade = false } = {}) {
+    if (minigameId === 'backrooms_arcade') {
+      this.openBackroomsArcade();
+      return;
+    }
+
     let resolvedId = minigameId;
     let stationId = null;
     if (minigameId.startsWith('station:')) {
       stationId = minigameId.slice('station:'.length);
       resolvedId = this.state.run?.layout?.stationTasks?.[stationId] || 'wire_patch';
     }
-
-    const context = {
-      state: this.state,
-      audio: this.audio,
-      dialogue: this.dialogue,
-      toast: this.toast,
-      closeModal: () => this.close(),
-      refreshScene: this.refreshScene,
-      loadScene: this.loadScene,
-      onRouteCheck: () => this.checkRouteAndNotify(),
-      onComplete: stationId ? () => this.completeStationTask(stationId) : null,
-    };
 
     const titles = {
       stream_key: 'Stream Key Decryption',
@@ -425,52 +536,101 @@ export class ModalsManager {
       balance_thermostat: 'Defrost Server Thermostat',
     };
 
-    this.open(titles[resolvedId] || 'Minigame', (body) => {
+    const title = titles[resolvedId] || 'Minigame';
+    const isMobile = isMobileDevice();
+    const context = practice
+      ? {
+          isMobile,
+          state: this.createPracticeState(),
+          audio: this.audio,
+          dialogue: this.dialogue,
+          toast: this.toast,
+          closeModal: returnToArcade ? () => this.openBackroomsArcade() : () => this.close(),
+          refreshScene: () => {},
+          loadScene: () => {},
+          onRouteCheck: () => {},
+          onComplete: () => {
+            this.arcadeTested.add(resolvedId);
+            this.toast(`🕹️ Arcade Clear: ${title}!`);
+          },
+        }
+      : {
+          isMobile,
+          state: this.state,
+          audio: this.audio,
+          dialogue: this.dialogue,
+          toast: this.toast,
+          closeModal: () => this.close(),
+          refreshScene: this.refreshScene,
+          loadScene: this.loadScene,
+          onRouteCheck: () => this.checkRouteAndNotify(),
+          onComplete: stationId ? () => this.completeStationTask(stationId) : null,
+        };
+
+    this.open(practice ? `🕹️ Arcade — ${title}` : title, (body) => {
+      let targetContainer = body;
+      if (practice) {
+        const extraNote =
+          resolvedId === 'server_override' ? ' • Token: FAAC-1997-ORIG' : '';
+        body.innerHTML = `
+          <div class="arcade-practice-bar">
+            <button type="button" class="btn-secondary arcade-back-btn">← Back to Arcade</button>
+            <span class="kb-muted">Safe Sandbox • No Legs Lost${extraNote}</span>
+          </div>
+          <div class="arcade-game-host"></div>
+        `;
+        body.querySelector('.arcade-back-btn')?.addEventListener('click', () => {
+          this.audio.playClick();
+          this.openBackroomsArcade();
+        });
+        targetContainer = body.querySelector('.arcade-game-host');
+      }
+
       switch (resolvedId) {
         case 'stream_key':
-          return renderStreamKeyMinigame(body, context);
+          return renderStreamKeyMinigame(targetContainer, context);
         case 'bot_override':
-          return renderBotOverrideMinigame(body, context);
+          return renderBotOverrideMinigame(targetContainer, context);
         case 'asset_locker':
-          return renderAssetLockerMinigame(body, context);
+          return renderAssetLockerMinigame(targetContainer, context);
         case 'voice_trivia':
-          return renderVoiceTrivia(body, context);
+          return renderVoiceTrivia(targetContainer, context);
         case 'tetrio':
-          return renderTetrioSprint(body, context);
+          return renderTetrioSprint(targetContainer, context);
         case 'server_override':
-          return renderServerOverride(body, context);
+          return renderServerOverride(targetContainer, context);
         case 'wire_patch':
-          return renderWirePatch(body, context);
+          return renderWirePatch(targetContainer, context);
         case 'card_swipe':
-          return renderCardSwipe(body, context);
+          return renderCardSwipe(targetContainer, context);
         case 'simon_memory':
-          return renderSimonMemory(body, context);
+          return renderSimonMemory(targetContainer, context);
         case 'calibrate_distributor':
-          return renderCalibrateDistributor(body, context);
+          return renderCalibrateDistributor(targetContainer, context);
         case 'clear_spam':
-          return renderClearSpam(body, context);
+          return renderClearSpam(targetContainer, context);
         case 'fuel_cocoa':
-          return renderFuelCocoa(body, context);
+          return renderFuelCocoa(targetContainer, context);
         case 'upload_overlays':
-          return renderUploadOverlays(body, context);
+          return renderUploadOverlays(targetContainer, context);
         case 'clean_vent':
-          return renderCleanVent(body, context);
+          return renderCleanVent(targetContainer, context);
         case 'number_pad':
-          return renderNumberPad(body, context);
+          return renderNumberPad(targetContainer, context);
         case 'prime_lights':
-          return renderPrimeLights(body, context);
+          return renderPrimeLights(targetContainer, context);
         case 'match_emotes':
-          return renderMatchEmotes(body, context);
+          return renderMatchEmotes(targetContainer, context);
         case 'stabilize_camera':
-          return renderStabilizeCamera(body, context);
+          return renderStabilizeCamera(targetContainer, context);
         case 'tune_radio':
-          return renderTuneRadio(body, context);
+          return renderTuneRadio(targetContainer, context);
         case 'wrap_presents':
-          return renderWrapPresents(body, context);
+          return renderWrapPresents(targetContainer, context);
         case 'whack_gremlins':
-          return renderWhackGremlins(body, context);
+          return renderWhackGremlins(targetContainer, context);
         case 'balance_thermostat':
-          return renderBalanceThermostat(body, context);
+          return renderBalanceThermostat(targetContainer, context);
         default:
           return null;
       }

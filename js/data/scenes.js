@@ -855,10 +855,10 @@ export const SCENES = {
       {
         id: 'backrooms_chat_logs',
         label: 'Floating Historical Chat Logs',
-        x: 8,
-        y: 26,
-        width: 20,
-        height: 44,
+        x: 4,
+        y: 27,
+        width: 16,
+        height: 42,
         getDialogueId: () => 'backrooms_logs_read',
         faacInspect:
           'FAAC: "Echoes of real chaotic late-night voice calls and wholesome holiday wishes suspended in amber."',
@@ -866,21 +866,33 @@ export const SCENES = {
       {
         id: 'backrooms_dev_notes',
         label: 'Developer Commentary Terminal',
-        x: 32,
-        y: 30,
-        width: 20,
+        x: 23,
+        y: 27,
+        width: 16,
         height: 42,
         getDialogueId: () => 'backrooms_dev_read',
         faacInspect:
           'FAAC: "Firefox left raw developer notes in plain text files right on the yellow wallpaper."',
       },
       {
+        id: 'backrooms_minigame_arcade',
+        label: 'Minigame Arcade (All 22 Games)',
+        x: 42,
+        y: 24,
+        width: 16,
+        height: 45,
+        glitched: true,
+        onInteract: (_state, engine) => engine.openMinigame('backrooms_arcade'),
+        faacInspect:
+          'FAAC: "Hey! Listen! Firefox wired every single minigame into this Backrooms arcade cabinet—safe sandbox mode, zero Legs lost, test all 22 games anytime!"',
+      },
+      {
         id: 'backrooms_ascii_gallery',
         label: 'ASCII Art Gallery Wall',
-        x: 55,
-        y: 24,
-        width: 20,
-        height: 44,
+        x: 61,
+        y: 27,
+        width: 16,
+        height: 42,
         getDialogueId: () => 'backrooms_ascii_read',
         faacInspect:
           'FAAC: "Every community meme and fox portrait meticulously rendered in monospace."',
@@ -888,9 +900,9 @@ export const SCENES = {
       {
         id: 'backrooms_credits_podium',
         label: '100% Ending Screen & Special Thanks',
-        x: 78,
-        y: 34,
-        width: 17,
+        x: 79,
+        y: 27,
+        width: 16,
         height: 42,
         getDialogueId: () => 'backrooms_credits_play',
         faacInspect:

@@ -132,7 +132,7 @@ export function renderWirePatch(container, { audio, toast, closeModal, onComplet
   });
 }
 
-export function renderCardSwipe(container, { audio, toast, closeModal, onComplete }) {
+export function renderCardSwipe(container, { audio, toast, closeModal, onComplete, isMobile = false }) {
   container.innerHTML = `
     <div class="minigame-wrap">
       <div class="minigame-bar">
@@ -177,6 +177,7 @@ export function renderCardSwipe(container, { audio, toast, closeModal, onComplet
 
   const onPointerDown = (e) => {
     if (solved) return;
+    e.preventDefault();
     dragging = true;
     maxTravel = Math.max(40, track.clientWidth - card.offsetWidth - 8);
     startX = e.clientX;
@@ -201,7 +202,10 @@ export function renderCardSwipe(container, { audio, toast, closeModal, onComplet
     const elapsed = performance.now() - startTime;
     const ratio = currentOffset / maxTravel;
 
-    if (ratio < 0.88) {
+    const minElapsed = isMobile ? 160 : 200;
+    const maxElapsed = isMobile ? 2200 : 1750;
+
+    if (ratio < 0.82) {
       audio.playLegLost();
       ledRed.classList.add('on');
       screenEl.textContent = 'BAD READ — SWIPE ALL THE WAY!';
@@ -210,7 +214,7 @@ export function renderCardSwipe(container, { audio, toast, closeModal, onComplet
       return;
     }
 
-    if (elapsed < 300) {
+    if (elapsed < minElapsed) {
       audio.playLegLost();
       ledRed.classList.add('on');
       screenEl.textContent = 'TOO FAST! SLOW DOWN A TOUCH.';
@@ -219,7 +223,7 @@ export function renderCardSwipe(container, { audio, toast, closeModal, onComplet
       return;
     }
 
-    if (elapsed > 1150) {
+    if (elapsed > maxElapsed) {
       audio.playLegLost();
       ledRed.classList.add('on');
       screenEl.textContent = 'TOO SLOW! KEEP STEADY PACE.';
@@ -251,7 +255,7 @@ export function renderCardSwipe(container, { audio, toast, closeModal, onComplet
   };
 }
 
-export function renderSimonMemory(container, { audio, toast, closeModal, onComplete }) {
+export function renderSimonMemory(container, { audio, toast, closeModal, onComplete, isMobile = false }) {
   const roundLengths = [4, 5, 6];
   let roundIdx = 0;
   let sequence = [];
@@ -297,11 +301,13 @@ export function renderSimonMemory(container, { audio, toast, closeModal, onCompl
     statusEl.textContent = 'Watch the sequence...';
     statusEl.style.color = '#fde047';
 
+    const flashMs = isMobile ? 420 : 360;
+    const stepMs = isMobile ? 640 : 540;
     sequence.forEach((padIdx, step) => {
       timers.push(
         window.setTimeout(() => {
-          flashPad(padIdx, 240);
-        }, 340 + step * 350)
+          flashPad(padIdx, flashMs);
+        }, 380 + step * stepMs)
       );
     });
 
@@ -310,7 +316,7 @@ export function renderSimonMemory(container, { audio, toast, closeModal, onCompl
         acceptingInput = true;
         statusEl.textContent = 'Your turn! Repeat the pattern.';
         statusEl.style.color = '#22d3ee';
-      }, 340 + sequence.length * 350)
+      }, 380 + sequence.length * stepMs)
     );
   };
 
@@ -360,17 +366,18 @@ export function renderSimonMemory(container, { audio, toast, closeModal, onCompl
   return () => clearAllTimers();
 }
 
-export function renderCalibrateDistributor(container, { audio, toast, closeModal, onComplete }) {
+export function renderCalibrateDistributor(container, { audio, toast, closeModal, onComplete, isMobile = false }) {
   const bands = [
-    { name: 'Audio Feed', color: '#22d3ee', winStart: 20 + Math.floor(Math.random() * 55), speed: 2.2 },
-    { name: 'Video Bitrate', color: '#facc15', winStart: 20 + Math.floor(Math.random() * 55), speed: 2.65 },
-    { name: 'Chat Relay', color: '#a855f7', winStart: 20 + Math.floor(Math.random() * 55), speed: 3.1 },
+    { name: 'Audio Feed', color: '#22d3ee', winStart: 18 + Math.floor(Math.random() * 54), speed: isMobile ? 44 : 58 },
+    { name: 'Video Bitrate', color: '#facc15', winStart: 18 + Math.floor(Math.random() * 54), speed: isMobile ? 54 : 72 },
+    { name: 'Chat Relay', color: '#a855f7', winStart: 18 + Math.floor(Math.random() * 54), speed: isMobile ? 64 : 86 },
   ];
-  const WIN_WIDTH = 12;
+  const WIN_WIDTH = isMobile ? 19 : 16;
   let activeIdx = 0;
   let pos = 0;
   let dir = 1;
   let rafId = null;
+  let lastTime = performance.now();
 
   container.innerHTML = `
     <div class="minigame-wrap">
@@ -439,7 +446,8 @@ export function renderCalibrateDistributor(container, { audio, toast, closeModal
     }
   };
 
-  lockBtn.addEventListener('click', () => {
+  lockBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
     lockBtn.blur();
     attemptLock();
   });
@@ -453,10 +461,12 @@ export function renderCalibrateDistributor(container, { audio, toast, closeModal
   };
   window.addEventListener('keydown', onKey);
 
-  const tick = () => {
+  const tick = (now) => {
+    const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+    lastTime = now;
     if (activeIdx < bands.length) {
       const b = bands[activeIdx];
-      pos += dir * b.speed;
+      pos += dir * b.speed * dt;
       if (pos >= 98) {
         pos = 98;
         dir = -1;

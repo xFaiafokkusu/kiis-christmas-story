@@ -798,18 +798,68 @@ export class SceneRenderer {
 
     const drawStation = (x, title) => {
       ctx.fillStyle = '#1c1917';
-      ctx.fillRect(x, 148, 178, 224);
+      ctx.fillRect(x, 148, 156, 224);
       ctx.strokeStyle = '#fef08a';
       ctx.lineWidth = 2;
-      ctx.strokeRect(x, 148, 178, 224);
+      ctx.strokeRect(x, 148, 156, 224);
       ctx.fillStyle = '#fef08a';
       ctx.font = 'bold 12px monospace';
-      ctx.fillText(title, x + 16, 186);
+      ctx.fillText(title, x + 14, 186);
     };
-    drawStation(80, 'CHAT LOGS');
-    drawStation(308, 'DEV_SECRET.TXT');
-    drawStation(530, 'ASCII GALLERY');
-    drawStation(746, 'CREDITS');
+    drawStation(42, 'CHAT LOGS');
+    drawStation(222, 'DEV_SECRET.TXT');
+    drawStation(582, 'ASCII GALLERY');
+    drawStation(762, 'CREDITS');
+
+    // Center Minigame Arcade Cabinet (All 22 Minigames)
+    const ax = 402;
+    const ay = 132;
+    const aw = 156;
+    const ah = 240;
+    const pulse = (Math.sin(time / 320) + 1) / 2;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(ax, ay, aw, ah);
+    ctx.strokeStyle = pulse > 0.5 ? '#22d3ee' : '#facc15';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(ax, ay, aw, ah);
+
+    // Arcade Marquee
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(ax + 8, ay + 8, aw - 16, 30);
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(ax + 8, ay + 8, aw - 16, 30);
+    ctx.fillStyle = '#fef08a';
+    ctx.font = 'bold 14px monospace';
+    ctx.fillText('ARCADE', ax + 48, ay + 28);
+
+    // CRT Screen
+    ctx.fillStyle = '#020617';
+    ctx.fillRect(ax + 12, ay + 48, aw - 24, 96);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.strokeRect(ax + 12, ay + 48, aw - 24, 96);
+    ctx.fillStyle = `rgba(34, 211, 238, ${0.65 + pulse * 0.35})`;
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText('22 MINIGAMES', ax + 28, ay + 94);
+    ctx.fillStyle = '#f472b6';
+    ctx.font = 'bold 10px monospace';
+    ctx.fillText('SANDBOX READY', ax + 34, ay + 114);
+
+    // Control deck: joystick + 3 buttons
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(ax + 10, ay + 154, aw - 20, 26);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(ax + 34, ay + 158, 4, 14);
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.arc(ax + 36, ay + 157, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ['#22d3ee', '#facc15', '#ec4899'].forEach((col, i) => {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(ax + 84 + i * 20, ay + 167, 5, 0, Math.PI * 2);
+      ctx.fill();
+    });
 
     this.drawNavSign(ctx, 36, 452, 220, 56, '<- #mod-sanctuary');
   }

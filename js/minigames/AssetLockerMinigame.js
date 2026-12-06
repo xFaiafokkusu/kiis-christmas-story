@@ -30,8 +30,9 @@ const FILE_POOL = [
 
 export function renderAssetLockerMinigame(
   container,
-  { state, audio, toast, closeModal, refreshScene, onComplete }
+  { state, audio, toast, closeModal, refreshScene, onComplete, isMobile = false }
 ) {
+  const BASE_TIME = isMobile ? 54 : 42;
   const loop = state.loopCount || 1;
   const dealCount = Math.min(11, 7 + loop);
 
@@ -54,7 +55,7 @@ export function renderAssetLockerMinigame(
   ]);
 
   let idx = 0;
-  let timeLeft = 26;
+  let timeLeft = BASE_TIME;
   let timerId = null;
 
   container.innerHTML = `
@@ -120,9 +121,9 @@ export function renderAssetLockerMinigame(
         showCurrent();
       } else {
         audio.playLegLost();
-        timeLeft = Math.max(1, timeLeft - 3);
+        timeLeft = Math.max(1, timeLeft - 2);
         timerEl.textContent = `Time: ${timeLeft}s`;
-        statusEl.textContent = 'Wrong folder (-3s)! Check the extension (.png/.webp/.txt/.md).';
+        statusEl.textContent = 'Wrong folder (-2s)! Check the extension (.png/.webp/.txt/.md).';
         statusEl.style.color = '#fda4af';
       }
     });
@@ -132,7 +133,7 @@ export function renderAssetLockerMinigame(
     timeLeft -= 1;
     timerEl.textContent = `Time: ${timeLeft}s`;
     if (timeLeft <= 0) {
-      timeLeft = 26;
+      timeLeft = BASE_TIME;
       idx = 0;
       files = buildBatch();
       audio.playLegLost();

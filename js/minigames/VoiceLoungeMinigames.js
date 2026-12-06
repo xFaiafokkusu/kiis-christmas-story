@@ -99,11 +99,11 @@ const TRIVIA_POOL = [
 
 export function renderVoiceTrivia(
   container,
-  { state, audio, toast, closeModal, refreshScene, onRouteCheck }
+  { state, audio, toast, closeModal, refreshScene, onRouteCheck, isMobile = false }
 ) {
   const TOTAL_QS = 6;
   const PASS_SCORE = 5;
-  const Q_SECONDS = 12;
+  const Q_SECONDS = isMobile ? 26 : 20;
 
   const buildQuestions = () =>
     shuffle(TRIVIA_POOL)
@@ -244,18 +244,18 @@ export function renderVoiceTrivia(
 
 export function renderTetrioSprint(
   container,
-  { state, audio, toast, closeModal, refreshScene, onRouteCheck }
+  { state, audio, toast, closeModal, refreshScene, onRouteCheck, isMobile = false }
 ) {
   const COLS = 10;
   const ROWS = 16;
   const SIZE = 20;
-  const TARGET_LINES = 15;
-  const SPRINT_TIME_LIMIT = 90;
-  const GARBAGE_SECONDS = 9;
-  const DAS_MS = 125;
-  const ARR_MS = 35;
-  const SOFT_DROP_MS = 38;
-  const LOCK_DELAY_MS = 380;
+  const TARGET_LINES = isMobile ? 10 : 15;
+  const SPRINT_TIME_LIMIT = isMobile ? 120 : 90;
+  const GARBAGE_SECONDS = isMobile ? 16 : 9;
+  const DAS_MS = isMobile ? 160 : 125;
+  const ARR_MS = isMobile ? 55 : 35;
+  const SOFT_DROP_MS = isMobile ? 50 : 38;
+  const LOCK_DELAY_MS = isMobile ? 560 : 380;
   const MAX_LOCK_RESETS = 12;
 
   const PIECES = [
@@ -275,7 +275,7 @@ export function renderTetrioSprint(
 
   const buildBoard = () => {
     const b = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
-    const garbageRows = Math.min(6, 3 + (state.loopCount || 1));
+    const garbageRows = isMobile ? 2 : Math.min(6, 3 + (state.loopCount || 1));
     for (let i = 0; i < garbageRows; i += 1) {
       b[ROWS - 1 - i] = makeGarbageRow(1);
     }
@@ -315,7 +315,30 @@ export function renderTetrioSprint(
   const keyHeld = { left: false, right: false, down: false };
   const ptrHeld = { left: false, right: false, down: false };
 
-  container.innerHTML = `
+  container.innerHTML = isMobile
+    ? `
+    <div class="tetrio-layout is-mobile-tetrio">
+      <div class="tetrio-mobile-hud">
+        <div class="tetrio-mobile-hud-left">
+          <strong style="color:#22d3ee;">TETR.IO Mobile Sprint (${TARGET_LINES} lines / ${SPRINT_TIME_LIMIT}s)</strong>
+          <div id="tet-stats" style="font-family:monospace;color:#fde047;font-size:11px;">Lines: 0/${TARGET_LINES} | Time: ${SPRINT_TIME_LIMIT}s</div>
+          <strong id="tet-garbage" style="color:#fda4af;font-size:11px;">Garbage: ${GARBAGE_SECONDS}s</strong>
+        </div>
+        <canvas id="tetrio-next" width="84" height="44" style="background:#070c18;border-radius:4px;flex-shrink:0;"></canvas>
+      </div>
+      <canvas id="tetrio-canvas" class="tetrio-canvas" width="${COLS * SIZE}" height="${ROWS * SIZE}"></canvas>
+      <div class="tetrio-touch-pad">
+        <button type="button" class="btn-secondary" id="tet-rot-l" title="Rotate Left">↺ Rot L</button>
+        <button type="button" class="btn-primary" id="tet-drop" title="Hard Drop">⤓ DROP</button>
+        <button type="button" class="btn-secondary" id="tet-rot-r" title="Rotate Right">↻ Rot R</button>
+        <button type="button" class="btn-secondary" id="tet-left" title="Move Left">◀ Left</button>
+        <button type="button" class="btn-secondary" id="tet-down" title="Soft Drop">▼ Down</button>
+        <button type="button" class="btn-secondary" id="tet-right" title="Move Right">▶ Right</button>
+      </div>
+      <button type="button" class="btn-secondary hidden" id="tet-retry" style="width:100%;">Retry Sprint</button>
+    </div>
+  `
+    : `
     <div class="tetrio-layout">
       <canvas id="tetrio-canvas" class="tetrio-canvas" width="${COLS * SIZE}" height="${ROWS * SIZE}"></canvas>
       <div class="panel-card" style="width:258px;">
@@ -355,8 +378,10 @@ export function renderTetrioSprint(
     return PIECES[bag.pop()];
   };
 
-  const getDropMs = () => Math.max(75, 290 - lines * 15);
-  const getGarbageInterval = () => Math.max(6, GARBAGE_SECONDS - Math.floor(lines / 5));
+  const getDropMs = () =>
+    isMobile ? Math.max(190, 480 - lines * 18) : Math.max(75, 290 - lines * 15);
+  const getGarbageInterval = () =>
+    Math.max(isMobile ? 11 : 6, GARBAGE_SECONDS - Math.floor(lines / 5));
 
   const collides = (nx, ny, shape) => {
     for (let r = 0; r < shape.length; r += 1) {
