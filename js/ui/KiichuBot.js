@@ -14,6 +14,109 @@ const GACHA_POOL = [
   'SirGrass — Certified Flag Theorist ✅',
 ];
 
+const LEADERBOARDS = {
+  pulls: {
+    title: 'Most Pulls Done',
+    format: (val) => `${val} pulls`,
+    entries: [
+      { name: 'abbas amir', value: 6062 },
+      { name: 'Firefox', value: 3830 },
+      { name: 'SirGrass', value: 3737 },
+      { name: 'Ren', value: 2739 },
+      { name: 'Mr.T', value: 2630 },
+      { name: 'SantaKnight', value: 2333 },
+      { name: 'Z3n_ne', value: 2305 },
+      { name: 'Henry', value: 2300 },
+      { name: 'Orlando!', value: 2247 },
+      { name: 'SwiftTerru', value: 2230 },
+      { name: 'Timeless', value: 1984 },
+      { name: 'Koyi', value: 1742 },
+      { name: '死の欲望', value: 1610 },
+      { name: 'WF_AX_48', value: 1488 },
+      { name: 'Takeo Kuji', value: 1295 },
+      { name: 'aneno', value: 1140 },
+      { name: 'Cabbages', value: 980 },
+      { name: 'lois2k5', value: 875 },
+      { name: 'bossman', value: 640 },
+    ],
+  },
+  stardust: {
+    title: 'Total Stardust Collected ✨',
+    format: (val) => `${Number(val).toLocaleString('en-US')} ✨`,
+    entries: [
+      { name: 'abbas amir', value: 617535 },
+      { name: 'SirGrass', value: 516840 },
+      { name: 'Firefox', value: 437840 },
+      { name: 'Henry', value: 331990 },
+      { name: 'SwiftTerru', value: 309740 },
+      { name: 'SantaKnight', value: 282225 },
+      { name: '𝑲𝒂𝒔𝒂𝒌𝒐 ⛩️ | Training Art x2', value: 281775 },
+      { name: 'Z3n_ne', value: 280100 },
+      { name: 'Ren', value: 274550 },
+      { name: 'lois2k5', value: 263935 },
+      { name: 'Mr.T', value: 241500 },
+      { name: 'Orlando!', value: 218400 },
+      { name: 'Timeless', value: 195200 },
+      { name: 'Koyi', value: 172850 },
+      { name: '死の欲望', value: 154300 },
+      { name: 'WF_AX_48', value: 128900 },
+      { name: 'Takeo Kuji', value: 94600 },
+      { name: 'Cabbages', value: 72400 },
+      { name: 'aneno', value: 51337 },
+    ],
+  },
+  streak: {
+    title: 'Longest Daily Streak',
+    format: (val) => `${val} ${val === 1 ? 'day' : 'days'}`,
+    entries: [
+      { name: 'Henry', value: 653 },
+      { name: 'Henry', value: 642 },
+      { name: 'abbas amir', value: 321 },
+      { name: '死の欲望', value: 313 },
+      { name: 'Firefox', value: 288 },
+      { name: 'SirGrass', value: 238 },
+      { name: 'WF_AX_48', value: 234 },
+      { name: 'SwiftTerru', value: 187 },
+      { name: 'Takeo Kuji', value: 178 },
+      { name: 'Cabbages', value: 150 },
+      { name: 'SantaKnight', value: 142 },
+      { name: 'Z3n_ne', value: 131 },
+      { name: 'Ren', value: 119 },
+      { name: 'Orlando!', value: 104 },
+      { name: 'Mr.T', value: 96 },
+      { name: 'lois2k5', value: 82 },
+      { name: 'Timeless', value: 64 },
+      { name: 'Koyi', value: 47 },
+      { name: 'aneno', value: 29 },
+    ],
+  },
+  current: {
+    title: 'Current Daily Streak',
+    format: (val) => `${val} ${val === 1 ? 'day' : 'days'}`,
+    entries: [
+      { name: 'Henry', value: 653 },
+      { name: 'abbas amir', value: 321 },
+      { name: '死の欲望', value: 313 },
+      { name: 'Firefox', value: 288 },
+      { name: 'SirGrass', value: 238 },
+      { name: 'WF_AX_48', value: 234 },
+      { name: 'SwiftTerru', value: 187 },
+      { name: 'Takeo Kuji', value: 178 },
+      { name: 'Cabbages', value: 150 },
+      { name: 'Orlando!', value: 104 },
+      { name: 'SantaKnight', value: 92 },
+      { name: 'Z3n_ne', value: 84 },
+      { name: 'Ren', value: 71 },
+      { name: 'Mr.T', value: 58 },
+      { name: 'lois2k5', value: 44 },
+      { name: 'Timeless', value: 31 },
+      { name: 'Koyi', value: 22 },
+      { name: 'aneno', value: 14 },
+      { name: 'bossman', value: 7 },
+    ],
+  },
+};
+
 /**
  * Discord-style #kiichu-bot channel powered by KiichuGacha [APP].
  * Players check stats, task progress, cards, and run community/cheat commands here.
@@ -294,17 +397,101 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
     }
 
     if (cmd === '!leaderboard') {
-      const pulls = state.getFlag('kiichuPullCount') || 0;
+      const arg2 = (parts[2] || '').toLowerCase();
+      let category = 'pulls';
+      let page = 1;
+
+      if (!arg1) {
+        category = 'pulls';
+        page = 1;
+      } else if (/^\d+$/.test(arg1)) {
+        category = 'pulls';
+        page = parseInt(arg1, 10) || 1;
+      } else if (Object.prototype.hasOwnProperty.call(LEADERBOARDS, arg1)) {
+        category = arg1;
+        const parsedPage = parseInt(arg2, 10);
+        page = Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
+      } else {
+        pushBotEmbed(
+          'Invalid Leaderboard Category',
+          '<div>Usage: <code>!leaderboard [pulls | stardust | streak | current] [page]</code></div>'
+        );
+        return;
+      }
+
+      const config = LEADERBOARDS[category];
+      const playerValue =
+        category === 'pulls'
+          ? state.getFlag('kiichuPullCount') || 0
+          : category === 'stardust'
+            ? state.stardust || 0
+            : state.getFlag('kiichuDailyClaimed')
+              ? 1
+              : 0;
+
+      const sortedEntries = [
+        ...config.entries.map((entry, idx) => ({ ...entry, order: idx, isSelf: false })),
+        { name: 'Kiichan', value: playerValue, order: config.entries.length, isSelf: true },
+      ].sort((a, b) => b.value - a.value || a.order - b.order);
+
+      const perPage = 10;
+      const totalPages = Math.ceil(sortedEntries.length / perPage);
+      if (page > totalPages) {
+        pushBotEmbed(
+          config.title,
+          `<div>Page ${page} is empty. Available pages: 1–${totalPages}.</div>`
+        );
+        return;
+      }
+
+      const playerRank = sortedEntries.findIndex((entry) => entry.isSelf) + 1;
+      const startIdx = (page - 1) * perPage;
+      const pageRows = sortedEntries.slice(startIdx, startIdx + perPage);
+
+      const rowsHtml = pageRows
+        .map((row, idx) => {
+          const rank = startIdx + idx + 1;
+          return `<div class="kb-lb-row${row.isSelf ? ' is-self' : ''}"><span class="kb-lb-rank">#${rank}</span><span class="kb-lb-entry">${escapeHtml(row.name)} | ${config.format(row.value)}</span></div>`;
+        })
+        .join('');
+
       pushBotEmbed(
-        `Server Leaderboard (${arg1 || 'stardust'})`,
+        config.title,
         `
-        <div>1. <strong>Timeless</strong> (Not a mod, just built different) — 9,999 ✨</div>
-        <div>2. <strong>Koyi</strong> (Text-Only Cosplay Archive) — 4,200 ✨</div>
-        <div>3. <strong>Orlando</strong> (Multitasking Rae &amp; Kii chat) — 2,026 ✨</div>
-        <div>4. <strong>aneno</strong> (Found at the beach reef 🏖️) — 1,337 ✨</div>
-        <div>5. <strong>Kiichan (You)</strong> — ${state.stardust} ✨ | ${pulls} pulls</div>
+        <div class="kb-lb-list">${rowsHtml}</div>
+        <div class="kb-lb-footer">
+          <span class="kb-lb-avatar">🦊</span>
+          <span>Your rank: #${playerRank}</span>
+          <span class="kb-lb-sep">|</span>
+          <span>Page ${page}</span>
+        </div>
         `
       );
+
+      const lastContent = logEl.lastElementChild?.querySelector('.kb-content');
+      if (lastContent) {
+        const actionsEl = document.createElement('div');
+        actionsEl.className = 'kb-lb-actions';
+        const catBtns = ['pulls', 'stardust', 'streak', 'current']
+          .map(
+            (cat) =>
+              `<button type="button" class="kb-chip kb-lb-btn${cat === category ? ' is-active' : ''}" data-lb-cmd="!leaderboard ${cat} 1">${cat}</button>`
+          )
+          .join('');
+        const prevBtn =
+          page > 1
+            ? `<button type="button" class="kb-chip kb-lb-btn" data-lb-cmd="!leaderboard ${category} ${page - 1}">◀ Prev</button>`
+            : '';
+        const nextBtn =
+          page < totalPages
+            ? `<button type="button" class="kb-chip kb-lb-btn" data-lb-cmd="!leaderboard ${category} ${page + 1}">Next ▶</button>`
+            : '';
+        actionsEl.innerHTML = `${catBtns}${prevBtn}${nextBtn}`;
+        lastContent.appendChild(actionsEl);
+        logEl.lastElementChild?.querySelectorAll('.kb-lb-btn').forEach((btn) => {
+          btn.addEventListener('click', () => runCommand(btn.dataset.lbCmd));
+        });
+      }
       return;
     }
 

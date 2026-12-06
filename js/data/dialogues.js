@@ -1370,7 +1370,7 @@ export const DIALOGUES = {
   faac_ui_tour_1: {
     speaker: 'FAAC (1/3 — Left Sidebar)',
     portrait: '🧚',
-    text: 'On the far left is your Discord Sidebar! Top section lists unlocked room CHANNELS (locked ones have 🔒, and unexplored exits show #??? until you walk through room exit signs!). Below that under TOOLS & BOTS live #crafting-bench and #kiichu-bot.',,
+    text: 'On the far left is your Discord Sidebar! Top section lists unlocked room CHANNELS (locked ones have 🔒, and unexplored exits show #??? until you walk through room exit signs!). Below that under TOOLS & BOTS live #crafting-bench and #kiichu-bot.',
     next: 'faac_ui_tour_2',
   },
 
