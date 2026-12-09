@@ -221,7 +221,7 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
       <div><code>!autorecycle</code> / <code>!bulkrecycle</code> — Manage duplicate gacha drops.</div>
       <div><code>!banner [1,2,etc.]</code> — View the current holiday banners!</div>
       <div><code>!linktwitch</code> — Check Twitch integration status.</div>
-      <div><code>!claim [Code]</code> — Redeem a special secret or community meme code!</div>
+      <div><code>!claim [Code]</code> — Redeem secret words spotted in dialogues, wall notes, or FAAC inspections!</div>
       <div><code>!cheats</code> — Access totally legitimate, 100% helpful "cheats".</div>
       <div><code>!reset</code> — Wipe all save data and restart fresh from Loop 1.</div>
       `
@@ -526,7 +526,10 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
       const rawCode = parts.slice(1).join(' ').trim().replace(/\s+/g, ' ');
       const code = rawCode.toUpperCase();
       if (!code) {
-        pushBotEmbed('Usage: !claim [Code]', '<div>Try secret words like <code>ANENO</code>, <code>FILIPINO</code>, or <code>ANTONIO</code>!</div>');
+        pushBotEmbed(
+          'Usage: !claim [Code]',
+          '<div>Redeem secret words you spot highlighted in <strong>bold</strong> across dialogues, wall notes, and FAAC inspections around the server!</div>'
+        );
       } else if (code === 'SAPAKAN TAYO GRASS' || code === 'SAPAKANTAYOGRASS') {
         if (!state.getFlag('sapakanClaimed')) {
           state.setFlag('sapakanClaimed', true);

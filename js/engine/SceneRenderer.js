@@ -362,6 +362,13 @@ export class SceneRenderer {
     ctx.font = '10px sans-serif';
     ctx.fillText('faac is forever...', 624, 84);
 
+    // Subtle sticky note next to pin hinting EGGS
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(790, 42, 12, 14);
+    ctx.fillStyle = '#78350f';
+    ctx.font = 'bold 6px monospace';
+    ctx.fillText('EGG', 791, 51);
+
     // "MEETING THE REAL SEED" magazine Easter egg (x:84%, y:6%, w:11%, h:13%)
     this.drawSeedMagazineProp(ctx, 806, 32, 106, 70, true);
 
@@ -556,6 +563,10 @@ export class SceneRenderer {
     ctx.fillText(' /\\_/\\  ORLANDO &', 68, 128);
     ctx.fillText('( ^.^ )  KASAKO', 68, 148);
     ctx.fillText('LORE ARCHIVE WALL', 68, 188);
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = 'bold 9.5px monospace';
+    ctx.fillText('07/09: SAPAKAN TAYO', 68, 224);
+    ctx.fillText('       GRASS', 68, 238);
 
     // Studio Prop Locker (left bottom)
     this.drawPropLocker(ctx, 52, 290, 184, 118, {

@@ -250,7 +250,7 @@ export const DIALOGUES = {
         state.addStardust(5);
       }
     },
-    text: 'FUN FACT! Did you know Kiichan’s colors and design are actually based on the Philippine flag? Multiple star hairpins (for the three island groups), a big center dress star (for the sun), a blue dress & blue left eye (the blue top half), and reddish-pink hair & red right eye (the red bottom half). Verified by true & patriotic Filipinos (100% real) ✅✅✅ 🦅🇵🇭',
+    text: 'FUN FACT! Did you know Kiichan’s colors and design are actually based on the Philippine flag? Multiple star hairpins (for the three island groups), a big center dress star (for the sun), a blue dress & blue left eye (the blue top half), and reddish-pink hair & red right eye (the red bottom half). Verified by true & patriotic **FILIPINO** lorekeepers (100% real) ✅✅✅ 🦅🇵🇭',
   },
 
   statues_blessing_granted: {
@@ -346,7 +346,7 @@ export const DIALOGUES = {
         state.addStardust(10);
       }
     },
-    text: 'aneno sighs: "I still haven’t lived down that beach episode stream where Kiichan spent half an hour frantically searching the reef yelling WHERE IS ANENO like she was in Finding Nemo..." Timeless: "Hey, just keep swimming, little buddy! +10 Stardust for the classic clip!"',
+    text: 'aneno sighs: "I still haven’t lived down that beach episode stream where Kiichan spent half an hour frantically searching the reef yelling WHERE IS **ANENO** like she was in Finding Nemo..." Timeless: "Hey, just keep swimming, little buddy! +10 Stardust for the classic clip!"',
   },
 
   aneno_grasshiro_lore: {
@@ -386,7 +386,7 @@ export const DIALOGUES = {
   kasako_compliment: {
     speaker: 'kasako',
     portrait: '✍️',
-    text: 'Aww, someone actually reads the background friend logs! Here, take a little Stardust tip for appreciating community lore.',
+    text: 'Aww, someone actually reads the background friend logs! Here, take a little Stardust tip for appreciating community lore—oh, and if you ever hear **BACON** joking about hidden **EGGS** in KiichuBot, don’t say I didn’t warn you!',
     onEnter: (state) => {
       if (!state.getFlag('kasakoTipped')) {
         state.setFlag('kasakoTipped', true);
@@ -460,7 +460,7 @@ export const DIALOGUES = {
   deleted_user_faac_note: {
     speaker: 'Deleted User — 07/11/2021 19:59',
     portrait: '🟡',
-    text: '↳ @Deleted User: "faac is best girl"\nDeleted User: "faac is forever best girl"   [🦊 1]',
+    text: '↳ @Deleted User: "**FAAC IS BEST GIRL**"\nDeleted User: "faac is forever best girl"   [🦊 1]',
   },
 
   /* ---------------- #voice-lounge ---------------- */
@@ -631,7 +631,7 @@ export const DIALOGUES = {
   studio_banners_read: {
     speaker: 'Orlando & Kasako Banners',
     portrait: '📜',
-    text: 'Wall art reads: "No matter how automated the schedule gets, Kiichan’s heart is live chat." A tiny corner note reminds you: FAAC’s right-click inspect logs unlock memories too.',
+    text: 'Wall art reads: "No matter how automated the schedule gets, Kiichan’s heart is live chat." Scrawled in the margin from 07/09/2022: "**SAPAKAN TAYO GRASS**" — signed, Firefox (who still forgor the form). Plus a corner note: FAAC’s right-click inspect logs unlock memories too.',
     unlockCard: 'card_faac_mentor',
   },
 
@@ -1246,7 +1246,7 @@ export const DIALOGUES = {
     text: (state) => {
       const visits = state.getFlag('antonioVisits') || 1;
       if (visits <= 1) {
-        return "*tiny antenna wave* Hi Kiichan!! I'm ANTonio! I scurry over from time to time just to check on you and cheer for the Christmas stream. Here's a shiny Stardust crumb I carried all the way here!";
+        return "*tiny antenna wave* Hi Kiichan!! I'm **ANTONIO**! I scurry over from time to time just to check on you and cheer for the Christmas stream. Here's a shiny Stardust crumb I carried all the way here!";
       }
       const repeatLines = [
         "*wiggles antennae* Just visiting Kiichan again! I brought one (1) festive cookie crumb. Don't spend it all at sans & kasako's stall!",

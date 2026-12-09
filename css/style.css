@@ -629,6 +629,12 @@ body {
   min-height: 2em;
 }
 
+.dlg-code-word {
+  color: #fde047;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
 #dialogue-choices {
   margin-top: 9px;
   display: flex;

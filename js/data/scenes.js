@@ -161,7 +161,7 @@ export const SCENES = {
         height: 38,
         getDialogueId: () => 'statues_inspect_talk',
         faacInspect:
-          'FAAC: "Solid gold statues of BQ & sir Grass—pillars of the old community. Legend says they channel the mythical Fox God role nobody has ever unlocked."',
+          'FAAC: "Solid gold statues of BQ & sir Grass—pillars of the old community. Wait—someone scratched an old ModMail password onto the back of sir Grass’s plinth: **SAPAKAN TAYO GRASS**?!"',
       },
       {
         id: 'hub_server_rack',
@@ -325,7 +325,7 @@ export const SCENES = {
         height: 13,
         onInteract: (_state, engine) => engine.openImage(SEED_MAGAZINE_MODAL),
         faacInspect:
-          'FAAC: "Hey! Listen! A glossy waiting-room magazine issue: \'MEETING THE REAL SEED — Know more about your favorite moderators while they wait for their car repairs.\' Click to read the full interview!"',
+          'FAAC: "Hey! Listen! A glossy waiting-room magazine issue: \'MEETING THE **REAL SEED** — Know more about your favorite moderators while they wait for their **CAR REPAIRS**.\' Click to read the full interview!"',
       },
       {
         id: 'aneno_grasshiro_desk',

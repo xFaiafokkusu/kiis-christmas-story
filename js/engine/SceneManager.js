@@ -232,7 +232,7 @@ export class SceneManager {
         height: aPos.height,
         dialogueId: 'antonio_encounter',
         faacInspect:
-          'FAAC: "Oh, that’s ANTonio! A friendly little ant who drops by to visit Kiichan from time to time. Very polite, zero legs lost—actually has six of them."',
+          'FAAC: "Oh, that’s **ANTONIO**! A friendly little ant who drops by to visit Kiichan from time to time. Very polite, zero legs lost—actually has six of them."',
       });
     }
 

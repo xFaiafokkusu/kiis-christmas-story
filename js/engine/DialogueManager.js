@@ -1,5 +1,46 @@
 import { CRAFTING_RECIPES } from '../data/items.js';
 
+function escapeHtml(str) {
+  return String(str)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
+function parseBoldSegments(rawText) {
+  const text = String(rawText ?? '');
+  const segments = [];
+  const re = /\*\*([^*]+)\*\*/g;
+  let lastIdx = 0;
+  let match;
+  while ((match = re.exec(text)) !== null) {
+    if (match.index > lastIdx) {
+      segments.push({ text: text.slice(lastIdx, match.index), bold: false });
+    }
+    segments.push({ text: match[1], bold: true });
+    lastIdx = re.lastIndex;
+  }
+  if (lastIdx < text.length) {
+    segments.push({ text: text.slice(lastIdx), bold: false });
+  }
+  const plainLength = segments.reduce((sum, seg) => sum + seg.text.length, 0);
+  return { segments, plainLength };
+}
+
+function renderSegmentsHtml(parsed, charLimit = Infinity) {
+  let remaining = charLimit;
+  let html = '';
+  for (const seg of parsed.segments) {
+    if (remaining <= 0) break;
+    const slice = seg.text.slice(0, remaining);
+    remaining -= slice.length;
+    const escaped = escapeHtml(slice);
+    html += seg.bold ? `<strong class="dlg-code-word">${escaped}</strong>` : escaped;
+  }
+  return html;
+}
+
 const KIICHAN_PORTRAIT_SVG = `
 <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
   <defs>
@@ -138,7 +179,7 @@ export class DialogueManager {
       /^(Hey!|Listen!|Watch out!)/i.test(cleanText) ? cleanText : `${call} ${cleanText}`;
 
     this.el.faacTitle.textContent = title;
-    this.el.faacText.textContent = `🧚 "${formatted}"`;
+    this.el.faacText.innerHTML = renderSegmentsHtml(parseBoldSegments(`🧚 "${formatted}"`));
     this.el.faacBox.classList.remove('hidden');
 
     if (this.faacHideTimer) {
@@ -157,7 +198,7 @@ export class DialogueManager {
 
   showFirefoxGlitch(text, durationMs = 8500) {
     this.audio.playFirefoxGlitch();
-    this.el.firefoxText.textContent = text;
+    this.el.firefoxText.innerHTML = renderSegmentsHtml(parseBoldSegments(text));
     this.el.firefoxBox.classList.remove('hidden');
 
     if (this.firefoxHideTimer) {
@@ -198,22 +239,23 @@ export class DialogueManager {
     this.el.continueHint.classList.add('hidden');
 
     this.fullText = typeof node.text === 'function' ? node.text(this.state) : node.text || '';
+    this.parsedText = parseBoldSegments(this.fullText);
     this.charIndex = 0;
-    this.el.text.textContent = '';
+    this.el.text.innerHTML = '';
     this.isTyping = true;
 
-    if (!this.fullText) {
+    if (!this.parsedText.plainLength) {
       this.finishTyping();
       return;
     }
 
     this.typeTimer = window.setInterval(() => {
       this.charIndex += 1;
-      this.el.text.textContent = this.fullText.slice(0, this.charIndex);
+      this.el.text.innerHTML = renderSegmentsHtml(this.parsedText, this.charIndex);
       if (this.charIndex % 3 === 1) {
         this.audio.playTypeBlip();
       }
-      if (this.charIndex >= this.fullText.length) {
+      if (this.charIndex >= this.parsedText.plainLength) {
         this.finishTyping();
       }
     }, 18);
@@ -327,7 +369,9 @@ export class DialogueManager {
   finishTyping() {
     this.clearTimer();
     this.isTyping = false;
-    this.el.text.textContent = this.fullText;
+    this.el.text.innerHTML = renderSegmentsHtml(
+      this.parsedText || parseBoldSegments(this.fullText)
+    );
 
     const visibleChoices = this.getVisibleChoices();
     if (visibleChoices.length > 0) {
