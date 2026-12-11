@@ -1,9 +1,25 @@
 /**
- * Arcade / Goose Goose Duck style task minigames:
- *  5) renderClearSpam
- *  6) renderFuelCocoa
- *  7) renderUploadOverlays
- *  8) renderCleanVent
+ * ============================================================================
+ * TaskMinigamesExtra.js — 4 Arcade-Style Task Minigames
+ * ============================================================================
+ *
+ * WHAT THIS FILE DOES:
+ *   Implements 4 fast-paced action/timing task minigames:
+ *     5) `renderClearSpam`      — Swat 10 bouncing spam bots, avoid 3 emotes
+ *     6) `renderFuelCocoa`      — Hold-to-pour 3 mugs into 70%–86% target band
+ *     7) `renderUploadOverlays` — Click expiring `+14%` boosts against decay
+ *     8) `renderCleanVent`      — Click 7 frost/sticky-note obstacles off vent
+ *
+ * HOW IT CONNECTS:
+ *   Imported and registered in `js/ui/ModalsManager.js`.
+ *
+ * KEY CODING CONCEPTS DEMONSTRATED HERE:
+ *   1. Simple 2D Bounce Physics — flipping `vx *= -1` / `vy *= -1` at walls.
+ *   2. Ignoring Key Auto-Repeat (`!e.repeat`) when holding Spacebar to pour.
+ *   3. `Set` Timer Tracking (`expireTimers`) — tracking dynamically spawned
+ *      `setTimeout`s so closing the modal early cancels every single one.
+ *   4. `window.blur` Safety — releasing held controls if the user Alt-Tabs away.
+ * ============================================================================
  */
 
 export function renderClearSpam(container, { audio, toast, closeModal, onComplete, isMobile = false }) {
@@ -41,6 +57,7 @@ export function renderClearSpam(container, { audio, toast, closeModal, onComplet
   const statusEl = container.querySelector('#spam-status');
 
   const entities = [];
+  const speedScale = isMobile ? 0.72 : 1;
 
   SPAM_TAGS.forEach((label) => {
     const el = document.createElement('button');
@@ -49,7 +66,6 @@ export function renderClearSpam(container, { audio, toast, closeModal, onComplet
     el.textContent = label;
     arena.appendChild(el);
 
-    const speedScale = isMobile ? 0.72 : 1;
     const ent = {
       el,
       isSpam: true,
@@ -86,15 +102,14 @@ export function renderClearSpam(container, { audio, toast, closeModal, onComplet
     el.textContent = label;
     arena.appendChild(el);
 
-    const decoyScale = isMobile ? 0.72 : 1;
     const ent = {
       el,
       isSpam: false,
       alive: true,
       x: 12 + Math.random() * 70,
       y: 12 + Math.random() * 70,
-      vx: (Math.random() < 0.5 ? -1 : 1) * 0.09 * decoyScale,
-      vy: (Math.random() < 0.5 ? -1 : 1) * 0.09 * decoyScale,
+      vx: (Math.random() < 0.5 ? -1 : 1) * 0.09 * speedScale,
+      vy: (Math.random() < 0.5 ? -1 : 1) * 0.09 * speedScale,
     };
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -204,8 +219,10 @@ export function renderFuelCocoa(container, { audio, toast, closeModal, onComplet
   pourBtn.addEventListener('pointerdown', startPouring);
   window.addEventListener('pointerup', stopPouring);
   window.addEventListener('pointercancel', stopPouring);
+  window.addEventListener('blur', stopPouring);
 
   const onKeyDown = (e) => {
+    // `!e.repeat` prevents OS key-repeat from re-triggering click sounds while holding Space.
     if (e.code === 'Space' && !e.repeat) {
       e.preventDefault();
       e.stopPropagation();
@@ -244,6 +261,7 @@ export function renderFuelCocoa(container, { audio, toast, closeModal, onComplet
   return () => {
     window.removeEventListener('pointerup', stopPouring);
     window.removeEventListener('pointercancel', stopPouring);
+    window.removeEventListener('blur', stopPouring);
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('keyup', onKeyUp);
     if (rafId !== null) window.cancelAnimationFrame(rafId);
@@ -253,6 +271,8 @@ export function renderFuelCocoa(container, { audio, toast, closeModal, onComplet
 export function renderUploadOverlays(container, { audio, toast, closeModal, onComplete, isMobile = false }) {
   let progress = 16;
   let finished = false;
+  // Track every node's expiration timer so closing early never leaks pending timeouts.
+  const expireTimers = new Set();
 
   container.innerHTML = `
     <div class="minigame-wrap">
@@ -288,11 +308,17 @@ export function renderUploadOverlays(container, { audio, toast, closeModal, onCo
     btn.style.top = `${10 + Math.random() * 68}%`;
     arena.appendChild(btn);
 
-    const expire = window.setTimeout(() => btn.remove(), isMobile ? 3500 : 2800);
+    const expire = window.setTimeout(() => {
+      expireTimers.delete(expire);
+      btn.remove();
+    }, isMobile ? 3500 : 2800);
+    expireTimers.add(expire);
+
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       if (finished) return;
       window.clearTimeout(expire);
+      expireTimers.delete(expire);
       btn.remove();
       progress = Math.min(100, progress + 14);
       audio.playPickup();
@@ -318,8 +344,13 @@ export function renderUploadOverlays(container, { audio, toast, closeModal, onCo
   spawnNode();
 
   return () => {
+    finished = true;
     window.clearInterval(drainId);
     window.clearInterval(spawnId);
+    for (const id of expireTimers) {
+      window.clearTimeout(id);
+    }
+    expireTimers.clear();
   };
 }
 
@@ -338,7 +369,7 @@ export function renderCleanVent(container, { audio, toast, closeModal, onComplet
   container.innerHTML = `
     <div class="minigame-wrap">
       <div class="minigame-bar">
-        <span>Click every frost crystal & corporate sticky note to clear the vent grate!</span>
+        <span>Click every frost crystal &amp; corporate sticky note to clear the vent grate!</span>
         <strong id="vent-count">${remaining} Left</strong>
       </div>
       <div class="vent-grate" id="vent-grate">

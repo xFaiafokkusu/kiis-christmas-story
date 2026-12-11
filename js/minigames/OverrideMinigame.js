@@ -1,8 +1,32 @@
 /**
- * Run 3 Multi-Tiered Server Override Console + Reusable Keypad (Sequence Break detection).
+ * ============================================================================
+ * OverrideMinigame.js — Run 3 Server Override Console & Security Keypads
+ * ============================================================================
+ *
+ * WHAT THIS FILE DOES:
+ *   Provides two puzzle interfaces:
+ *     1. `renderServerOverride` — The 3-phase climax console in `#mod-sanctuary`
+ *        (waveform alignment + signer handshake + USB/token injection).
+ *     2. `renderKeypadModal` — The passcode keypads for the Lobby Trapdoor
+ *        and Henry's Office Hatch, including Loop 1 Sequence Break detection!
+ *
+ * HOW IT CONNECTS:
+ *   Registered in `ModalsManager.js` (`'server_override'` and `openKeypad`).
+ *
+ * KEY CODING CONCEPTS DEMONSTRATED HERE:
+ *   1. `Set` Exact Subset Matching (`activeSigners.every(k => requiredSet.has(k))`).
+ *   2. `Array.every()` — checking that every item in an array passes a rule.
+ *   3. Input Normalization (`.trim().toUpperCase()`) so extra spaces or
+ *      lowercase letters don't frustrate players typing passcodes.
+ *   4. Config-Driven UI (`configs[keypadId]`) — reusing one keypad modal for
+ *      multiple doors by swapping a small config object.
+ * ============================================================================
  */
 
-export function renderServerOverride(container, { state, audio, toast, closeModal, refreshScene }) {
+export function renderServerOverride(
+  container,
+  { state, audio, toast, closeModal, refreshScene, onComplete }
+) {
   const cfg = state.run?.layout?.overrideConfig || {
     targets: [72, 48, 86],
     requiredSigners: ['Timeless', 'bossman', 'Miya'],
@@ -41,7 +65,7 @@ export function renderServerOverride(container, { state, audio, toast, closeModa
 
       <div class="panel-card">
         <strong>Phase 3 — Core Memory Injection</strong>
-        <span style="color:#94a3b8;">Requires Master Override USB Key (${state.hasItem('master_override_usb') ? '✅ Mounted' : '❌ Missing'}) & valid FAAC Legacy Token.</span>
+        <span style="color:#94a3b8;">Requires Master Override USB Key (${state.hasItem('master_override_usb') ? '✅ Mounted' : '❌ Missing'}) &amp; valid FAAC Legacy Token.</span>
         <input id="ov-code" class="keypad-input" placeholder="Enter FAAC Legacy Token..." />
       </div>
 
@@ -72,14 +96,16 @@ export function renderServerOverride(container, { state, audio, toast, closeModa
     });
   });
 
+  const codeInput = container.querySelector('#ov-code');
   const statusEl = container.querySelector('#ov-status');
-  container.querySelector('#ov-execute').addEventListener('click', () => {
+
+  const executeOverride = () => {
     const p1 = sliders.every((val, i) => Math.abs(val - targets[i]) <= 2);
     const activeSigners = Object.keys(nodes).filter((k) => nodes[k]);
     const p2 =
       activeSigners.length === requiredSet.size &&
       activeSigners.every((k) => requiredSet.has(k));
-    const code = container.querySelector('#ov-code').value.trim().toUpperCase();
+    const code = codeInput.value.trim().toUpperCase();
     const p3 = state.hasItem('master_override_usb') && code === 'FAAC-1997-ORIG';
 
     if (!p1) {
@@ -106,10 +132,19 @@ export function renderServerOverride(container, { state, audio, toast, closeModa
     }
 
     audio.playSuccess();
-    state.setFlag('serverOverrideComplete', true);
-    toast('CORE OVERRIDE COMPLETE! Confront Henry in #admin-tower!');
-    refreshScene();
+    if (onComplete) {
+      onComplete();
+    } else {
+      state.setFlag('serverOverrideComplete', true);
+      toast('CORE OVERRIDE COMPLETE! Confront Henry in #admin-tower!');
+      refreshScene();
+    }
     closeModal();
+  };
+
+  container.querySelector('#ov-execute').addEventListener('click', executeOverride);
+  codeInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') executeOverride();
   });
 }
 

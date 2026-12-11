@@ -1,15 +1,39 @@
-import { TASK_MINIGAME_META } from '../engine/RunRandomizer.js';
+/**
+ * ============================================================================
+ * dialogues.js — Branching Dialogue Script Graph (113 Nodes)
+ * ============================================================================
+ *
+ * WHAT THIS FILE DOES:
+ *   Contains every conversation, NPC joke, crafting recipe hint, sequence-break
+ *   reaction, Navi-FAAC UI tour, and climax ending script in the game.
+ *   Each key in `DIALOGUES` is a "node" with a `speaker`, `text`, optional
+ *   `choices`, optional `next`, and optional side-effects (`giveItem`, `setFlags`).
+ *
+ * HOW IT CONNECTS:
+ *   Read by `DialogueManager.js` whenever `dialogue.start('node_id')` runs.
+ *
+ * KEY CODING CONCEPTS DEMONSTRATED HERE:
+ *   1. Graph Data Structure — dialogue nodes point to other nodes by string ID
+ *      (`next: 'seed_henry_banter'`), creating branching stories & loops.
+ *   2. Dynamic Functions vs. Static Strings — `text: (state) => ...` adapts
+ *      lines to the player's current Loop, Cosmetics, and Flags.
+ *   3. CSS Reflow Trick (`void api.btn.offsetWidth`) — resetting a CSS shake
+ *      animation so it replays on repeated clicks.
+ *   4. `CustomEvent` Dispatching — firing `'vc1-next-song'` so dialogue choices
+ *      can talk to `main.js`'s VC1 music player without tight coupling.
+ * ============================================================================
+ */
 
-function stationTitle(state, stationId, fallback) {
-  const mgId = state?.run?.layout?.stationTasks?.[stationId];
-  return (mgId && TASK_MINIGAME_META[mgId]?.title) || fallback;
-}
+import { getStationLabel } from '../engine/RunRandomizer.js';
+import { isMobileDevice } from '../engine/DeviceDetect.js';
 
 function handleBlockedEggClick(state, api) {
   const clicks = (state.getFlag('eggHuntStubbornClicks') || 0) + 1;
   state.setFlag('eggHuntStubbornClicks', clicks);
   if (api?.btn) {
     api.btn.classList.remove('choice-shake');
+    // Reading `offsetWidth` forces the browser to recalculate layout so re-adding
+    // `choice-shake` restarts the CSS keyframe animation from frame 0.
     void api.btn.offsetWidth;
     api.btn.classList.add('choice-shake');
   }
@@ -35,10 +59,16 @@ function handleBlockedEggClick(state, api) {
   }
 }
 
-/**
- * Narrative scripts, branching choices, community NPC cameos,
- * Firefox Sequence Break reactions, and all 3 Timeline Endings + Backrooms.
- */
+// Reusable factory for the 5 blocked egg-hunt loop choices below.
+function makeEggHuntChoice(text, next) {
+  return {
+    text,
+    condition: (state) => !state.getFlag('eggHuntDeleted'),
+    isBlocked: (state) => Boolean(state.getFlag('eggHuntBlocked')),
+    onBlockedClick: handleBlockedEggClick,
+    next,
+  };
+}
 
 export const DIALOGUES = {
   /* ---------------- #general — Discord Hub ---------------- */
@@ -344,9 +374,14 @@ export const DIALOGUES = {
       if (!state.getFlag('findingAnenoHeard')) {
         state.setFlag('findingAnenoHeard', true);
         state.addStardust(10);
+      } else {
+        state.setFlag('findingAnenoRepeat', true);
       }
     },
-    text: 'aneno sighs: "I still haven’t lived down that beach episode stream where Kiichan spent half an hour frantically searching the reef yelling WHERE IS **ANENO** like she was in Finding Nemo..." Timeless: "Hey, just keep swimming, little buddy! +10 Stardust for the classic clip!"',
+    text: (state) =>
+      state.getFlag('findingAnenoRepeat')
+        ? 'aneno sighs: "I still haven’t lived down that beach episode stream where Kiichan spent half an hour frantically searching the reef yelling WHERE IS **ANENO** like she was in Finding Nemo..." Timeless: "Hey, just keep swimming, little buddy!"'
+        : 'aneno sighs: "I still haven’t lived down that beach episode stream where Kiichan spent half an hour frantically searching the reef yelling WHERE IS **ANENO** like she was in Finding Nemo..." Timeless: "Hey, just keep swimming, little buddy! +10 Stardust for the classic clip!"',
   },
 
   aneno_grasshiro_lore: {
@@ -395,37 +430,6 @@ export const DIALOGUES = {
     },
   },
 
-  archive_shelf_pickup: {
-    speaker: 'FAAC',
-    portrait: '📼',
-    text: 'You recover an Old Stream VOD and a Holiday Ribbon from the archival shelf! Combine them in Crafting to wrap a gift for Kiichan.',
-    setFlags: { tookArchiveGiftParts: true },
-    giveItem: 'old_stream_vod',
-    learnRecipe: 'recipe_gift_box',
-    onEnter: (state) => state.addItem('holiday_ribbon'),
-  },
-
-  archive_shelf_empty: {
-    speaker: 'FAAC',
-    portrait: '🎩',
-    text: 'The remaining tapes are neatly cataloged by date and emote.',
-  },
-
-  meme_crate_pickup: {
-    speaker: 'FAAC',
-    portrait: '🖼️',
-    text: 'Inside the crate sits a pristine Rare Reaction Image! Pair it with your Stardust Pouch to craft an Underground Archive Pass.',
-    setFlags: { tookRareMeme: true },
-    giveItem: 'rare_reaction_image',
-    learnRecipe: 'recipe_archive_pass',
-  },
-
-  meme_crate_empty: {
-    speaker: 'FAAC',
-    portrait: '🎩',
-    text: 'Only expired 2020 reaction drafts left at the bottom of the crate.',
-  },
-
   gava_text_chat_talk: {
     speaker: 'Koyi (text chat)',
     portrait: '🎭',
@@ -433,12 +437,17 @@ export const DIALOGUES = {
       if (!state.getFlag('gavaTextTipped')) {
         state.setFlag('gavaTextTipped', true);
         state.addStardust(10);
+      } else {
+        state.setFlag('gavaTextRepeat', true);
       }
     },
-    text: (state) =>
-      state.equippedCosmetic === 'maid_outfit'
-        ? '*typing furiously in #memes-and-archive* "OMG Kiichan!! That Maid Outfit is S-tier cosplay!! I never hop in VC, so take this text-chat hype and +10 Stardust!"'
-        : '*typing in #memes-and-archive* "Heya Kiichan! You won’t catch me in #voice-lounge—I’m Koyi, your local text-chat cosplayer! Saw weird corporate logs slipping past Striker & Orlando toward Mod Sanctuary though."',
+    text: (state) => {
+      if (state.equippedCosmetic === 'maid_outfit') {
+        const bonus = state.getFlag('gavaTextRepeat') ? '' : ' and +10 Stardust';
+        return `*typing furiously in #memes-and-archive* "OMG Kiichan!! That Maid Outfit is S-tier cosplay!! I never hop in VC, so take this text-chat hype${bonus}!"`;
+      }
+      return '*typing in #memes-and-archive* "Heya Kiichan! You won’t catch me in #voice-lounge—I’m Koyi, your local text-chat cosplayer! Saw weird corporate logs slipping past Striker & Orlando toward Mod Sanctuary though."';
+    },
     choices: [
       {
         text: 'Ask about cosplay & the Voice Lounge',
@@ -470,7 +479,7 @@ export const DIALOGUES = {
     text: (state) =>
       state.equippedCosmetic === 'maid_outfit'
         ? 'bossman: "Whoa, that Maid Outfit would definitely earn an S-tier react from Koyi back in text chat! Ready for some hard-mode League & community trivia?"'
-        : 'bossman: "I haven’t seen the overlays, Kiichan, but the Minecraft server audio logs caught weird traffic passing through the Mod Sanctuary gates. Answer my 6-question timed trivia or clear 15 lines in TETR.IO to get past Striker & Orlando!"',
+        : 'bossman: "I haven’t seen the overlays, Kiichan, but the Minecraft server audio logs caught weird traffic passing through the Mod Sanctuary gates. Answer my 6-question timed trivia or clear TETR.IO Sprint to get past Striker & Orlando!"',
     choices: [
       {
         text: 'Play Voice Lounge Trivia Quiz',
@@ -496,7 +505,12 @@ export const DIALOGUES = {
   tetrio_cabinet_intro: {
     speaker: 'TETR.IO Arcade',
     portrait: '🧱',
-    text: 'The high-score board flashes crimson: "PROVE YOUR APM: Clear 15 FULL LINES in 90s under 1-hole rising garbage pressure to print a Striker & Orlando Sanctuary Gate Pass!"',
+    text: () => {
+      const mobile = isMobileDevice();
+      const lines = mobile ? 10 : 15;
+      const secs = mobile ? 120 : 90;
+      return `The high-score board flashes crimson: "PROVE YOUR APM: Clear ${lines} FULL LINES in ${secs}s under 1-hole rising garbage pressure to print a Striker & Orlando Sanctuary Gate Pass!"`;
+    },
     choices: [
       {
         text: 'Start TETR.IO Sprint',
@@ -509,22 +523,6 @@ export const DIALOGUES = {
     ],
   },
 
-  lounge_table_pickup: {
-    speaker: 'FAAC',
-    portrait: '☕',
-    text: 'You grab a mug of Warm Cocoa and a Soft Blanket from the Voice Lounge table. Combine them to craft a Cozy Coaxing Kit!',
-    setFlags: { tookCocoaBlanket: true },
-    giveItem: 'warm_cocoa',
-    learnRecipe: 'recipe_cozy_kit',
-    onEnter: (state) => state.addItem('soft_blanket'),
-  },
-
-  lounge_table_empty: {
-    speaker: 'FAAC',
-    portrait: '🎩',
-    text: 'Just a coaster shaped like a tiny fox paw remains.',
-  },
-
   striker_vanity_talk: {
     speaker: 'Striker & Orlando',
     portrait: '🕶️',
@@ -532,7 +530,7 @@ export const DIALOGUES = {
       if (state.equippedCosmetic === 'maid_outfit') {
         return 'Striker: "Wait—is that a Maid Outfit?! Almost worthy of a server slander cameo..." Orlando: "Look, I’m here between managing Raeka and yapping in Kii’s chat, and we still need a TETR.IO Pass, Mystery Disguise, or Legacy Admin Pass!"';
       }
-      return 'Striker: "Hold it right there. Nobody enters #mod-sanctuary without proving their APM." Orlando: "Even as a frequent chatter, rules are rules—clear that tough 15-line TETR.IO sprint or show us a proper pass!"';
+      return 'Striker: "Hold it right there. Nobody enters #mod-sanctuary without proving their APM." Orlando: "Even as a frequent chatter, rules are rules—clear that tough TETR.IO sprint or show us a proper pass!"';
     },
     onEnter: (state) => {
       if (state.equippedCosmetic === 'maid_outfit') {
@@ -581,7 +579,7 @@ export const DIALOGUES = {
   gate_open_tetrio: {
     speaker: 'Striker & Orlando',
     portrait: '🧱',
-    text: 'Striker: "15 lines under 1-hole garbage pressure?! Okay, THAT’S going in the next server slander highlight reel." Orlando steps aside—#mod-sanctuary is open!',
+    text: 'Striker: "Clearing lines under 1-hole garbage pressure?! Okay, THAT’S going in the next server slander highlight reel." Orlando steps aside—#mod-sanctuary is open!',
     setFlags: { sanctuaryGateOpen: true },
     gotoScene: 'mod_sanctuary',
   },
@@ -590,7 +588,7 @@ export const DIALOGUES = {
     speaker: 'Striker & Orlando',
     portrait: '🎭',
     text: 'Orlando blinks slowly at the Maid Outfit + Gustavo Portrait combo: "...Honestly, I need to ping Raeka about this. Too confused to stop you—go into #mod-sanctuary."',
-    setFlags: { sanctuaryGateOpen: true, maidCharmTriggered: true },
+    setFlags: { sanctuaryGateOpen: true },
     unlockSecret: 'maid_charm_used',
     gotoScene: 'mod_sanctuary',
   },
@@ -608,7 +606,7 @@ export const DIALOGUES = {
     speaker: 'Archive Maintenance Panel',
     portrait: '🛠️',
     text: (state) =>
-      `A server task node is blinking red here: "${stationTitle(state, 'archive_task_panel', 'Archive Maintenance')}". Complete it to help clear Henry’s lockdown!`,
+      `A server task node is blinking red here: "${getStationLabel(state, 'archive_task_panel', 'Archive Maintenance')}". Complete it to help clear Henry’s lockdown!`,
     choices: [
       {
         text: 'Start Task',
@@ -639,7 +637,7 @@ export const DIALOGUES = {
     speaker: 'Broadcast Terminal 01',
     portrait: '🎙️',
     text: (state) => {
-      const taskName = stationTitle(state, 'stream_key_console', 'Stream Key Decryption');
+      const taskName = getStationLabel(state, 'stream_key_console', 'Stream Key Decryption');
       return state.hasItem('restored_master_key')
         ? `This terminal requires "${taskName}". Since you hold a Restored Master Key, you can bypass it immediately or play the task!`
         : `Henry’s lockdown assigned "${taskName}" to this broadcast console. Clear it to recover broadcast integrity!`;
@@ -689,7 +687,7 @@ export const DIALOGUES = {
     speaker: 'Asset Locker Terminal',
     portrait: '🗂️',
     text: (state) =>
-      `The Asset Locker terminal is waiting on task: "${stationTitle(state, 'asset_locker_terminal', 'Asset Locker Sorting')}". Complete it to recover holiday files and mod fragments!`,
+      `The Asset Locker terminal is waiting on task: "${getStationLabel(state, 'asset_locker_terminal', 'Asset Locker Sorting')}". Complete it to recover holiday files and mod fragments!`,
     choices: [
       {
         text: 'Start Task',
@@ -712,7 +710,7 @@ export const DIALOGUES = {
     speaker: 'Mod Bot Firewall',
     portrait: '🤖',
     text: (state) =>
-      `Automated moderation sensors locked this junction behind "${stationTitle(state, 'mod_bot_firewall', 'Discord Bot Override')}". Clear it to bypass the firewall!`,
+      `Automated moderation sensors locked this junction behind "${getStationLabel(state, 'mod_bot_firewall', 'Discord Bot Override')}". Clear it to bypass the firewall!`,
     choices: [
       {
         text: 'Start Task',
@@ -735,7 +733,7 @@ export const DIALOGUES = {
     speaker: 'Sanctuary Audit Console',
     portrait: '🛡️',
     text: (state) =>
-      `Sanctuary audit protocol requires: "${stationTitle(state, 'sanctuary_task_panel', 'Sanctuary Terminal')}". Complete it to unlock Admin Tower clearance!`,
+      `Sanctuary audit protocol requires: "${getStationLabel(state, 'sanctuary_task_panel', 'Sanctuary Terminal')}". Complete it to unlock Admin Tower clearance!`,
     choices: [
       {
         text: 'Start Task',
@@ -1031,13 +1029,7 @@ export const DIALOGUES = {
         condition: (state) => !state.getFlag('usedTrapdoorShortcut') && !state.getFlag('serverOverrideComplete'),
         next: 'ending_a_climax',
       },
-      {
-        text: 'Ask Seed about the hidden Easter Eggs (bacon’s tip)',
-        condition: (state) => !state.getFlag('eggHuntDeleted'),
-        isBlocked: (state) => Boolean(state.getFlag('eggHuntBlocked')),
-        onBlockedClick: handleBlockedEggClick,
-        next: 'egg_hunt_seed',
-      },
+      makeEggHuntChoice('Ask Seed about the hidden Easter Eggs (bacon’s tip)', 'egg_hunt_seed'),
       {
         text: 'Step back',
         next: null,
@@ -1065,7 +1057,7 @@ export const DIALOGUES = {
     portrait: '🕊️',
     text: 'Cocoa, a blanket, AND my encrypted logbook showing Henry sidelined helpful community pillars like Timeless to frame me?! That settles it—I’m standing with Kiichan and the community!',
     removeItem: 'peace_offering_package',
-    setFlags: { seedAllied: true, seedRedeemed: true },
+    setFlags: { seedAllied: true },
   },
 
   seed_allied_chat: {
@@ -1076,13 +1068,7 @@ export const DIALOGUES = {
         ? 'My mod armor is synced with your override! Go confront Henry at the Command Console right now!'
         : 'I won’t stop you from reaching Henry’s Command Console—just be careful if he reaches for the Emergency Reset switch!',
     choices: [
-      {
-        text: 'Ask about the hidden Easter Eggs (bacon’s tip)',
-        condition: (state) => !state.getFlag('eggHuntDeleted'),
-        isBlocked: (state) => Boolean(state.getFlag('eggHuntBlocked')),
-        onBlockedClick: handleBlockedEggClick,
-        next: 'egg_hunt_seed',
-      },
+      makeEggHuntChoice('Ask about the hidden Easter Eggs (bacon’s tip)', 'egg_hunt_seed'),
       {
         text: 'Got it, heading to Henry’s console',
         next: null,
@@ -1095,13 +1081,7 @@ export const DIALOGUES = {
     portrait: '🥚',
     text: 'Ah yes, you have done well reaching this far. If you managed to message me, it means you have fallen victim to the classic blunder of misinformation. You must retrace your steps and inquire upon the original source of information (i.e. ask Henry for hints.) Good luck on your ventures.',
     choices: [
-      {
-        text: 'DM Henry for egg hints',
-        condition: (state) => !state.getFlag('eggHuntDeleted'),
-        isBlocked: (state) => Boolean(state.getFlag('eggHuntBlocked')),
-        onBlockedClick: handleBlockedEggClick,
-        next: 'egg_hunt_henry',
-      },
+      makeEggHuntChoice('DM Henry for egg hints', 'egg_hunt_henry'),
       {
         text: 'Wait... stop looping me!',
         condition: (state) => Boolean(state.getFlag('eggHuntAskedHenry')),
@@ -1116,13 +1096,7 @@ export const DIALOGUES = {
     setFlags: { eggHuntAskedHenry: true },
     text: 'Ah yes, you have done well reaching this far. If you managed to message me, it means you have fallen victim to the classic blunder of misinformation. You must retrace your steps and inquire upon the original source of information. (i.e ask bacon for hints.) Good luck on your ventures.',
     choices: [
-      {
-        text: 'Ask bacon for egg hints',
-        condition: (state) => !state.getFlag('eggHuntDeleted'),
-        isBlocked: (state) => Boolean(state.getFlag('eggHuntBlocked')),
-        onBlockedClick: handleBlockedEggClick,
-        next: 'egg_hunt_bacon',
-      },
+      makeEggHuntChoice('Ask bacon for egg hints', 'egg_hunt_bacon'),
       {
         text: 'Wait... stop looping me!',
         next: null,
@@ -1150,18 +1124,18 @@ export const DIALOGUES = {
     },
     text: 'Fun fact if you DM Seed he will give you hints of locations of eggs we have hidden all over the server 😅',
     choices: [
-      {
-        text: 'DM Seed for egg hints',
-        condition: (state) => !state.getFlag('eggHuntDeleted'),
-        isBlocked: (state) => Boolean(state.getFlag('eggHuntBlocked')),
-        onBlockedClick: handleBlockedEggClick,
-        next: 'egg_hunt_seed',
-      },
+      makeEggHuntChoice('DM Seed for egg hints', 'egg_hunt_seed'),
       {
         text: 'Accept my fate (there are no eggs)',
         next: null,
       },
     ],
+  },
+
+  henry_needs_seed_ally: {
+    speaker: 'FAAC',
+    portrait: '🧚',
+    text: 'Wait! Your Server Override is ready, but if you rush Henry right now without Seed on your side, he’ll panic and hit the Emergency Reset! Talk to Seed first (and soften his armor with a Cozy Coaxing Kit or Peace Offering Package)!',
   },
 
   henry_run1_deflection: {
@@ -1259,12 +1233,6 @@ export const DIALOGUES = {
   },
 
   /* ---------------- #the-backrooms ---------------- */
-  backrooms_logs_read: {
-    speaker: 'Floating Chat Logs',
-    portrait: '💬',
-    text: '[02:14 AM] Kiichan: "Wait are we really doing an advent calendar?" | [02:15 AM] Orlando: "Always." | [02:16 AM] aneno: "drop the gustavo emote" | [02:17 AM] bossman: "minecraft server is up!" | [07/11/2021 19:59] Deleted User: "faac is forever best girl" | [15:17] Kiwi Akeywa: "do u wanna hear me bark" | [09:49] Kiwi Akeywa: "SORRY IM AMERICAN" | [11:56 AM] [BOK] Henchii: "The floor is the floor man / But if youre asking about sleeping on hardwood, then sometimes sure / I like it when its cold" | [24/10/2022 14:58] Henwy Twan: "So Seed wanted me to become Gustavo and I told him I would only do it if he got 10 more people"',
-  },
-
   backrooms_dev_read: {
     speaker: 'README_DEV_SECRET.txt',
     portrait: '💻',

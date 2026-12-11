@@ -1,9 +1,29 @@
+/**
+ * ============================================================================
+ * AssetLockerMinigame.js — File Extension Sorting Time-Attack
+ * ============================================================================
+ *
+ * WHAT THIS FILE DOES:
+ *   Challenges the player to sort randomized stream assets into three folders
+ *   (`Overlays`, `Emotes`, `Lore Logs`) before the countdown hits 0. Three
+ *   files have corrupted meta-tags, forcing players to inspect file extensions!
+ *
+ * HOW IT CONNECTS:
+ *   Registered in `ModalsManager.js` under ID `'asset_locker'`. Calls
+ *   `onComplete()` when run as a station task or Backrooms Arcade practice.
+ *
+ * KEY CODING CONCEPTS DEMONSTRATED HERE:
+ *   1. Shallow Object Cloning (`{ ...f }`) — modifying `.tag` on a copy so
+ *      the master `FILE_POOL` catalog is never corrupted for future rounds.
+ *   2. HTML `data-*` Attributes (`btn.dataset.folder`) — tagging buttons with
+ *      structured metadata instead of parsing button text.
+ *   3. `setInterval` + Cleanup Closure — returning a function that cancels the
+ *      timer if the player closes the modal early.
+ * ============================================================================
+ */
+
 import { shuffle } from '../engine/RunRandomizer.js';
 
-/**
- * Asset Locker Sorting: randomized time-attack categorizing of holiday files
- * into Overlays, Emotes, or Lore Logs.
- */
 const FILE_POOL = [
   { name: 'snowfall_frame_v4.png', tag: '[OVERLAY]', target: 'Overlays' },
   { name: 'festive_border_gold.svg', tag: '[OVERLAY]', target: 'Overlays' },
@@ -37,6 +57,7 @@ export function renderAssetLockerMinigame(
   const dealCount = Math.min(11, 7 + loop);
 
   const buildBatch = () => {
+    // Clone each picked file (`{ ...f }`) so corrupting `.tag` never mutates `FILE_POOL`.
     const batch = shuffle(FILE_POOL)
       .slice(0, dealCount)
       .map((f) => ({ ...f }));
@@ -87,6 +108,11 @@ export function renderAssetLockerMinigame(
   const fileEl = container.querySelector('#al-filename');
   const statusEl = container.querySelector('#al-status');
 
+  const updateTimerText = () => {
+    timerEl.textContent = `Time: ${timeLeft}s`;
+    timerEl.style.color = timeLeft <= 10 ? '#fda4af' : '';
+  };
+
   const showCurrent = () => {
     const f = files[idx];
     progEl.textContent = `File ${idx + 1} of ${files.length}`;
@@ -101,7 +127,10 @@ export function renderAssetLockerMinigame(
         audio.playPickup();
         idx += 1;
         if (idx >= files.length) {
-          if (timerId !== null) window.clearInterval(timerId);
+          if (timerId !== null) {
+            window.clearInterval(timerId);
+            timerId = null;
+          }
           audio.playSuccess();
           if (onComplete) {
             onComplete();
@@ -109,6 +138,7 @@ export function renderAssetLockerMinigame(
             state.setFlag('assetLockerSorted', true);
             state.addItem('mod_badge');
             state.addItem('glitch_dust');
+            state.learnRecipe('recipe_fake_admin');
             state.addStardust(20);
             toast('Asset Locker restored! +Mod Badge Fragment, +Glitch Dust, +20 Stardust');
             refreshScene();
@@ -122,8 +152,9 @@ export function renderAssetLockerMinigame(
       } else {
         audio.playLegLost();
         timeLeft = Math.max(1, timeLeft - 2);
-        timerEl.textContent = `Time: ${timeLeft}s`;
-        statusEl.textContent = 'Wrong folder (-2s)! Check the extension (.png/.webp/.txt/.md).';
+        updateTimerText();
+        statusEl.textContent =
+          'Wrong folder (-2s)! Check the extension (.png/.svg/.webp/.gif/.txt/.md).';
         statusEl.style.color = '#fda4af';
       }
     });
@@ -131,7 +162,6 @@ export function renderAssetLockerMinigame(
 
   timerId = window.setInterval(() => {
     timeLeft -= 1;
-    timerEl.textContent = `Time: ${timeLeft}s`;
     if (timeLeft <= 0) {
       timeLeft = BASE_TIME;
       idx = 0;
@@ -141,11 +171,15 @@ export function renderAssetLockerMinigame(
       statusEl.style.color = '#fda4af';
       showCurrent();
     }
+    updateTimerText();
   }, 1000);
 
   showCurrent();
 
   return () => {
-    if (timerId !== null) window.clearInterval(timerId);
+    if (timerId !== null) {
+      window.clearInterval(timerId);
+      timerId = null;
+    }
   };
 }

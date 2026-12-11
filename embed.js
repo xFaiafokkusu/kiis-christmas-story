@@ -1,5 +1,13 @@
 /**
- * Lightweight embed helper for the host Advent Calendar website.
+ * ============================================================================
+ * embed.js — Lightweight Host-Website Iframe Embed Helper
+ * ============================================================================
+ *
+ * WHAT THIS FILE DOES:
+ *   Lets another website (like the Advent Calendar site) embed this game with
+ *   two lines of HTML. It finds a target `<div id="kiis-christmas-game">`,
+ *   mounts a responsive 16:9 `<iframe>` pointing to `index.html`, and forwards
+ *   `postMessage` milestone events (`ready`, `ending`, `complete`) to the host page!
  *
  * Usage on the host page:
  *   <div id="kiis-christmas-game"></div>
@@ -8,6 +16,16 @@
  * Optional <script> attributes:
  *   data-target="#custom-container-id"   Mount target selector (default: #kiis-christmas-game)
  *   data-src="https://.../index.html"    Explicit game URL (inferred automatically from script src)
+ *
+ * KEY CODING CONCEPTS DEMONSTRATED HERE:
+ *   1. IIFE `(function () { ... })()` — wrapping code in an immediately invoked
+ *      function so local variables don't leak onto the host page's `window`.
+ *   2. URL Resolution (`new URL('index.html', currentScript.src)`) — computing
+ *      the game's URL relative to wherever `embed.js` was hosted.
+ *   3. Cross-Frame Security (`event.origin !== expectedOrigin`) — always verify
+ *      the sender's origin before trusting `postMessage` data!
+ *   4. `CustomEvent` — translating iframe messages into standard DOM events.
+ * ============================================================================
  */
 (function () {
   const currentScript =
@@ -62,7 +80,16 @@
     container.innerHTML = '';
     container.appendChild(iframe);
 
+    // Map incoming `postMessage` event names to host-page CustomEvent names.
+    const eventMap = {
+      'kiis-game:ready': 'kiis-game-ready',
+      'kiis-game:ending': 'kiis-game-ending',
+      'kiis-game:backrooms-credits': 'kiis-game-backrooms-credits',
+      'kiis-game:complete': 'kiis-game-complete',
+    };
+
     window.addEventListener('message', (event) => {
+      // Security check: ignore messages from unrelated origins/tabs.
       if (
         expectedOrigin &&
         expectedOrigin !== 'null' &&
@@ -73,30 +100,16 @@
       const data = event.data;
       if (!data || data.source !== 'kiis-christmas-story') return;
 
-      if (data.event === 'kiis-game:ready') {
-        const readyEvent = new CustomEvent('kiis-game-ready', { detail: data });
-        container.dispatchEvent(readyEvent);
-        window.dispatchEvent(readyEvent);
-      } else if (data.event === 'kiis-game:ending') {
-        const endingEvent = new CustomEvent('kiis-game-ending', { detail: data });
-        container.dispatchEvent(endingEvent);
-        window.dispatchEvent(endingEvent);
-      } else if (data.event === 'kiis-game:backrooms-credits') {
-        const creditsEvent = new CustomEvent('kiis-game-backrooms-credits', {
-          detail: data,
-        });
-        container.dispatchEvent(creditsEvent);
-        window.dispatchEvent(creditsEvent);
-      } else if (data.event === 'kiis-game:complete') {
-        const completeEvent = new CustomEvent('kiis-game-complete', {
-          detail: data,
-        });
-        container.dispatchEvent(completeEvent);
-        window.dispatchEvent(completeEvent);
+      const customName = eventMap[data.event];
+      if (customName) {
+        const customEvent = new CustomEvent(customName, { detail: data });
+        container.dispatchEvent(customEvent);
+        window.dispatchEvent(customEvent);
       }
     });
   }
 
+  // Wait until the DOM exists before looking up `targetSelector`.
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', mount);
   } else {

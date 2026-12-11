@@ -1,6 +1,26 @@
 /**
- * Stream Key Decryption: match Kiichan's randomized 3-band voice frequency curve before timeout.
+ * ============================================================================
+ * StreamKeyMinigame.js — 3-Band Voice Waveform Tuner
+ * ============================================================================
+ *
+ * WHAT THIS FILE DOES:
+ *   Draws two composite sound waves on an HTML5 `<canvas>`: Kiichan's gold
+ *   dashed target curve and the player's cyan curve. Sliding Low, Mid, and
+ *   High frequencies within `±TOLERANCE` locks each band before timeout.
+ *
+ * HOW IT CONNECTS:
+ *   Registered in `ModalsManager.js` under `'stream_key'`.
+ *
+ * KEY CODING CONCEPTS DEMONSTRATED HERE:
+ *   1. Composite Sine/Cosine Waves — adding three waves of different
+ *      frequencies & amplitudes (`plotWave`) to produce an audio-like curve.
+ *   2. `Math.abs(a - b) <= TOLERANCE` — checking how close two numbers are
+ *      regardless of whether the player is slightly too high or too low.
+ *   3. Caching DOM Elements — storing references to the 3 sliders/badges once
+ *      instead of querying `container.querySelector` on every slider drag.
+ * ============================================================================
  */
+
 export function renderStreamKeyMinigame(
   container,
   { state, audio, toast, closeModal, refreshScene, onComplete, isMobile = false }
@@ -44,12 +64,23 @@ export function renderStreamKeyMinigame(
   const statusEl = container.querySelector('#sk-status');
   const lockBtn = container.querySelector('#sk-lock');
 
+  // Cache each band's DOM controls once at startup.
+  const bands = [0, 1, 2].map((idx) => ({
+    slider: container.querySelector(`#sk-s${idx}`),
+    label: container.querySelector(`#sk-v${idx}`),
+    badge: container.querySelector(`#sk-b${idx}`),
+  }));
+
   const isBandLocked = (idx) => Math.abs(values[idx] - target[idx]) <= TOLERANCE;
   const isAligned = () => [0, 1, 2].every((idx) => isBandLocked(idx));
 
+  const updateTimerText = () => {
+    timerEl.textContent = `Time: ${timeLeft}s`;
+    timerEl.style.color = timeLeft <= 10 ? '#fda4af' : '';
+  };
+
   const updateBadges = () => {
-    [0, 1, 2].forEach((idx) => {
-      const badge = container.querySelector(`#sk-b${idx}`);
+    bands.forEach(({ badge }, idx) => {
       const diff = Math.abs(values[idx] - target[idx]);
       if (diff <= TOLERANCE) {
         badge.textContent = 'LOCKED';
@@ -64,49 +95,33 @@ export function renderStreamKeyMinigame(
     });
   };
 
-  const drawWaves = () => {
+  const plotWave = (bandValues, strokeStyle, lineWidth, dash) => {
     const w = canvas.width;
     const h = canvas.height;
-    ctx.clearRect(0, 0, w, h);
-
-    // Target wave (gold dashed)
-    ctx.strokeStyle = 'rgba(244, 201, 93, 0.78)';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([6, 4]);
+    ctx.setLineDash(dash);
+    ctx.strokeStyle = strokeStyle;
+    ctx.lineWidth = lineWidth;
     ctx.beginPath();
     for (let x = 0; x <= w; x += 6) {
       const t = x / w;
       const y =
         h / 2 +
-        Math.sin(t * target[0] * 0.28) * 26 +
-        Math.sin(t * target[1] * 0.42) * 18 +
-        Math.cos(t * target[2] * 0.55) * 14;
-      if (x === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-
-    // Player wave (cyan solid)
-    ctx.setLineDash([]);
-    ctx.strokeStyle = '#22d3ee';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    for (let x = 0; x <= w; x += 6) {
-      const t = x / w;
-      const y =
-        h / 2 +
-        Math.sin(t * values[0] * 0.28) * 26 +
-        Math.sin(t * values[1] * 0.42) * 18 +
-        Math.cos(t * values[2] * 0.55) * 14;
+        Math.sin(t * bandValues[0] * 0.28) * 26 +
+        Math.sin(t * bandValues[1] * 0.42) * 18 +
+        Math.cos(t * bandValues[2] * 0.55) * 14;
       if (x === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
     ctx.stroke();
   };
 
-  [0, 1, 2].forEach((idx) => {
-    const slider = container.querySelector(`#sk-s${idx}`);
-    const label = container.querySelector(`#sk-v${idx}`);
+  const drawWaves = () => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    plotWave(target, 'rgba(244, 201, 93, 0.78)', 2, [6, 4]);
+    plotWave(values, '#22d3ee', 2.5, []);
+  };
+
+  bands.forEach(({ slider, label }, idx) => {
     slider.addEventListener('input', () => {
       values[idx] = Number(slider.value);
       label.textContent = String(values[idx]);
@@ -129,6 +144,10 @@ export function renderStreamKeyMinigame(
       statusEl.style.color = '#fda4af';
       return;
     }
+    if (timerId !== null) {
+      window.clearInterval(timerId);
+      timerId = null;
+    }
     audio.playSuccess();
     if (onComplete) {
       onComplete();
@@ -145,27 +164,33 @@ export function renderStreamKeyMinigame(
 
   timerId = window.setInterval(() => {
     timeLeft -= 1;
-    timerEl.textContent = `Time: ${timeLeft}s`;
     if (timeLeft <= 0) {
       timeLeft = BASE_TIME;
       const scrambleIdx = Math.floor(Math.random() * 3);
-      values[scrambleIdx] = 15 + Math.floor(Math.random() * 80);
-      const sEl = container.querySelector(`#sk-s${scrambleIdx}`);
-      const vEl = container.querySelector(`#sk-v${scrambleIdx}`);
-      if (sEl) sEl.value = String(values[scrambleIdx]);
-      if (vEl) vEl.textContent = String(values[scrambleIdx]);
+      // Guarantee the scrambled band lands outside the lock zone.
+      let scrambled = 15 + Math.floor(Math.random() * 80);
+      if (Math.abs(scrambled - target[scrambleIdx]) <= TOLERANCE) {
+        scrambled = target[scrambleIdx] > 55 ? 20 : 90;
+      }
+      values[scrambleIdx] = scrambled;
+      bands[scrambleIdx].slider.value = String(scrambled);
+      bands[scrambleIdx].label.textContent = String(scrambled);
       drawWaves();
       updateBadges();
       audio.playLegLost();
       statusEl.textContent = 'Server timeout! Band scrambled—re-tune and try again.';
       statusEl.style.color = '#fda4af';
     }
+    updateTimerText();
   }, 1000);
 
   drawWaves();
   updateBadges();
 
   return () => {
-    if (timerId !== null) window.clearInterval(timerId);
+    if (timerId !== null) {
+      window.clearInterval(timerId);
+      timerId = null;
+    }
   };
 }

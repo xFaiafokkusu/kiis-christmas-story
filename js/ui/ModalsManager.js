@@ -1,6 +1,32 @@
+/**
+ * ============================================================================
+ * ModalsManager.js — Central Modal Controller, Registry & Sandbox Proxy
+ * ============================================================================
+ *
+ * WHAT THIS FILE DOES:
+ *   Controls every modal popup in the game: Crafting Bench, KiichuBot console,
+ *   Image Viewer, Community Shops, all 22 Minigames, Backrooms Arcade/Logs,
+ *   Security Keypads, Permadeath Ban screen, and Endings A/B/C/Backrooms.
+ *
+ * HOW IT CONNECTS:
+ *   Created in `js/main.js` and invoked by `DialogueManager`, `SceneManager`,
+ *   and `KiichuBot`.
+ *
+ * KEY CODING CONCEPTS DEMONSTRATED HERE:
+ *   1. Unified Registry (`MINIGAME_REGISTRY`) — one lookup object maps every
+ *      minigame ID to its title, description, and render function (zero drift!).
+ *   2. Adapter / Sandbox Proxy (`createPracticeState`) — wraps `GameState` with
+ *      JS getters + harmless no-op mutators so all 22 minigames run safely
+ *      inside the Backrooms Arcade without losing Legs or altering saves!
+ *   3. Lifecycle Cleanup (`cleanupFn`) — every modal can return a teardown
+ *      function that cancels timers/listeners as soon as the modal closes.
+ *   4. Focus Restoration — saving `document.activeElement` before opening a
+ *      modal and restoring focus when it closes (good accessibility!).
+ * ============================================================================
+ */
+
 import { CRAFTING_RECIPES, ITEMS, SHOPS } from '../data/items.js';
 import { isMobileDevice } from '../engine/DeviceDetect.js';
-import { TASK_MINIGAME_META } from '../engine/RunRandomizer.js';
 import { renderAssetLockerMinigame } from '../minigames/AssetLockerMinigame.js';
 import { renderBotOverrideMinigame } from '../minigames/BotOverrideMinigame.js';
 import { renderKeypadModal, renderServerOverride } from '../minigames/OverrideMinigame.js';
@@ -30,6 +56,8 @@ import {
 import { renderTetrioSprint, renderVoiceTrivia } from '../minigames/VoiceLoungeMinigames.js';
 import { renderKiichuBot } from './KiichuBot.js';
 
+const GITHUB_REPO_URL = 'https://github.com/xFaiafokkusu/kiis-christmas-story';
+
 const SPECIAL_THANKS = [
   {
     name: 'Kiichan',
@@ -49,45 +77,162 @@ const SPECIAL_THANKS = [
   },
 ];
 
-const ARCADE_CATALOG = [
+// Single unified registry for all 22 minigames (drives both the Arcade catalog & modal launcher).
+const MINIGAME_GROUPS = [
   {
     section: 'Featured & Story Minigames (6)',
     items: [
-      { id: 'tetrio', title: 'TETR.IO Sprint Cabinet', desc: '15-line sprint, 90s limit, rising garbage' },
-      { id: 'voice_trivia', title: 'Voice Lounge Trivia — DJ bossman', desc: '6 timed community & LoL questions' },
-      { id: 'stream_key', title: 'Stream Key Decryption', desc: '3-band voice waveform tuner' },
-      { id: 'asset_locker', title: 'Asset Locker Sorting', desc: 'Rapid holiday file sorting' },
-      { id: 'bot_override', title: 'Discord Bot Override', desc: '4×4 conduit routing puzzle' },
-      { id: 'server_override', title: 'Multi-Tiered Server Override Console', desc: '3-phase finale console (token: FAAC-1997-ORIG)' },
+      { id: 'tetrio', title: 'TETR.IO Sprint Cabinet', desc: '15-line sprint (10 mobile), rising garbage', render: renderTetrioSprint },
+      { id: 'voice_trivia', title: 'Voice Lounge Trivia — DJ bossman', desc: '6 timed community & LoL questions', render: renderVoiceTrivia },
+      { id: 'stream_key', title: 'Stream Key Decryption', desc: '3-band voice waveform tuner', render: renderStreamKeyMinigame },
+      { id: 'asset_locker', title: 'Asset Locker Sorting', desc: 'Rapid holiday file sorting', render: renderAssetLockerMinigame },
+      { id: 'bot_override', title: 'Discord Bot Override', desc: '4×4 conduit routing puzzle', render: renderBotOverrideMinigame },
+      { id: 'server_override', title: 'Multi-Tiered Server Override Console', desc: '3-phase finale console (token: FAAC-1997-ORIG)', render: renderServerOverride },
     ],
   },
   {
     section: 'Server Task Minigames (16)',
     items: [
-      { id: 'wire_patch', title: 'Fix Server Wiring', desc: 'Match all 4 color-coded server cables' },
-      { id: 'card_swipe', title: 'Mod ID Card Swipe', desc: 'Swipe card at just the right speed' },
-      { id: 'simon_memory', title: 'Server Reactor Sequence', desc: 'Repeat the flashing reactor pattern' },
-      { id: 'calibrate_distributor', title: 'Sync Holiday Bitrate', desc: 'Lock 3 spinning distributor dials' },
-      { id: 'clear_spam', title: 'Purge Spam Bots', desc: 'Click all 10 red spam bots without bonking friends' },
-      { id: 'fuel_cocoa', title: 'Brew Holiday Cocoa', desc: 'Hold to pour cocoa precisely into the target band' },
-      { id: 'upload_overlays', title: 'Upload Holiday Pack', desc: 'Stabilize packet bursts while uploading' },
-      { id: 'clean_vent', title: 'Defrost Emote Vent', desc: 'Clear frost & stuck emotes from the cooling vent' },
-      { id: 'number_pad', title: 'Unlock Server Manifold', desc: 'Tap numbers 1–10 in ascending order' },
-      { id: 'prime_lights', title: 'Light Holiday Tree', desc: 'Power all 6 bulbs across the tree circuit' },
-      { id: 'match_emotes', title: 'Match Community Emotes', desc: 'Flip cards to pair all community emotes' },
-      { id: 'stabilize_camera', title: 'Center VTuber Tracker', desc: 'Lock onto the drifting crosshair 3 times' },
-      { id: 'tune_radio', title: 'Tune North Pole Radio', desc: 'Dial frequency and fine-tune to crystal clear' },
-      { id: 'wrap_presents', title: 'Wrap Community Gifts', desc: 'Step through paper, tape, bow & gift tag in order' },
-      { id: 'whack_gremlins', title: 'Bonk Chat Gremlins', desc: 'Whack 8 popping chat gremlins before they vanish' },
-      { id: 'balance_thermostat', title: 'Defrost Server Thermostat', desc: 'Balance heater & chiller toggles to hit 24°C' },
+      { id: 'wire_patch', title: 'Fix Server Wiring', desc: 'Match all 4 color-coded server cables', render: renderWirePatch },
+      { id: 'card_swipe', title: 'Mod ID Card Swipe', desc: 'Swipe card at just the right speed', render: renderCardSwipe },
+      { id: 'simon_memory', title: 'Server Reactor Sequence', desc: 'Repeat the flashing reactor pattern', render: renderSimonMemory },
+      { id: 'calibrate_distributor', title: 'Sync Holiday Bitrate', desc: 'Lock 3 moving distributor gauges', render: renderCalibrateDistributor },
+      { id: 'clear_spam', title: 'Purge Spam Bots', desc: 'Click all 10 red spam bots without bonking friends', render: renderClearSpam },
+      { id: 'fuel_cocoa', title: 'Brew Holiday Cocoa', desc: 'Hold to pour cocoa precisely into the target band', render: renderFuelCocoa },
+      { id: 'upload_overlays', title: 'Upload Holiday Pack', desc: 'Stabilize packet bursts while uploading', render: renderUploadOverlays },
+      { id: 'clean_vent', title: 'Defrost Emote Vent', desc: 'Clear frost & stuck notes from the cooling vent', render: renderCleanVent },
+      { id: 'number_pad', title: 'Unlock Server Manifold', desc: 'Tap numbers 1–10 in ascending order', render: renderNumberPad },
+      { id: 'prime_lights', title: 'Light Holiday Tree', desc: 'Power all 7 bulbs across the tree circuit', render: renderPrimeLights },
+      { id: 'match_emotes', title: 'Match Community Emotes', desc: 'Flip cards to pair all community emotes', render: renderMatchEmotes },
+      { id: 'stabilize_camera', title: 'Center VTuber Tracker', desc: 'Lock onto the drifting crosshair 3 times', render: renderStabilizeCamera },
+      { id: 'tune_radio', title: 'Tune North Pole Radio', desc: 'Dial frequency and fine-tune to crystal clear', render: renderTuneRadio },
+      { id: 'wrap_presents', title: 'Wrap Community Gifts', desc: 'Step through Box, Wrap, Ribbon & Tag in order', render: renderWrapPresents },
+      { id: 'whack_gremlins', title: 'Bonk Chat Gremlins', desc: 'Whack 8 popping chat gremlins before they vanish', render: renderWhackGremlins },
+      { id: 'balance_thermostat', title: 'Defrost Server Thermostat', desc: 'Balance warmer & cooler toggles to hit target °C', render: renderBalanceThermostat },
     ],
   },
 ];
 
-/**
- * Coordinates all modal overlays: Crafting Bench, KiichuBot, Community Shops,
- * Minigames, Code Keypads, Permadeath Bans, and Timeline Endings.
- */
+const MINIGAME_BY_ID = new Map(
+  MINIGAME_GROUPS.flatMap((group) => group.items.map((item) => [item.id, item]))
+);
+
+const BACKROOMS_CHAT_SHOTS = [
+  {
+    title: 'Kiwi Akeywa — 15:17',
+    src: './assets/images/chat-log-kiwi-bark.png',
+    caption: 'do u wanna hear me bark',
+    alt: 'Kiwi Akeywa Discord message: do u wanna hear me bark',
+  },
+  {
+    title: 'Kiwi Akeywa — 09:49',
+    src: './assets/images/chat-log-kiwi-american.png',
+    caption: 'SORRY IM AMERICAN',
+    alt: 'Kiwi Akeywa Discord message: SORRY IM AMERICAN',
+  },
+  {
+    title: '[BOK] Henchii — 11:56 AM',
+    src: './assets/images/chat-log-henchii-floor.png',
+    caption: 'The floor is the floor man / But if youre asking about sleeping on hardwood, then sometimes sure / I like it when its cold',
+    alt: '[BOK] Henchii Discord message about sleeping on cold hardwood floor',
+  },
+  {
+    title: 'Henwy Twan 🍣 — 24/10/2022 14:58',
+    src: './assets/images/chat-log-henwy-gustavo.png',
+    caption: 'So Seed wanted me to become Gustavo and I told him I would only do it if he got 10 more people',
+    alt: 'Henwy Twan Discord message about Seed wanting him to become Gustavo',
+  },
+  {
+    title: '[KLF/SEKS] Masha Kujou (Xav)',
+    src: './assets/images/chat-log-xav-phase.png',
+    caption: '@Kiwi Akeywa initiate "Fuck" phase rn / become The Fuck again',
+    alt: '[KLF/SEKS] Masha Kujou (Xav) Discord message to @Kiwi Akeywa',
+  },
+  {
+    title: 'The Fuck 👑 — Welcome @Firefox',
+    src: './assets/images/chat-log-welcome-firefox.png',
+    caption: "Hello @Firefox, Welcome to Kiichan's Fox Den! Feel free to keep up with Kiichan's latest updates and hang out with the community!",
+    alt: 'Welcome banner from The Fuck greeting @Firefox to Kiichan Fox Den',
+  },
+  {
+    title: 'Tier List — Wholesome: faia',
+    src: './assets/images/chat-log-wholesome-faia.png',
+    caption: 'Wholesome tier: faia',
+    alt: 'Community tier list placing faia in the Wholesome tier',
+  },
+  {
+    title: '🍣 SUSHI (HEAD MODS) — FAAC, Henry, Seed',
+    src: './assets/images/chat-log-head-mods.png',
+    caption: 'love you guys ❤️',
+    displayCaption: 'love you guys ❤️',
+    alt: 'SUSHI (HEAD MODS) list showing FAAC, Henry, and Seed',
+  },
+];
+
+const ENDING_INFO = {
+  ending_a: {
+    title: 'Ending A: The Mod Enforcer Scapegoat',
+    desc: 'Seed took the blame and Henry aired a cold corporate broadcast. However, you recovered Seed’s encrypted logbook containing the Lobby Trapdoor code (LOBBY-TILE-07) and Henry’s office pass (FROST-ADMIN-1234)!',
+    nextHint: 'Begin Loop 2 to unlock the Lobby Trapdoor shortcut!',
+  },
+  ending_b: {
+    title: "Ending B: The Manager's Secret Agenda",
+    desc: 'You exposed Henry’s corporate conspiracy, triggering an Emergency Server Hard Reset! Before the world wiped, Firefox extracted the Master Override USB Key and revealed FAAC’s legacy terminal in #mod-sanctuary.',
+    nextHint: 'Begin Loop 3 armed with the Master Override USB Key to reach the True Ending!',
+  },
+  ending_c: {
+    title: 'Ending C: The Ultimate Holiday Miracle (True Ending!)',
+    desc: 'With Seed redeemed, FAAC’s legacy override firing, BQ & sir Grass radiating Fox God energy, and Firefox shattering the frame, Kiichan’s legendary Christmas stream goes live with the whole community!',
+    nextHint: 'Achieve 100% completion (check !profile in #kiichu-bot) to unlock The Backrooms endgame & True Credits Finale behind FAAC’s terminal!',
+  },
+};
+
+// Data-driven reward table for the 5 randomized terminal stations.
+const STATION_REWARDS = {
+  stream_key_console: {
+    flag: 'streamKeyDecrypted',
+    items: ['memory_crystal'],
+    stardust: 20,
+    card: 'card_kiichan_eve',
+    msg: 'Terminal 01 cleared! +Memory Crystal & +20 Stardust',
+  },
+  asset_locker_terminal: {
+    flag: 'assetLockerSorted',
+    items: ['mod_badge', 'glitch_dust'],
+    stardust: 20,
+    recipe: 'recipe_fake_admin',
+    msg: 'Locker terminal cleared! +Mod Badge Fragment, +Glitch Dust, +20 Stardust',
+  },
+  mod_bot_firewall: {
+    flag: 'botOverrideCleared',
+    items: ['mod_badge', 'glitch_dust'],
+    stardust: 15,
+    recipe: 'recipe_fake_admin',
+    msg: 'Security node cleared! +Mod Badge Fragment, +Glitch Dust, +15 Stardust',
+  },
+  archive_task_panel: {
+    flag: 'archiveTaskDone',
+    stardust: 15,
+    foxTrust: 5,
+    msg: 'Archive task complete! +15 Stardust & +5 Fox Trust',
+  },
+  sanctuary_task_panel: {
+    flag: 'sanctuaryTaskDone',
+    stardust: 20,
+    foxTrust: 5,
+    msg: 'Sanctuary audit complete! +20 Stardust & +5 Fox Trust',
+  },
+};
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
 export class ModalsManager {
   constructor({ state, audio, dialogue, elements, loadScene, refreshScene, toast }) {
     this.state = state;
@@ -100,19 +245,25 @@ export class ModalsManager {
     this.cleanupFn = null;
     this.locked = false;
     this.arcadeTested = new Set();
+    this.cheatTimers = new Map();
+    this._previousFocus = null;
 
     this.el.closeBtn.addEventListener('click', () => this.close());
     this.el.backdrop.addEventListener('click', (e) => {
+      // Only dismiss when clicking the dimmed backdrop itself, not inside `#modal-window`.
       if (e.target === this.el.backdrop) this.close();
     });
   }
 
   open(title, renderFn, { locked = false } = {}) {
+    if (this.el.backdrop.classList.contains('hidden')) {
+      this._previousFocus = document.activeElement;
+    }
     this.runCleanup();
     this.locked = Boolean(locked);
     this.el.closeBtn.classList.toggle('hidden', this.locked);
     this.el.title.textContent = title;
-    this.el.body.innerHTML = '';
+    this.el.body.replaceChildren();
     this.el.backdrop.classList.remove('hidden');
     const maybeCleanup = renderFn(this.el.body);
     if (typeof maybeCleanup === 'function') {
@@ -122,11 +273,18 @@ export class ModalsManager {
 
   close(force = false) {
     if (this.locked && !force) return;
+    if (force) {
+      this.clearCheatTimers();
+    }
     this.locked = false;
     this.el.closeBtn.classList.remove('hidden');
     this.runCleanup();
     this.el.backdrop.classList.add('hidden');
-    this.el.body.innerHTML = '';
+    this.el.body.replaceChildren();
+    if (this._previousFocus && typeof this._previousFocus.focus === 'function' && this._previousFocus.isConnected) {
+      this._previousFocus.focus();
+    }
+    this._previousFocus = null;
   }
 
   runCleanup() {
@@ -134,6 +292,28 @@ export class ModalsManager {
       this.cleanupFn();
       this.cleanupFn = null;
     }
+  }
+
+  _setCheatTimer(key, ms, fn) {
+    if (this.cheatTimers.has(key)) {
+      window.clearTimeout(this.cheatTimers.get(key));
+    }
+    const id = window.setTimeout(() => {
+      this.cheatTimers.delete(key);
+      fn();
+    }, ms);
+    this.cheatTimers.set(key, id);
+  }
+
+  clearCheatTimers() {
+    for (const id of this.cheatTimers.values()) {
+      window.clearTimeout(id);
+    }
+    this.cheatTimers.clear();
+    const stage = this.el.gameStage || document.getElementById('game-stage');
+    const viewport = this.el.sceneViewport || document.getElementById('scene-viewport');
+    stage?.classList.remove('patriot-mode');
+    viewport?.classList.remove('upside-down-gag');
   }
 
   openCrafting() {
@@ -182,18 +362,21 @@ export class ModalsManager {
           </div>
         `;
 
-        body.querySelectorAll('.craft-btn').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const recipe = CRAFTING_RECIPES.find((r) => r.id === btn.dataset.id);
-            if (!recipe) return;
+        // Delegate clicks to `.recipe-list` (destroyed cleanly on each re-render / close).
+        body.querySelector('.recipe-list')?.addEventListener('click', (event) => {
+          const btn = event.target.closest('.craft-btn');
+          if (!btn || btn.disabled) return;
+          const recipe = CRAFTING_RECIPES.find((r) => r.id === btn.dataset.id);
+          if (!recipe) return;
+          this.state.batch(() => {
             for (const id of recipe.ingredients) {
               this.state.removeItem(id);
             }
             this.state.addItem(recipe.result);
-            this.audio.playCraft();
-            this.toast(`Crafted: ${ITEMS[recipe.result].name}`);
-            render();
           });
+          this.audio.playCraft();
+          this.toast(`Crafted: ${ITEMS[recipe.result].name}`);
+          render();
         });
       };
       render();
@@ -201,27 +384,33 @@ export class ModalsManager {
   }
 
   openKiichuBot() {
-    this.open('#kiichu-bot — KiichuGacha APP', (body) => {
+    // Return the cleanup function from `renderKiichuBot` so closing cancels pending scroll RAFs!
+    this.open('#kiichu-bot — KiichuGacha APP', (body) =>
       renderKiichuBot(body, {
         state: this.state,
         audio: this.audio,
         toast: this.toast,
         modals: this,
         triggerCheat: (cheatId) => this.triggerHumorousCheat(cheatId),
-      });
-    });
+      })
+    );
   }
 
   openImageModal({ title, src, caption = '', alt = '' }) {
+    const safeTitle = escapeHtml(title);
+    const safeSrc = escapeHtml(src);
+    const safeCaption = escapeHtml(caption);
+    const safeAlt = escapeHtml(alt || title);
+
     this.open(title, (body) => {
       body.innerHTML = `
         <div class="easter-egg-viewer">
-          ${caption ? `<p class="easter-egg-caption">${caption}</p>` : ''}
+          ${safeCaption ? `<p class="easter-egg-caption">${safeCaption}</p>` : ''}
           <div class="easter-egg-frame">
-            <img src="${src}" alt="${alt || title}" class="easter-egg-img" />
+            <img src="${safeSrc}" alt="${safeAlt}" class="easter-egg-img" />
           </div>
           <div class="easter-egg-actions">
-            <a href="${src}" target="_blank" rel="noopener noreferrer" class="btn-secondary easter-egg-link">Open Full Image ↗</a>
+            <a href="${safeSrc}" target="_blank" rel="noopener noreferrer" class="btn-secondary easter-egg-link">Open Full Image ↗</a>
           </div>
         </div>
       `;
@@ -233,44 +422,44 @@ export class ModalsManager {
     this.audio.playFirefoxGlitch();
     if (cheatId === 'infinite_dust') {
       this.toast('CHEAT ACTIVATED: +999,999 ✨ Stardust!');
-      window.setTimeout(() => {
+      this._setCheatTimer('infinite_dust', 950, () => {
         this.audio.playLegLost();
         this.dialogue.showFirefoxGlitch(
           'UPDATE: The In-Game Raccoon Tax Service audited your "+999,999 ✨" cheat and taxed 100.000% of it. Enjoy your original balance!'
         );
-      }, 950);
+      });
     } else if (cheatId === 'antonio_legs') {
       this.toast('CHEAT ACTIVATED: ANTonio 6/3 Legs Mode! 🐜');
-      window.setTimeout(() => {
+      this._setCheatTimer('antonio_legs', 950, () => {
         this.audio.playLegLost();
         this.dialogue.showFirefoxGlitch(
           'Seed’s Automod confiscated the 3 spare ant legs for failing the human verification check. Nice try though!'
         );
-      }, 950);
+      });
     } else if (cheatId === 'instant_100') {
       this.audio.playSuccess();
       this.toast('SPEEDRUN WORLD RECORD: 0.01s 100%!');
-      window.setTimeout(() => {
+      this._setCheatTimer('instant_100', 950, () => {
         this.dialogue.showFirefoxGlitch(
           'Wait—no, that’s just confetti CSS. Go clear 15 lines in TETR.IO like everyone else, champion.'
         );
-      }, 950);
+      });
     } else if (cheatId === 'patriot_mode') {
-      const stage = document.getElementById('game-stage');
+      const stage = this.el.gameStage || document.getElementById('game-stage');
       stage?.classList.add('patriot-mode');
       this.toast('SIRGRASS MODE: Verified Filipino Color Boost! 🇵🇭');
       this.dialogue.showFirefoxGlitch(
         '100% REAL FACT: Star clips = islands, dress star = sun, blue eye = top stripe, red hair = bottom stripe! ✅✅✅🦅🇵🇭'
       );
-      window.setTimeout(() => stage?.classList.remove('patriot-mode'), 5000);
+      this._setCheatTimer('patriot_mode', 5000, () => stage?.classList.remove('patriot-mode'));
     } else if (cheatId === 'upside_down') {
-      const viewport = document.getElementById('scene-viewport');
+      const viewport = this.el.sceneViewport || document.getElementById('scene-viewport');
       viewport?.classList.add('upside-down-gag');
       this.toast('CHEAT ACTIVATED: Australia Server Mirror! 🙃');
       this.dialogue.showFirefoxGlitch(
         'Whoa—Henry inverted the OBS camera scene! Fixing it in 4 seconds before Kiichan gets dizzy...'
       );
-      window.setTimeout(() => viewport?.classList.remove('upside-down-gag'), 4000);
+      this._setCheatTimer('upside_down', 4000, () => viewport?.classList.remove('upside-down-gag'));
     }
   }
 
@@ -338,35 +527,42 @@ export class ModalsManager {
           </div>
         `;
 
-        body.querySelectorAll('.shop-buy').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const offer = shop.offers.find((o) => o.id === btn.dataset.id);
-            if (!offer) return;
-            const price = getEffectiveCost(offer);
+        body.querySelector('.shop-list')?.addEventListener('click', (event) => {
+          const btn = event.target.closest('.shop-buy');
+          if (!btn || btn.disabled) return;
+          const offer = shop.offers.find((o) => o.id === btn.dataset.id);
+          if (!offer) return;
+          const price = getEffectiveCost(offer);
 
-            if (offer.costType === 'stardust' && !this.state.spendStardust(price)) return;
-            if (offer.costType === 'foxTrust' && !this.state.spendFoxTrust(price)) return;
-            if (offer.costType === 'item' && !this.state.removeItem(offer.costItem)) return;
+          if (offer.costType === 'stardust' && !this.state.spendStardust(price)) return;
+          if (offer.costType === 'foxTrust' && !this.state.spendFoxTrust(price)) return;
+          if (offer.costType === 'item' && !this.state.removeItem(offer.costItem)) return;
 
+          if (offer.hintText) {
+            let learnedFake = false;
+            let learnedDisguise = false;
+            this.state.batch(() => {
+              learnedFake = this.state.learnRecipe('recipe_fake_admin');
+              learnedDisguise = this.state.learnRecipe('recipe_mystery_disguise');
+            });
+            this.close();
+            this.dialogue.showQuickLine(offer.hintText, 'Timeless', '🤝');
+            if (learnedFake || learnedDisguise) {
+              this.toast('📜 Recipes learned: Fake Admin Pass & Mystery Disguise');
+            }
+            return;
+          }
+
+          this.state.batch(() => {
             if (offer.giveItem) this.state.addItem(offer.giveItem);
             if (offer.equipCosmetic) this.state.equipCosmetic(offer.equipCosmetic);
             if (offer.giveCard) this.state.unlockCard(offer.giveCard);
             if (offer.learnCode) this.state.learnCode(offer.learnCode);
-            if (offer.hintText) {
-              const learnedFake = this.state.learnRecipe('recipe_fake_admin');
-              const learnedDisguise = this.state.learnRecipe('recipe_mystery_disguise');
-              this.close();
-              this.dialogue.showQuickLine(offer.hintText, 'Timeless', '🤝');
-              if (learnedFake || learnedDisguise) {
-                this.toast('📜 Recipes learned: Fake Admin Pass & Mystery Disguise');
-              }
-              return;
-            }
-
-            this.audio.playPickup();
-            this.toast(`Acquired: ${offer.label}`);
-            render();
           });
+
+          this.audio.playPickup();
+          this.toast(`Acquired: ${offer.label}`);
+          render();
         });
       };
       render();
@@ -386,46 +582,32 @@ export class ModalsManager {
   }
 
   completeStationTask(stationId) {
-    if (stationId === 'stream_key_console') {
-      this.state.setFlag('streamKeyDecrypted', true);
-      this.state.addItem('memory_crystal');
-      this.state.addStardust(20);
-      this.state.unlockCard('card_kiichan_eve');
-      this.toast('Terminal 01 cleared! +Memory Crystal & +20 Stardust');
-    } else if (stationId === 'asset_locker_terminal') {
-      this.state.setFlag('assetLockerSorted', true);
-      this.state.addItem('mod_badge');
-      this.state.addItem('glitch_dust');
-      this.state.addStardust(20);
-      const learned = this.state.learnRecipe('recipe_fake_admin');
+    const reward = STATION_REWARDS[stationId];
+    if (reward) {
+      let learnedRecipe = false;
+      this.state.batch(() => {
+        this.state.setFlag(reward.flag, true);
+        for (const itemId of reward.items || []) {
+          this.state.addItem(itemId);
+        }
+        if (reward.stardust) this.state.addStardust(reward.stardust);
+        if (reward.foxTrust) this.state.addFoxTrust(reward.foxTrust);
+        if (reward.card) this.state.unlockCard(reward.card);
+        if (reward.recipe) learnedRecipe = this.state.learnRecipe(reward.recipe);
+      });
       this.toast(
-        `Locker terminal cleared! +Mod Badge Fragment, +Glitch Dust, +20 Stardust${learned ? ' (Recipe: Fake Admin Pass)' : ''}`
+        learnedRecipe ? `${reward.msg} (Recipe: Fake Admin Pass)` : reward.msg
       );
-    } else if (stationId === 'mod_bot_firewall') {
-      this.state.setFlag('botOverrideCleared', true);
-      this.state.addItem('mod_badge');
-      this.state.addItem('glitch_dust');
-      this.state.addStardust(15);
-      const learned = this.state.learnRecipe('recipe_fake_admin');
-      this.toast(
-        `Security node cleared! +Mod Badge Fragment, +Glitch Dust, +15 Stardust${learned ? ' (Recipe: Fake Admin Pass)' : ''}`
-      );
-    } else if (stationId === 'archive_task_panel') {
-      this.state.setFlag('archiveTaskDone', true);
-      this.state.addStardust(15);
-      this.state.addFoxTrust(5);
-      this.toast('Archive task complete! +15 Stardust & +5 Fox Trust');
-    } else if (stationId === 'sanctuary_task_panel') {
-      this.state.setFlag('sanctuaryTaskDone', true);
-      this.state.addStardust(20);
-      this.state.addFoxTrust(5);
-      this.toast('Sanctuary audit complete! +20 Stardust & +5 Fox Trust');
     }
 
     this.checkRouteAndNotify();
     this.refreshScene();
   }
 
+  /**
+   * Sandbox Adapter around `GameState`: lets all 22 minigames run in Backrooms
+   * Arcade practice mode without spending items, losing Legs, or saving flags.
+   */
   createPracticeState() {
     const base = this.state;
     const toast = this.toast;
@@ -435,6 +617,9 @@ export class ModalsManager {
       },
       get run() {
         return base.run;
+      },
+      getFlag(key) {
+        return base.getFlag(key);
       },
       hasItem(id) {
         if (id === 'master_override_usb') return true;
@@ -469,84 +654,30 @@ export class ModalsManager {
   }
 
   openBackroomsChatLogs() {
-    const shots = [
-      {
-        title: 'Kiwi Akeywa — 15:17',
-        src: './assets/images/chat-log-kiwi-bark.png',
-        caption: 'do u wanna hear me bark',
-        alt: 'Kiwi Akeywa Discord message: do u wanna hear me bark',
-      },
-      {
-        title: 'Kiwi Akeywa — 09:49',
-        src: './assets/images/chat-log-kiwi-american.png',
-        caption: 'SORRY IM AMERICAN',
-        alt: 'Kiwi Akeywa Discord message: SORRY IM AMERICAN',
-      },
-      {
-        title: '[BOK] Henchii — 11:56 AM',
-        src: './assets/images/chat-log-henchii-floor.png',
-        caption: 'The floor is the floor man / But if youre asking about sleeping on hardwood, then sometimes sure / I like it when its cold',
-        alt: '[BOK] Henchii Discord message about sleeping on cold hardwood floor',
-      },
-      {
-        title: 'Henwy Twan 🍣 — 24/10/2022 14:58',
-        src: './assets/images/chat-log-henwy-gustavo.png',
-        caption: 'So Seed wanted me to become Gustavo and I told him I would only do it if he got 10 more people',
-        alt: 'Henwy Twan Discord message about Seed wanting him to become Gustavo',
-      },
-      {
-        title: '[KLF/SEKS] Masha Kujou (Xav)',
-        src: './assets/images/chat-log-xav-phase.png',
-        caption: '@Kiwi Akeywa initiate "Fuck" phase rn / become The Fuck again',
-        alt: '[KLF/SEKS] Masha Kujou (Xav) Discord message to @Kiwi Akeywa',
-      },
-      {
-        title: 'The Fuck 👑 — Welcome @Firefox',
-        src: './assets/images/chat-log-welcome-firefox.png',
-        caption: "Hello @Firefox, Welcome to Kiichan's Fox Den! Feel free to keep up with Kiichan's latest updates and hang out with the community!",
-        alt: 'Welcome banner from The Fuck greeting @Firefox to Kiichan Fox Den',
-      },
-      {
-        title: 'Tier List — Wholesome: faia',
-        src: './assets/images/chat-log-wholesome-faia.png',
-        caption: 'Wholesome tier: faia',
-        alt: 'Community tier list placing faia in the Wholesome tier',
-      },
-      {
-        title: '🍣 SUSHI (HEAD MODS) — FAAC, Henry, Seed',
-        src: './assets/images/chat-log-head-mods.png',
-        caption: 'love you guys ❤️',
-        displayCaption: 'love you guys ❤️',
-        alt: 'SUSHI (HEAD MODS) list showing FAAC, Henry, and Seed',
-      },
-    ];
-
     this.open('💬 Floating Historical Chat Logs', (body) => {
       body.innerHTML = `
         <div class="chat-logs-archive">
           <div class="arcade-section-title" style="margin-top:0;">★ Golden Archived Screenshots</div>
           <div class="chat-logs-shots">
-            ${shots
-              .map(
-                (shot, i) => `
-                <button type="button" class="panel-card chat-log-shot-card" data-shot-idx="${i}" title="Click to view full size">
-                  <img src="${shot.src}" alt="${shot.alt}" class="chat-log-shot-img" />
-                  ${shot.displayCaption ? `<span class="chat-log-shot-caption">${shot.displayCaption}</span>` : ''}
-                </button>
-              `
-              )
-              .join('')}
+            ${BACKROOMS_CHAT_SHOTS.map(
+              (shot, i) => `
+              <button type="button" class="panel-card chat-log-shot-card" data-shot-idx="${i}" title="Click to view full size">
+                <img src="${shot.src}" alt="${escapeHtml(shot.alt)}" class="chat-log-shot-img" />
+                ${shot.displayCaption ? `<span class="chat-log-shot-caption">${escapeHtml(shot.displayCaption)}</span>` : ''}
+              </button>
+            `
+            ).join('')}
           </div>
         </div>
       `;
 
-      body.querySelectorAll('.chat-log-shot-card').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const shot = shots[Number(btn.dataset.shotIdx)];
-          if (!shot) return;
-          this.audio.playClick();
-          this.openImageModal(shot);
-        });
+      body.querySelector('.chat-logs-shots')?.addEventListener('click', (event) => {
+        const btn = event.target.closest('.chat-log-shot-card');
+        if (!btn) return;
+        const shot = BACKROOMS_CHAT_SHOTS[Number(btn.dataset.shotIdx)];
+        if (!shot) return;
+        this.audio.playClick();
+        this.openImageModal(shot);
       });
     });
   }
@@ -554,7 +685,7 @@ export class ModalsManager {
   openBackroomsArcade() {
     this.open('🕹️ Backrooms Minigame Arcade (All 22 Games)', (body) => {
       const testedCount = this.arcadeTested.size;
-      const sectionsHtml = ARCADE_CATALOG.map(
+      const sectionsHtml = MINIGAME_GROUPS.map(
         (group) => `
           <div class="arcade-section-title">${group.section}</div>
           <div class="arcade-grid">
@@ -580,18 +711,20 @@ export class ModalsManager {
       ).join('');
 
       body.innerHTML = `
-        <div class="arcade-intro">
-          <span><strong>Safe Sandbox Mode:</strong> Test any minigame directly from The Backrooms—zero Legs lost, no save/flag changes, and the Master Override USB Key is auto-mounted.</span>
-          <span class="kb-muted">Session tested: <strong>${testedCount}/22</strong></span>
+        <div class="arcade-host">
+          <div class="arcade-intro">
+            <span><strong>Safe Sandbox Mode:</strong> Test any minigame directly from The Backrooms—zero Legs lost, no save/flag changes, and the Master Override USB Key is auto-mounted.</span>
+            <span class="kb-muted">Session tested: <strong>${testedCount}/${MINIGAME_BY_ID.size}</strong></span>
+          </div>
+          ${sectionsHtml}
         </div>
-        ${sectionsHtml}
       `;
 
-      body.querySelectorAll('.arcade-play-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          this.audio.playClick();
-          this.openMinigame(btn.dataset.game, { practice: true, returnToArcade: true });
-        });
+      body.querySelector('.arcade-host')?.addEventListener('click', (event) => {
+        const btn = event.target.closest('.arcade-play-btn');
+        if (!btn) return;
+        this.audio.playClick();
+        this.openMinigame(btn.dataset.game, { practice: true, returnToArcade: true });
       });
     });
   }
@@ -613,33 +746,10 @@ export class ModalsManager {
       resolvedId = this.state.run?.layout?.stationTasks?.[stationId] || 'wire_patch';
     }
 
-    const titles = {
-      stream_key: 'Stream Key Decryption',
-      bot_override: 'Discord Bot Override',
-      asset_locker: 'Asset Locker Sorting',
-      voice_trivia: 'Voice Lounge Trivia — DJ bossman',
-      tetrio: 'TETR.IO Sprint Cabinet',
-      server_override: 'Multi-Tiered Server Override Console',
-      wire_patch: 'Fix Server Wiring',
-      card_swipe: 'Mod ID Card Swipe',
-      simon_memory: 'Server Reactor Sequence',
-      calibrate_distributor: 'Sync Holiday Bitrate',
-      clear_spam: 'Purge Spam Bots',
-      fuel_cocoa: 'Brew Holiday Cocoa',
-      upload_overlays: 'Upload Holiday Pack',
-      clean_vent: 'Defrost Emote Vent',
-      number_pad: 'Unlock Server Manifold',
-      prime_lights: 'Light Holiday Tree',
-      match_emotes: 'Match Community Emotes',
-      stabilize_camera: 'Center VTuber Tracker',
-      tune_radio: 'Tune North Pole Radio',
-      wrap_presents: 'Wrap Community Gifts',
-      whack_gremlins: 'Bonk Chat Gremlins',
-      balance_thermostat: 'Defrost Server Thermostat',
-    };
-
-    const title = titles[resolvedId] || 'Minigame';
+    const entry = MINIGAME_BY_ID.get(resolvedId);
+    const title = entry?.title || 'Minigame';
     const isMobile = isMobileDevice();
+
     const context = practice
       ? {
           isMobile,
@@ -688,54 +798,7 @@ export class ModalsManager {
         targetContainer = body.querySelector('.arcade-game-host');
       }
 
-      switch (resolvedId) {
-        case 'stream_key':
-          return renderStreamKeyMinigame(targetContainer, context);
-        case 'bot_override':
-          return renderBotOverrideMinigame(targetContainer, context);
-        case 'asset_locker':
-          return renderAssetLockerMinigame(targetContainer, context);
-        case 'voice_trivia':
-          return renderVoiceTrivia(targetContainer, context);
-        case 'tetrio':
-          return renderTetrioSprint(targetContainer, context);
-        case 'server_override':
-          return renderServerOverride(targetContainer, context);
-        case 'wire_patch':
-          return renderWirePatch(targetContainer, context);
-        case 'card_swipe':
-          return renderCardSwipe(targetContainer, context);
-        case 'simon_memory':
-          return renderSimonMemory(targetContainer, context);
-        case 'calibrate_distributor':
-          return renderCalibrateDistributor(targetContainer, context);
-        case 'clear_spam':
-          return renderClearSpam(targetContainer, context);
-        case 'fuel_cocoa':
-          return renderFuelCocoa(targetContainer, context);
-        case 'upload_overlays':
-          return renderUploadOverlays(targetContainer, context);
-        case 'clean_vent':
-          return renderCleanVent(targetContainer, context);
-        case 'number_pad':
-          return renderNumberPad(targetContainer, context);
-        case 'prime_lights':
-          return renderPrimeLights(targetContainer, context);
-        case 'match_emotes':
-          return renderMatchEmotes(targetContainer, context);
-        case 'stabilize_camera':
-          return renderStabilizeCamera(targetContainer, context);
-        case 'tune_radio':
-          return renderTuneRadio(targetContainer, context);
-        case 'wrap_presents':
-          return renderWrapPresents(targetContainer, context);
-        case 'whack_gremlins':
-          return renderWhackGremlins(targetContainer, context);
-        case 'balance_thermostat':
-          return renderBalanceThermostat(targetContainer, context);
-        default:
-          return null;
-      }
+      return entry ? entry.render(targetContainer, context) : null;
     });
   }
 
@@ -829,11 +892,17 @@ export class ModalsManager {
             </div>
 
             <div class="ending-actions">
+              <!-- target="_blank" opens a new tab; rel="noopener noreferrer" prevents the new tab from accessing window.opener -->
+              <a id="end-github-repo" href="${GITHUB_REPO_URL}" target="_blank" rel="noopener noreferrer" class="btn-secondary easter-egg-link">💻 GitHub Repo ↗</a>
               <button id="end-stay-backrooms" type="button" class="btn-secondary">Stay in The Backrooms</button>
               <button id="end-new-loop" type="button" class="btn-primary">Start Another Randomized Loop</button>
             </div>
           </div>
         `;
+
+        body.querySelector('#end-github-repo').addEventListener('click', () => {
+          this.audio.playClick();
+        });
 
         body.querySelector('#end-stay-backrooms').addEventListener('click', () => {
           this.audio.playClick();
@@ -851,24 +920,7 @@ export class ModalsManager {
       return;
     }
 
-    const info = {
-      ending_a: {
-        title: 'Ending A: The Mod Enforcer Scapegoat',
-        desc: 'Seed took the blame and Henry aired a cold corporate broadcast. However, you recovered Seed’s encrypted logbook containing the Lobby Trapdoor code (LOBBY-TILE-07) and Henry’s office pass (FROST-ADMIN-1234)!',
-        nextHint: 'Begin Loop 2 to unlock the Lobby Trapdoor shortcut!',
-      },
-      ending_b: {
-        title: "Ending B: The Manager's Secret Agenda",
-        desc: 'You exposed Henry’s corporate conspiracy, triggering an Emergency Server Hard Reset! Before the world wiped, Firefox extracted the Master Override USB Key and revealed FAAC’s legacy terminal in #mod-sanctuary.',
-        nextHint: 'Begin Loop 3 armed with the Master Override USB Key to reach the True Ending!',
-      },
-      ending_c: {
-        title: 'Ending C: The Ultimate Holiday Miracle (True Ending!)',
-        desc: 'With Seed redeemed, FAAC’s legacy override firing, BQ & sir Grass radiating Fox God energy, and Firefox shattering the frame, Kiichan’s legendary Christmas stream goes live with the whole community!',
-        nextHint: 'Achieve 100% completion (check !profile in #kiichu-bot) to unlock The Backrooms endgame & True Credits Finale behind FAAC’s terminal!',
-      },
-    }[endingId];
-
+    const info = ENDING_INFO[endingId];
     if (!info) return;
 
     this.audio.playSuccess();
@@ -888,6 +940,7 @@ export class ModalsManager {
         </div>
       `;
       body.querySelector('#end-reset').addEventListener('click', () => {
+        this.audio.playClick();
         this.state.triggerTimelineReset(endingId);
         this.close();
         this.loadScene('discord_hub');

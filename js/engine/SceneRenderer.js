@@ -1,3 +1,32 @@
+/**
+ * ============================================================================
+ * SceneRenderer.js — HTML5 2D Canvas Artwork Engine (960×540)
+ * ============================================================================
+ *
+ * WHAT THIS FILE DOES:
+ *   Draws all 8 rooms, characters (including our custom Kiichan sprite,
+ *   Navi-FAAC fairy, Gustavo, and ANTonio), animated snow, laser grids,
+ *   arcade cabinets, and terminals onto the 960×540 `<canvas>` at ~30 FPS.
+ *   Uses `RunRandomizer.js` so props visually move to their shuffled slots!
+ *
+ * HOW IT CONNECTS:
+ *   Owned by `SceneManager.js`, which calls `renderer.draw(ctx, scene, state, time, dt)`
+ *   on each animation tick.
+ *
+ * KEY CODING CONCEPTS DEMONSTRATED HERE:
+ *   1. Painter's Algorithm — drawing background -> midground -> foreground -> snow
+ *      so closer objects naturally overlap farther ones.
+ *   2. `ctx.save()` & `ctx.restore()` — isolating transforms, clipping paths,
+ *      and `lineWidth` changes so one prop doesn't corrupt the next.
+ *   3. Path Batching — grouping many lines/circles into ONE `beginPath()` +
+ *      `stroke()`/`fill()` call (see `drawSnow`, `drawTrapdoorTunnel`).
+ *   4. Resource Caching — creating gradients once and hoisting constant arrays
+ *      outside the 30 FPS draw loop so garbage collection stays low.
+ *   5. Trigonometry (`Math.sin`, `Math.cos`) — smooth hovering, blinking, and
+ *      waving animations driven by elapsed `time`.
+ * ============================================================================
+ */
+
 import {
   getExitDestination,
   getHotspotBounds,
@@ -11,12 +40,19 @@ const SCENE_NAV_LABELS = {
   studio_locker: '#stream-studio',
 };
 
-/**
- * Procedural HTML5 Canvas renderer (960x540) for all 8 interconnected rooms
- * of Kiichan's Christmas Crisis, aligned dynamically with RunRandomizer.js.
- */
+// Static color/icon tables hoisted out of 30 FPS draw methods to avoid per-frame allocations.
+const HUB_EMOTES = ['❄️', '🦊', '🎄', '✨'];
+const ARCADE_BUTTONS = ['#22d3ee', '#facc15', '#ec4899'];
+const BOOK_SPINES = ['#334155', '#475569', '#1e3a8a', '#312e81', '#3f6212'];
+const TERMINAL_FOLDERS = ['#38bdf8', '#facc15', '#f472b6'];
+const TERMINAL_BUTTONS = ['#38bdf8', '#facc15', '#34d399'];
+const BACKROOMS_LOG_BARS = ['#facc15', '#38bdf8', '#f472b6', '#e2e8f0'];
+const DEFAULT_GUSTAVO_POS = { x: 80, y: 4, width: 10, height: 13 };
+const DEFAULT_ANTONIO_POS = { x: 29, y: 82, width: 12, height: 13 };
+
 export class SceneRenderer {
   constructor() {
+    // Pre-seed 44 snowflakes with randomized positions, speeds, and horizontal drift.
     this.snowflakes = Array.from({ length: 44 }, () => ({
       x: Math.random() * 960,
       y: Math.random() * 540,
@@ -24,11 +60,18 @@ export class SceneRenderer {
       speed: 0.45 + Math.random() * 0.85,
       drift: (Math.random() - 0.5) * 0.4,
     }));
+
+    // Cached gradients (CanvasGradient objects are expensive to allocate 30x/sec).
     this._hubSkyGrad = null;
     this._studioBgGrad = null;
     this._kiiHairGrad = null;
+    this._kiiTailGrad = null;
+    this._faacAuraGrad = null;
   }
 
+  /**
+   * Converts percentage-based hotspot coordinates (0–100%) into 960×540 canvas pixels.
+   */
   pxBounds(sceneId, id, fallback, state) {
     const b = getHotspotBounds(sceneId, { id, ...fallback }, state);
     const x = (b.x / 100) * 960;
@@ -38,45 +81,61 @@ export class SceneRenderer {
     return { x, y, w, h, cx: x + w / 2, cy: y + h / 2 };
   }
 
-  draw(ctx, scene, state, time) {
+  /**
+   * Main render entry point called ~30 times per second by `SceneManager`.
+   *
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {object | null} scene
+   * @param {import('./GameState.js').GameState} state
+   * @param {number} time - Timestamp in milliseconds from `requestAnimationFrame`.
+   * @param {number} [dt=1/30] - Delta time in seconds since the previous drawn frame.
+   */
+  draw(ctx, scene, state, time, dt = 1 / 30) {
     const w = 960;
     const h = 540;
-    ctx.clearRect(0, 0, w, h);
 
-    if (!scene) return;
-    if (scene.background) {
-      this.drawSnow(ctx, w, h, 0.35);
+    if (!scene) {
+      ctx.clearRect(0, 0, w, h);
       return;
     }
 
-    switch (scene.theme) {
-      case 'discord_hub':
-        this.drawDiscordHub(ctx, w, h, state, time);
-        break;
-      case 'meme_archive':
-        this.drawMemeArchive(ctx, w, h, state, time);
-        break;
-      case 'voice_lounge':
-        this.drawVoiceLounge(ctx, w, h, state, time);
-        break;
-      case 'studio_locker':
-        this.drawStudioLocker(ctx, w, h, state, time);
-        break;
-      case 'mod_sanctuary':
-        this.drawModSanctuary(ctx, w, h, state, time);
-        break;
-      case 'trapdoor_tunnel':
-        this.drawTrapdoorTunnel(ctx, w, h, state, time);
-        break;
-      case 'admin_tower':
-        this.drawAdminTower(ctx, w, h, state, time);
-        break;
-      case 'backrooms':
-        this.drawBackrooms(ctx, w, h, state, time);
-        break;
-      default:
-        this.drawDiscordHub(ctx, w, h, state, time);
-        break;
+    if (scene.background) {
+      // Custom image backdrops live in `#scene-backdrop` behind the canvas,
+      // so we clear the canvas to transparent and only draw falling snow on top.
+      ctx.clearRect(0, 0, w, h);
+      this.drawSnow(ctx, w, h, 0.35, dt);
+    } else {
+      // Procedural rooms paint an opaque full-screen background rectangle,
+      // so calling `clearRect` first would be redundant work.
+      switch (scene.theme) {
+        case 'discord_hub':
+          this.drawDiscordHub(ctx, w, h, state, time, dt);
+          break;
+        case 'meme_archive':
+          this.drawMemeArchive(ctx, w, h, state, time);
+          break;
+        case 'voice_lounge':
+          this.drawVoiceLounge(ctx, w, h, state, time);
+          break;
+        case 'studio_locker':
+          this.drawStudioLocker(ctx, w, h, state, time);
+          break;
+        case 'mod_sanctuary':
+          this.drawModSanctuary(ctx, w, h, state, time);
+          break;
+        case 'trapdoor_tunnel':
+          this.drawTrapdoorTunnel(ctx, w, h, state, time);
+          break;
+        case 'admin_tower':
+          this.drawAdminTower(ctx, w, h, state, time);
+          break;
+        case 'backrooms':
+          this.drawBackrooms(ctx, w, h, state, time);
+          break;
+        default:
+          this.drawDiscordHub(ctx, w, h, state, time, dt);
+          break;
+      }
     }
 
     if (state.getFlag('gustavoPresentInScene') === scene.id) {
@@ -87,7 +146,60 @@ export class SceneRenderer {
     }
   }
 
-  drawDiscordHub(ctx, w, h, state, time) {
+  _drawStatue(ctx, cx, label) {
+    // Sculpted golden shoulders & bust
+    ctx.fillStyle = '#ca8a04';
+    ctx.beginPath();
+    ctx.roundRect(cx - 22, 180, 44, 88, [12, 12, 2, 2]);
+    ctx.fill();
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.roundRect(cx - 18, 184, 34, 80, [10, 10, 0, 0]);
+    ctx.fill();
+
+    // Bust head + crown halo accent
+    ctx.fillStyle = '#ca8a04';
+    ctx.beginPath();
+    ctx.arc(cx, 158, 21, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(cx - 2, 156, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fef9c3';
+    ctx.beginPath();
+    ctx.arc(cx - 7, 149, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Brass nameplate plaque
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(cx - 28, 283, 56, 18);
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cx - 28, 283, 56, 18);
+    ctx.fillStyle = '#fef08a';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, cx, 296);
+    ctx.textAlign = 'left';
+  }
+
+  _drawMiniStar(ctx, sx, sy, outerR, innerR, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i += 1) {
+      const r = i % 2 === 0 ? outerR : innerR;
+      const angle = (i * Math.PI) / 4 - Math.PI / 2;
+      const px = sx + Math.cos(angle) * r;
+      const py = sy + Math.sin(angle) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  drawDiscordHub(ctx, w, h, state, time, dt = 1 / 30) {
     if (!this._hubSkyGrad) {
       const sky = ctx.createLinearGradient(0, 0, 0, h);
       sky.addColorStop(0, '#0a1026');
@@ -99,7 +211,6 @@ export class SceneRenderer {
     ctx.fillRect(0, 0, w, h);
 
     // Floating emote lanterns
-    const emotes = ['❄️', '🦊', '🎄', '✨'];
     ctx.font = '18px sans-serif';
     for (let i = 0; i < 6; i += 1) {
       const lx = 90 + i * 155;
@@ -109,7 +220,7 @@ export class SceneRenderer {
       ctx.arc(lx, ly, 20, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#fde68a';
-      ctx.fillText(emotes[i % emotes.length], lx - 10, ly + 6);
+      ctx.fillText(HUB_EMOTES[i % HUB_EMOTES.length], lx - 10, ly + 6);
     }
 
     // Snowy town square floor
@@ -129,15 +240,23 @@ export class SceneRenderer {
     const fx = 170;
     const fy = 166 + Math.sin(time / 320) * 6;
     const flap = Math.sin(time / 95) * 4;
-    const glowR = 24 + Math.sin(time / 240) * 3;
-    const aura = ctx.createRadialGradient(fx, fy, 3, fx, fy, glowR);
-    aura.addColorStop(0, 'rgba(250, 204, 21, 0.85)');
-    aura.addColorStop(0.45, 'rgba(34, 211, 238, 0.42)');
-    aura.addColorStop(1, 'rgba(34, 211, 238, 0)');
-    ctx.fillStyle = aura;
+    const glowScale = (24 + Math.sin(time / 240) * 3) / 24;
+
+    if (!this._faacAuraGrad) {
+      const aura = ctx.createRadialGradient(0, 0, 3, 0, 0, 24);
+      aura.addColorStop(0, 'rgba(250, 204, 21, 0.85)');
+      aura.addColorStop(0.45, 'rgba(34, 211, 238, 0.42)');
+      aura.addColorStop(1, 'rgba(34, 211, 238, 0)');
+      this._faacAuraGrad = aura;
+    }
+    ctx.save();
+    ctx.translate(fx, fy);
+    ctx.scale(glowScale, glowScale);
+    ctx.fillStyle = this._faacAuraGrad;
     ctx.beginPath();
-    ctx.arc(fx, fy, glowR, 0, Math.PI * 2);
+    ctx.arc(0, 0, 24, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
 
     // Translucent fairy wings
     ctx.fillStyle = 'rgba(224, 242, 254, 0.78)';
@@ -206,54 +325,20 @@ export class SceneRenderer {
     ctx.strokeStyle = '#d97706';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(448, 276, 168, 36);
-    const drawStatue = (cx, label) => {
-      // Sculpted golden shoulders & bust
-      ctx.fillStyle = '#ca8a04';
-      ctx.beginPath();
-      ctx.roundRect(cx - 22, 180, 44, 88, [12, 12, 2, 2]);
-      ctx.fill();
-      ctx.fillStyle = '#facc15';
-      ctx.beginPath();
-      ctx.roundRect(cx - 18, 184, 34, 80, [10, 10, 0, 0]);
-      ctx.fill();
-      // Bust head + crown halo accent
-      ctx.fillStyle = '#ca8a04';
-      ctx.beginPath();
-      ctx.arc(cx, 158, 21, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#facc15';
-      ctx.beginPath();
-      ctx.arc(cx - 2, 156, 18, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#fef9c3';
-      ctx.beginPath();
-      ctx.arc(cx - 7, 149, 5, 0, Math.PI * 2);
-      ctx.fill();
-      // Brass nameplate plaque
-      ctx.fillStyle = '#92400e';
-      ctx.fillRect(cx - 28, 283, 56, 18);
-      ctx.strokeStyle = '#fbbf24';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(cx - 28, 283, 56, 18);
-      ctx.fillStyle = '#fef08a';
-      ctx.font = 'bold 10px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(label, cx, 296);
-      ctx.textAlign = 'left';
-    };
-    drawStatue(494, 'BQ');
-    drawStatue(570, 'sir Grass');
+    this._drawStatue(ctx, 494, 'BQ');
+    this._drawStatue(ctx, 570, 'sir Grass');
 
     // Fairy-lit server rack (x:67%, y:20%, w:13%, h:42%)
+    const rackSearched = Boolean(state.getFlag('searched_hub_server_rack'));
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(646, 112, 118, 218);
-    ctx.strokeStyle = state.getFlag('searched_hub_server_rack') ? '#334155' : '#64748b';
+    ctx.strokeStyle = rackSearched ? '#334155' : '#64748b';
     ctx.strokeRect(646, 112, 118, 218);
     for (let y = 132; y < 318; y += 26) {
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(658, y, 94, 16);
       const blink = Math.sin(time / 200 + y) > 0;
-      ctx.fillStyle = !state.getFlag('searched_hub_server_rack') && blink ? '#f4c95d' : '#38bdf8';
+      ctx.fillStyle = !rackSearched && blink ? '#f4c95d' : '#38bdf8';
       ctx.beginPath();
       ctx.arc(668, y + 8, 3, 0, Math.PI * 2);
       ctx.arc(740, y + 8, 3, 0, Math.PI * 2);
@@ -297,7 +382,7 @@ export class SceneRenderer {
     this.drawNavSign(ctx, 20, 450, 236, 56, `<- ${leftDest}`);
     this.drawNavSign(ctx, 704, 450, 236, 56, `${rightDest} ->`);
 
-    this.drawSnow(ctx, w, h, 0.78);
+    this.drawSnow(ctx, w, h, 0.78, dt);
   }
 
   drawMemeArchive(ctx, w, h, state, time) {
@@ -332,7 +417,7 @@ export class SceneRenderer {
     ctx.save();
     ctx.translate(418, 64);
     ctx.scale(0.5, 0.5);
-    this.drawCharacterSprite(ctx, 0, 0, '#a855f7', '#f5d0fe', 'Koyi', false);
+    this.drawCharacterSprite(ctx, 0, 0, '#a855f7', '#f5d0fe', 'Koyi');
     ctx.restore();
     ctx.fillStyle = '#e9d5ff';
     ctx.font = 'bold 11px monospace';
@@ -370,7 +455,7 @@ export class SceneRenderer {
     ctx.fillText('EGG', 791, 51);
 
     // "MEETING THE REAL SEED" magazine Easter egg (x:84%, y:6%, w:11%, h:13%)
-    this.drawSeedMagazineProp(ctx, 806, 32, 106, 70, true);
+    this.drawSeedMagazineProp(ctx, 806, 32, 106, 70);
 
     // aneno & Timeless counter
     const desk = this.pxBounds(
@@ -381,8 +466,8 @@ export class SceneRenderer {
     );
     ctx.fillStyle = '#312e81';
     ctx.fillRect(desk.x + 4, desk.y + 92, desk.w - 8, 114);
-    this.drawCharacterSprite(ctx, desk.cx - 46, desk.y + 62, '#10b981', '#a7f3d0', 'aneno', false);
-    this.drawCharacterSprite(ctx, desk.cx + 46, desk.y + 62, '#22c55e', '#fde68a', 'Timeless', false);
+    this.drawCharacterSprite(ctx, desk.cx - 46, desk.y + 62, '#10b981', '#a7f3d0', 'aneno');
+    this.drawCharacterSprite(ctx, desk.cx + 46, desk.y + 62, '#22c55e', '#fde68a', 'Timeless');
 
     // sans & kasako stall
     const stall = this.pxBounds(
@@ -394,9 +479,10 @@ export class SceneRenderer {
     ctx.fillStyle = '#1e1b4b';
     ctx.fillRect(stall.x + 4, stall.y + 20, stall.w - 8, 188);
     ctx.strokeStyle = '#f472b6';
+    ctx.lineWidth = 3;
     ctx.strokeRect(stall.x + 4, stall.y + 20, stall.w - 8, 188);
-    this.drawCharacterSprite(ctx, stall.cx - 44, stall.y + 82, '#38bdf8', '#e0f2fe', 'sans', false);
-    this.drawCharacterSprite(ctx, stall.cx + 44, stall.y + 82, '#ec4899', '#fbcfe8', 'kasako', false);
+    this.drawCharacterSprite(ctx, stall.cx - 44, stall.y + 82, '#38bdf8', '#e0f2fe', 'sans');
+    this.drawCharacterSprite(ctx, stall.cx + 44, stall.y + 82, '#ec4899', '#fbcfe8', 'kasako');
 
     // Archival Shelf + Vault Crate column
     const shelf = this.pxBounds(
@@ -455,8 +541,9 @@ export class SceneRenderer {
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(booth.x + 4, booth.y + 104, booth.w - 8, 126);
     ctx.strokeStyle = '#6366f1';
+    ctx.lineWidth = 2;
     ctx.strokeRect(booth.x + 4, booth.y + 104, booth.w - 8, 126);
-    this.drawCharacterSprite(ctx, booth.cx, booth.y + 72, '#22c55e', '#bbf7d0', 'bossman', false);
+    this.drawCharacterSprite(ctx, booth.cx, booth.y + 72, '#22c55e', '#bbf7d0', 'bossman');
 
     // TETR.IO Arcade Cabinet
     const tet = this.pxBounds(
@@ -483,6 +570,7 @@ export class SceneRenderer {
     ctx.fillRect(tet.cx - 2, tet.y + 82, 22, 22);
     ctx.fillStyle = '#f43f5e';
     ctx.fillRect(tet.cx - 2, tet.y + 104, 22, 22);
+
     // Arcade joystick & buttons
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(tet.x + 24, tet.y + 160, tet.w - 48, 28);
@@ -492,12 +580,12 @@ export class SceneRenderer {
     ctx.beginPath();
     ctx.arc(tet.cx - 36, tet.y + 163, 5, 0, Math.PI * 2);
     ctx.fill();
-    ['#22d3ee', '#facc15', '#ec4899'].forEach((col, i) => {
-      ctx.fillStyle = col;
+    for (let i = 0; i < ARCADE_BUTTONS.length; i += 1) {
+      ctx.fillStyle = ARCADE_BUTTONS[i];
       ctx.beginPath();
       ctx.arc(tet.cx + 10 + i * 16, tet.y + 174, 4.5, 0, Math.PI * 2);
       ctx.fill();
-    });
+    }
     ctx.fillStyle = '#e0f2fe';
     ctx.font = 'bold 12px monospace';
     ctx.textAlign = 'center';
@@ -525,10 +613,11 @@ export class SceneRenderer {
     ctx.fillStyle = state.getFlag('sanctuaryGateOpen') ? '#064e3b' : '#3b0764';
     ctx.fillRect(726, 126, 194, 270);
     ctx.strokeStyle = '#f4c95d';
+    ctx.lineWidth = 2;
     ctx.strokeRect(726, 126, 194, 270);
     if (!state.getFlag('sanctuaryGateOpen')) {
-      this.drawCharacterSprite(ctx, 774, 252, '#ef4444', '#fecaca', 'Striker', false);
-      this.drawCharacterSprite(ctx, 864, 252, '#f59e0b', '#fef3c7', 'Orlando', false);
+      this.drawCharacterSprite(ctx, 774, 252, '#ef4444', '#fecaca', 'Striker');
+      this.drawCharacterSprite(ctx, 864, 252, '#f59e0b', '#fef3c7', 'Orlando');
     } else {
       ctx.fillStyle = '#6ee7b7';
       ctx.font = 'bold 14px sans-serif';
@@ -557,6 +646,7 @@ export class SceneRenderer {
     ctx.fillStyle = '#090d16';
     ctx.fillRect(52, 86, 184, 174);
     ctx.strokeStyle = '#f4c95d';
+    ctx.lineWidth = 2;
     ctx.strokeRect(52, 86, 184, 174);
     ctx.fillStyle = '#a5f3fc';
     ctx.font = '11px monospace';
@@ -669,8 +759,8 @@ export class SceneRenderer {
     );
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(mr.x + 4, mr.y + 84, mr.w - 8, 124);
-    this.drawCharacterSprite(ctx, mr.cx - 42, mr.y + 46, '#f472b6', '#fbcfe8', 'Miya', false);
-    this.drawCharacterSprite(ctx, mr.cx + 42, mr.y + 46, '#06b6d4', '#cffafe', 'Raeka', false);
+    this.drawCharacterSprite(ctx, mr.cx - 42, mr.y + 46, '#f472b6', '#fbcfe8', 'Miya');
+    this.drawCharacterSprite(ctx, mr.cx + 42, mr.y + 46, '#06b6d4', '#cffafe', 'Raeka');
 
     // Orlando & nibarder (shuffled slot)
     const on = this.pxBounds(
@@ -681,8 +771,8 @@ export class SceneRenderer {
     );
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(on.x + 4, on.y + 92, on.w - 8, 114);
-    this.drawCharacterSprite(ctx, on.cx - 42, on.y + 54, '#f59e0b', '#fef3c7', 'Orlando', false);
-    this.drawCharacterSprite(ctx, on.cx + 42, on.y + 54, '#3b82f6', '#dbeafe', 'nibarder', false);
+    this.drawCharacterSprite(ctx, on.cx - 42, on.y + 54, '#f59e0b', '#fef3c7', 'Orlando');
+    this.drawCharacterSprite(ctx, on.cx + 42, on.y + 54, '#3b82f6', '#dbeafe', 'nibarder');
 
     // FAAC Legacy Terminal (shuffled slot)
     const ft = this.pxBounds(
@@ -700,7 +790,7 @@ export class SceneRenderer {
       time,
     });
 
-    // Glitched Floor Tile below FAAC terminal
+    // Glitched Floor Tile below FAAC terminal (uses cached completion stats)
     const tile = this.pxBounds(
       'mod_sanctuary',
       'glitched_floor_tile',
@@ -725,14 +815,16 @@ export class SceneRenderer {
   drawTrapdoorTunnel(ctx, w, h, _state, time) {
     ctx.fillStyle = '#040914';
     ctx.fillRect(0, 0, w, h);
+
+    // Batch all 16 vertical cyber-grid lines into a single stroke() call.
     ctx.strokeStyle = 'rgba(34, 211, 238, 0.25)';
     ctx.lineWidth = 2;
+    ctx.beginPath();
     for (let x = 0; x < w; x += 60) {
-      ctx.beginPath();
       ctx.moveTo(x, 0);
       ctx.lineTo(x, h);
-      ctx.stroke();
     }
+    ctx.stroke();
 
     // Firefox Node (x:18%, y:28%, w:28%, h:46%)
     ctx.fillStyle = '#082f49';
@@ -740,7 +832,7 @@ export class SceneRenderer {
     ctx.strokeStyle = Math.sin(time / 190) > 0 ? '#22d3ee' : '#f472b6';
     ctx.lineWidth = 3;
     ctx.strokeRect(178, 156, 260, 238);
-    this.drawCharacterSprite(ctx, 308, 272, '#22d3ee', '#cffafe', 'Firefox', false);
+    this.drawCharacterSprite(ctx, 308, 272, '#22d3ee', '#cffafe', 'Firefox');
 
     // Henry's Office Hatch (x:58%, y:24%, w:26%, h:52%)
     this.drawOfficeHatch(ctx, 560, 134, 244, 266, time);
@@ -760,16 +852,16 @@ export class SceneRenderer {
     ctx.strokeRect(44, 34, w - 88, 340);
 
     // Seed (x:14%, y:30%, w:24%, h:48%)
-    ctx.fillStyle = state.getFlag('seedAllied') ? 'rgba(34, 197, 94, 0.22)' : 'rgba(22, 163, 74, 0.14)';
+    const seedAllied = Boolean(state.getFlag('seedAllied'));
+    ctx.fillStyle = seedAllied ? 'rgba(34, 197, 94, 0.22)' : 'rgba(22, 163, 74, 0.14)';
     ctx.fillRect(138, 166, 220, 244);
     this.drawCharacterSprite(
       ctx,
       248,
       284,
-      state.getFlag('seedAllied') ? '#22c55e' : '#16a34a',
+      seedAllied ? '#22c55e' : '#16a34a',
       '#dcfce7',
-      state.getFlag('seedAllied') ? 'Seed (Ally)' : 'Seed (Mod Armor)',
-      false
+      seedAllied ? 'Seed (Ally)' : 'Seed (Mod Armor)'
     );
 
     // Henry & Automated Command Console (x:52%, y:24%, w:34%, h:54%)
@@ -778,7 +870,7 @@ export class SceneRenderer {
     ctx.strokeStyle = Math.sin(time / 250) > 0 ? '#ef4444' : '#991b1b';
     ctx.lineWidth = 3;
     ctx.strokeRect(504, 136, 316, 276);
-    this.drawCharacterSprite(ctx, 662, 250, '#dc2626', '#fecaca', 'Henry', false);
+    this.drawCharacterSprite(ctx, 662, 250, '#dc2626', '#fecaca', 'Henry');
     ctx.fillStyle = '#fca5a5';
     ctx.font = 'bold 12px monospace';
     ctx.fillText('AUTOMATED CORP STREAM CONSOLE', 540, 366);
@@ -852,12 +944,12 @@ export class SceneRenderer {
     ctx.beginPath();
     ctx.arc(ax + 36, ay + 157, 5, 0, Math.PI * 2);
     ctx.fill();
-    ['#22d3ee', '#facc15', '#ec4899'].forEach((col, i) => {
-      ctx.fillStyle = col;
+    for (let i = 0; i < ARCADE_BUTTONS.length; i += 1) {
+      ctx.fillStyle = ARCADE_BUTTONS[i];
       ctx.beginPath();
       ctx.arc(ax + 84 + i * 20, ay + 167, 5, 0, Math.PI * 2);
       ctx.fill();
-    });
+    }
 
     this.drawNavSign(ctx, 36, 452, 220, 56, '<- #mod-sanctuary');
   }
@@ -867,7 +959,7 @@ export class SceneRenderer {
       state?.run?.layout?.gustavoScene === 'mod_sanctuary' &&
       state?.run?.layout?.gustavoPos
         ? state.run.layout.gustavoPos
-        : { x: 80, y: 4, width: 10, height: 13 };
+        : DEFAULT_GUSTAVO_POS;
     const gx = (gPos.x / 100) * 960;
     const gy = (gPos.y / 100) * 540;
     const gw = (gPos.width / 100) * 960;
@@ -902,20 +994,20 @@ export class SceneRenderer {
       ctx.fillRect(cx + 4, cy - 3, 3, 2);
     }
 
-    // Horizontal vent slats over Gustavo
+    // Horizontal vent slats batched into a single path
     ctx.strokeStyle = '#1e293b';
     ctx.lineWidth = 2;
+    ctx.beginPath();
     for (let i = 1; i <= 3; i += 1) {
       const sy = gy + 8 + ((gh - 18) * i) / 4;
-      ctx.beginPath();
       ctx.moveTo(gx + 9, sy);
       ctx.lineTo(gx + gw - 9, sy);
-      ctx.stroke();
     }
+    ctx.stroke();
   }
 
   drawAntonioVisit(ctx, state, time) {
-    const aPos = state?.getFlag?.('antonioPos') || { x: 29, y: 82, width: 12, height: 13 };
+    const aPos = state?.getFlag?.('antonioPos') || DEFAULT_ANTONIO_POS;
     const ax = (aPos.x / 100) * 960;
     const ay = (aPos.y / 100) * 540;
     const aw = (aPos.width / 100) * 960;
@@ -931,19 +1023,19 @@ export class SceneRenderer {
     ctx.ellipse(cx, cy + 12, 22, 5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Six animated little ant legs
+    // Six animated little ant legs batched into one stroke
     ctx.strokeStyle = '#431407';
     ctx.lineWidth = 2;
+    ctx.beginPath();
     for (let i = -1; i <= 1; i += 1) {
       const wiggle = Math.sin(time / 65 + i * 2.1) * 3;
       const lx = cx + i * 7;
-      ctx.beginPath();
       ctx.moveTo(lx, cy + 2);
       ctx.lineTo(lx - 5, cy + 10 + wiggle);
       ctx.moveTo(lx, cy + 2);
       ctx.lineTo(lx + 5, cy + 10 - wiggle);
-      ctx.stroke();
     }
+    ctx.stroke();
 
     // Abdomen, thorax, head
     ctx.fillStyle = '#7c2d12';
@@ -999,30 +1091,23 @@ export class SceneRenderer {
 
   drawKiichanSprite(ctx, cx, cy, time) {
     const sway = Math.sin(time / 420) * 2.5;
-    const drawMiniStar = (sx, sy, outerR, innerR, color) => {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      for (let i = 0; i < 8; i += 1) {
-        const r = i % 2 === 0 ? outerR : innerR;
-        const angle = (i * Math.PI) / 4 - Math.PI / 2;
-        const px = sx + Math.cos(angle) * r;
-        const py = sy + Math.sin(angle) * r;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.fill();
-    };
 
-    // 1. Simple rounded fox tail behind the boxy torso (pink -> purple -> cream)
-    const tailGrad = ctx.createLinearGradient(cx + 14, cy + 16, cx + 38 + sway, cy + 44);
-    tailGrad.addColorStop(0, '#e85a77');
-    tailGrad.addColorStop(0.6, '#7e22ce');
-    tailGrad.addColorStop(1, '#fce7d6');
-    ctx.fillStyle = tailGrad;
+    // 1. Simple rounded fox tail behind the boxy torso (translated so gradient can be cached!)
+    if (!this._kiiTailGrad) {
+      const tailGrad = ctx.createLinearGradient(-12, -12, 12, 16);
+      tailGrad.addColorStop(0, '#e85a77');
+      tailGrad.addColorStop(0.6, '#7e22ce');
+      tailGrad.addColorStop(1, '#fce7d6');
+      this._kiiTailGrad = tailGrad;
+    }
+    ctx.save();
+    ctx.translate(cx + 26 + sway, cy + 28);
+    ctx.rotate(-0.35);
+    ctx.fillStyle = this._kiiTailGrad;
     ctx.beginPath();
-    ctx.ellipse(cx + 26 + sway, cy + 28, 16, 10, -0.35, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 16, 10, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
 
     // 2. Boxy pink-to-purple back hair block behind head & shoulders
     let hairGrad = this._kiiHairGrad;
@@ -1048,7 +1133,7 @@ export class SceneRenderer {
     ctx.lineTo(cx + 24, cy + 18);
     ctx.stroke();
 
-    // 3. Boxy rounded torso (same 48x66 pill silhouette as drawCharacterSprite)
+    // 3. Boxy rounded torso clipped to a pill silhouette (`ctx.clip()` restricts all inner fills)
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(cx - 24, cy - 18, 48, 66, 10);
@@ -1091,7 +1176,7 @@ export class SceneRenderer {
     ctx.lineTo(cx + 11, cy + 4);
     ctx.closePath();
     ctx.fill();
-    drawMiniStar(cx, cy - 2, 6, 2.2, '#facc15');
+    this._drawMiniStar(ctx, cx, cy - 2, 6, 2.2, '#facc15');
 
     // 4. Triangular pink fox ears with dark tips & white inner triangles
     ctx.fillStyle = '#e85a77';
@@ -1164,8 +1249,8 @@ export class SceneRenderer {
     ctx.lineTo(cx - 12, cy - 37);
     ctx.stroke();
 
-    drawMiniStar(cx - 13, cy - 46, 3.3, 1.2, '#facc15');
-    drawMiniStar(cx + 11, cy - 46, 3.3, 1.2, '#facc15');
+    this._drawMiniStar(ctx, cx - 13, cy - 46, 3.3, 1.2, '#facc15');
+    this._drawMiniStar(ctx, cx + 11, cy - 46, 3.3, 1.2, '#facc15');
 
     // Simple heart ahoge on top
     ctx.strokeStyle = '#e85a77';
@@ -1176,7 +1261,7 @@ export class SceneRenderer {
     ctx.bezierCurveTo(cx + 1, cy - 68, cx + 8, cy - 66, cx + 2, cy - 58);
     ctx.stroke();
 
-    // 6. Matching name tag pill (same position as drawCharacterSprite)
+    // 6. Matching name tag pill
     ctx.fillStyle = 'rgba(7, 13, 30, 0.84)';
     ctx.fillRect(cx - 42, cy + 52, 84, 20);
     ctx.fillStyle = '#fef3c7';
@@ -1186,7 +1271,7 @@ export class SceneRenderer {
     ctx.textAlign = 'left';
   }
 
-  drawCharacterSprite(ctx, cx, cy, bodyColor, headColor, name, foxEars) {
+  drawCharacterSprite(ctx, cx, cy, bodyColor, headColor, name) {
     // Body
     ctx.fillStyle = bodyColor;
     ctx.beginPath();
@@ -1199,18 +1284,6 @@ export class SceneRenderer {
     ctx.arc(cx, cy - 38, 20, 0, Math.PI * 2);
     ctx.fill();
 
-    if (foxEars) {
-      ctx.fillStyle = bodyColor;
-      ctx.beginPath();
-      ctx.moveTo(cx - 18, cy - 52);
-      ctx.lineTo(cx - 10, cy - 70);
-      ctx.lineTo(cx - 2, cy - 54);
-      ctx.moveTo(cx + 2, cy - 54);
-      ctx.lineTo(cx + 10, cy - 70);
-      ctx.lineTo(cx + 18, cy - 52);
-      ctx.fill();
-    }
-
     // Name tag pill
     ctx.fillStyle = 'rgba(7, 13, 30, 0.84)';
     ctx.fillRect(cx - 42, cy + 52, 84, 20);
@@ -1221,7 +1294,7 @@ export class SceneRenderer {
     ctx.textAlign = 'left';
   }
 
-  drawSeedMagazineProp(ctx, x, y, w, h, compact = false) {
+  drawSeedMagazineProp(ctx, x, y, w, h) {
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(x, y, w, h);
     ctx.strokeStyle = '#38bdf8';
@@ -1230,10 +1303,10 @@ export class SceneRenderer {
 
     const splitX = x + Math.round(w * 0.46);
     ctx.fillStyle = '#e0f2fe';
-    ctx.fillRect(splitX, y + 4, w - (splitX - x) - 4, h - (compact ? 22 : 34));
+    ctx.fillRect(splitX, y + 4, w - (splitX - x) - 4, h - 22);
 
     const avX = x + Math.round(w * 0.24);
-    const avY = y + Math.round(h * (compact ? 0.34 : 0.26));
+    const avY = y + Math.round(h * 0.34);
     ctx.fillStyle = '#cbd5e1';
     ctx.beginPath();
     ctx.moveTo(avX - 8, avY - 4);
@@ -1245,27 +1318,23 @@ export class SceneRenderer {
     ctx.fill();
     ctx.fillStyle = '#e2e8f0';
     ctx.beginPath();
-    ctx.arc(avX, avY, compact ? 7 : 9, 0, Math.PI * 2);
+    ctx.arc(avX, avY, 7, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#1e293b';
-    ctx.fillRect(avX - 7, avY + (compact ? 7 : 10), 14, compact ? 16 : 38);
+    ctx.fillRect(avX - 7, avY + 7, 14, 16);
     ctx.fillStyle = '#dc2626';
-    ctx.fillRect(avX - 1.5, avY + (compact ? 8 : 11), 3, compact ? 8 : 14);
+    ctx.fillRect(avX - 1.5, avY + 8, 3, 8);
 
     ctx.fillStyle = '#0369a1';
-    const lineCount = compact ? 5 : 10;
-    for (let i = 0; i < lineCount; i += 1) {
-      const ly = y + 9 + i * (compact ? 7 : 9);
+    for (let i = 0; i < 5; i += 1) {
+      const ly = y + 9 + i * 7;
       const lw = (i % 2 === 0 ? 0.42 : 0.32) * w;
       ctx.fillRect(splitX + 4, ly, lw, 2);
     }
 
     ctx.fillStyle = '#0284c7';
-    ctx.font = compact ? 'bold 8px sans-serif' : 'bold 9px sans-serif';
-    ctx.fillText(compact ? 'REAL SEED' : 'MEETING THE', x + 6, y + h - (compact ? 8 : 16));
-    if (!compact) {
-      ctx.fillText('REAL SEED', x + 12, y + h - 5);
-    }
+    ctx.font = 'bold 8px sans-serif';
+    ctx.fillText('REAL SEED', x + 6, y + h - 8);
   }
 
   drawSupplyCrate(ctx, x, y, w, h, { searched = false, label = 'SUPPLY CRATE', festive = false } = {}) {
@@ -1282,17 +1351,17 @@ export class SceneRenderer {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
     ctx.fillRect(x + 2, y + h - 10, w - 4, 8);
 
-    // Horizontal plank grooves
+    // Horizontal plank grooves batched into one stroke
     ctx.strokeStyle = plankEdge;
     ctx.lineWidth = 2;
     const rows = Math.max(2, Math.floor(h / 28));
+    ctx.beginPath();
     for (let i = 1; i < rows; i += 1) {
       const py = y + Math.round((h * i) / rows);
-      ctx.beginPath();
       ctx.moveTo(x + 5, py);
       ctx.lineTo(x + w - 5, py);
-      ctx.stroke();
     }
+    ctx.stroke();
 
     // Diagonal crate brace
     ctx.strokeStyle = searched ? 'rgba(120, 113, 108, 0.35)' : 'rgba(250, 204, 21, 0.25)';
@@ -1310,20 +1379,20 @@ export class SceneRenderer {
     ctx.lineWidth = 1.5;
     ctx.strokeRect(x + 6, y + 6, w - 12, h - 12);
 
-    // Corner metal brackets with rivets
-    ctx.fillStyle = trimCol;
+    // Corner metal brackets with rivets (no throwaway nested arrays)
     const b = 10;
-    [
-      [x, y],
-      [x + w - b, y],
-      [x, y + h - b],
-      [x + w - b, y + h - b],
-    ].forEach(([bx, by]) => {
-      ctx.fillRect(bx, by, b, b);
-      ctx.fillStyle = '#1c1917';
-      ctx.fillRect(bx + 4, by + 4, 2, 2);
-      ctx.fillStyle = trimCol;
-    });
+    const rightX = x + w - b;
+    const botY = y + h - b;
+    ctx.fillStyle = trimCol;
+    ctx.fillRect(x, y, b, b);
+    ctx.fillRect(rightX, y, b, b);
+    ctx.fillRect(x, botY, b, b);
+    ctx.fillRect(rightX, botY, b, b);
+    ctx.fillStyle = '#1c1917';
+    ctx.fillRect(x + 4, y + 4, 2, 2);
+    ctx.fillRect(rightX + 4, y + 4, 2, 2);
+    ctx.fillRect(x + 4, botY + 4, 2, 2);
+    ctx.fillRect(rightX + 4, botY + 4, 2, 2);
 
     // Festive ribbon or opened lid shadow
     if (festive && !searched) {
@@ -1436,15 +1505,17 @@ export class SceneRenderer {
       ctx.fillRect(x + 6, y + 6, w - 12, h - 12);
       ctx.fillStyle = '#475569';
       ctx.fillRect(x + 8, y + 8, w - 16, Math.round((h - 18) / 2));
-      // Diagonal industrial tread lines
+
+      // Diagonal industrial tread lines batched into one stroke
       ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
       ctx.lineWidth = 1.5;
+      ctx.beginPath();
       for (let dx = 12; dx < w - 14; dx += 14) {
-        ctx.beginPath();
         ctx.moveTo(x + dx, y + 10);
         ctx.lineTo(x + dx - 6, y + h - 10);
-        ctx.stroke();
       }
+      ctx.stroke();
+
       // Center seam + steel pull ring
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 2;
@@ -1467,12 +1538,10 @@ export class SceneRenderer {
 
     // 4 corner bolts
     ctx.fillStyle = '#cbd5e1';
-    [
-      [x + 4, y + 4],
-      [x + w - 7, y + 4],
-      [x + 4, y + h - 7],
-      [x + w - 7, y + h - 7],
-    ].forEach(([bx, by]) => ctx.fillRect(bx, by, 3, 3));
+    ctx.fillRect(x + 4, y + 4, 3, 3);
+    ctx.fillRect(x + w - 7, y + 4, 3, 3);
+    ctx.fillRect(x + 4, y + h - 7, 3, 3);
+    ctx.fillRect(x + w - 7, y + h - 7, 3, 3);
 
     // Compact label badge
     ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
@@ -1499,13 +1568,12 @@ export class SceneRenderer {
     ctx.fillRect(x + 4, shelf2Y, w - 8, 7);
 
     // Background archived books / binders
-    const spines = ['#334155', '#475569', '#1e3a8a', '#312e81', '#3f6212'];
-    spines.forEach((col, i) => {
-      ctx.fillStyle = col;
+    for (let i = 0; i < BOOK_SPINES.length; i += 1) {
+      ctx.fillStyle = BOOK_SPINES[i];
       ctx.fillRect(x + 14 + i * 16, shelf2Y - 26, 12, 26);
       ctx.fillStyle = 'rgba(255,255,255,0.22)';
       ctx.fillRect(x + 16 + i * 16, shelf2Y - 20, 8, 3);
-    });
+    }
 
     if (!searched) {
       // Unsearched Holiday Stream VOD tape & pink satin ribbon spool
@@ -1597,7 +1665,8 @@ export class SceneRenderer {
     // Twin door panels
     const doorW = Math.round((w - 18) / 2);
     const doorH = h - 16;
-    [x + 6, x + 12 + doorW].forEach((dx, idx) => {
+    for (let idx = 0; idx < 2; idx += 1) {
+      const dx = idx === 0 ? x + 6 : x + 12 + doorW;
       ctx.fillStyle = searched ? '#27272a' : '#451a03';
       ctx.fillRect(dx, y + 8, doorW, doorH);
       ctx.strokeStyle = searched ? '#52525b' : '#b45309';
@@ -1614,7 +1683,7 @@ export class SceneRenderer {
       ctx.fillStyle = '#cbd5e1';
       const hx = idx === 0 ? dx + doorW - 10 : dx + 7;
       ctx.fillRect(hx, y + Math.round(h / 2) - 8, 3, 18);
-    });
+    }
 
     // Center padlock / status clasp
     ctx.fillStyle = searched ? '#52525b' : '#facc15';
@@ -1681,13 +1750,14 @@ export class SceneRenderer {
       }
       ctx.stroke();
     } else if (mode === 'folders') {
-      ['#38bdf8', '#facc15', '#f472b6'].forEach((col, idx) => {
-        const fx = sx + 14 + idx * Math.floor((sw - 38) / 3);
-        const fy = sy + Math.round(sh / 2) - 10;
-        ctx.fillStyle = col;
+      const gap = Math.floor((sw - 38) / 3);
+      const fy = sy + Math.round(sh / 2) - 10;
+      for (let idx = 0; idx < TERMINAL_FOLDERS.length; idx += 1) {
+        const fx = sx + 14 + idx * gap;
+        ctx.fillStyle = TERMINAL_FOLDERS[idx];
         ctx.fillRect(fx, fy - 4, 12, 4);
         ctx.fillRect(fx, fy, 26, 20);
-      });
+      }
     } else if (mode === 'circuit') {
       ctx.strokeStyle = done ? '#34d399' : '#f43f5e';
       ctx.lineWidth = 2;
@@ -1721,10 +1791,10 @@ export class SceneRenderer {
 
     // Bottom control buttons
     const deckY = y + h - 22;
-    ['#38bdf8', '#facc15', '#34d399'].forEach((col, i) => {
-      ctx.fillStyle = col;
+    for (let i = 0; i < TERMINAL_BUTTONS.length; i += 1) {
+      ctx.fillStyle = TERMINAL_BUTTONS[i];
       ctx.fillRect(sx + i * 22, deckY, 14, 8);
-    });
+    }
     ctx.fillStyle = '#334155';
     ctx.fillRect(sx + sw - 32, deckY, 32, 8);
     ctx.restore();
@@ -1778,14 +1848,15 @@ export class SceneRenderer {
     const dy = y + 42;
     const dh = h - 48;
     const dw = Math.round((w - 28) / 2);
-    [x + 12, x + 16 + dw].forEach((dx) => {
+    for (let i = 0; i < 2; i += 1) {
+      const dx = i === 0 ? x + 12 : x + 16 + dw;
       ctx.fillStyle = unlocked ? '#1e3a8a' : '#27272a';
       ctx.fillRect(dx, dy, dw, dh);
       ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
       ctx.fillRect(dx + 8, dy + 8, 12, dh - 16);
       ctx.strokeStyle = '#3f3f46';
       ctx.strokeRect(dx, dy, dw, dh);
-    });
+    }
 
     // Side keycard reader pad
     ctx.fillStyle = '#18181b';
@@ -1870,10 +1941,10 @@ export class SceneRenderer {
     ctx.strokeRect(x + 12, y + 46, w - 24, 118);
 
     if (kind === 'logs') {
-      ['#facc15', '#38bdf8', '#f472b6', '#e2e8f0'].forEach((col, i) => {
-        ctx.fillStyle = col;
+      for (let i = 0; i < BACKROOMS_LOG_BARS.length; i += 1) {
+        ctx.fillStyle = BACKROOMS_LOG_BARS[i];
         ctx.fillRect(x + 24, y + 66 + i * 20, w - 56 - (i % 2) * 20, 8);
-      });
+      }
     } else if (kind === 'dev') {
       ctx.fillStyle = '#4ade80';
       ctx.font = 'bold 11px monospace';
@@ -1912,12 +1983,18 @@ export class SceneRenderer {
     ctx.fillText(label, x + 16, y + 33);
   }
 
-  drawSnow(ctx, w, h, alpha) {
+  /**
+   * Advances and renders all 44 snowflakes in a single batched `fill()` call.
+   * Uses delta-time (`dt`) normalized to our 30 FPS baseline so snow falls at
+   * the same visual speed regardless of monitor refresh rate.
+   */
+  drawSnow(ctx, w, h, alpha, dt = 1 / 30) {
+    const step = Math.min(Math.max(dt, 0.001), 0.1) * 30;
     ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
     ctx.beginPath();
     for (const f of this.snowflakes) {
-      f.y += f.speed;
-      f.x += f.drift;
+      f.y += f.speed * step;
+      f.x += f.drift * step;
       if (f.y > h) {
         f.y = -4;
         f.x = Math.random() * w;
@@ -1925,6 +2002,7 @@ export class SceneRenderer {
       if (f.x < 0) f.x = w;
       if (f.x > w) f.x = 0;
 
+      // Move the pen before each `arc` so separate snowflakes don't connect with a line.
       ctx.moveTo(f.x + f.r, f.y);
       ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
     }

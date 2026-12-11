@@ -1,13 +1,46 @@
+/**
+ * ============================================================================
+ * DialogueManager.js — Typewriter Dialogue, Branching Choices & Popups
+ * ============================================================================
+ *
+ * WHAT THIS FILE DOES:
+ *   Powers the conversation box at the bottom of the screen, Navi-FAAC's
+ *   right-click inspection notes, and Firefox's glitched 4th-wall popups.
+ *   It reads dialogue "nodes" from `js/data/dialogues.js`, animates text
+ *   letter-by-letter, applies side-effects (giving items, setting flags),
+ *   and renders numbered choice buttons.
+ *
+ * HOW IT CONNECTS:
+ *   Created in `js/main.js`. `SceneManager` and `ModalsManager` call
+ *   `dialogue.start(nodeId)` or `dialogue.showFaacInspect(...)`.
+ *
+ * KEY CODING CONCEPTS DEMONSTRATED HERE:
+ *   1. Mini-Markdown Parsing (`parseBoldSegments`) — using a regular expression
+ *      loop (`re.exec`) to turn `**bold**` into highlighted spans.
+ *   2. Safe Incremental DOM Updates — appending one character via
+ *      `Text.appendData()` instead of rebuilding `innerHTML` every 18ms (faster
+ *      and inherently safe against XSS HTML-injection!).
+ *   3. `DocumentFragment` — batching multiple DOM nodes off-screen before
+ *      inserting them into the page in one step.
+ *   4. State-Machine Flow (`isOpen`, `isTyping`) + `event.stopPropagation()`.
+ * ============================================================================
+ */
+
 import { CRAFTING_RECIPES } from '../data/items.js';
 
-function escapeHtml(str) {
-  return String(str)
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
-}
+const NAVI_CALLS = ['Hey! Listen!', 'Hey! Look!', 'Listen!', 'Watch out!'];
 
+// Build an O(1) lookup Map once at startup instead of searching the array every time.
+const RECIPE_BY_ID = new Map(CRAFTING_RECIPES.map((recipe) => [recipe.id, recipe]));
+
+/**
+ * Splits a string containing `**bold**` markers into plain/bold segment objects.
+ * Because we render these segments via `document.createTextNode()`, HTML tags
+ * inside text are automatically treated as harmless literal characters.
+ *
+ * @param {string} rawText
+ * @returns {{ segments: Array<{ text: string, bold: boolean }>, plainLength: number }}
+ */
 function parseBoldSegments(rawText) {
   const text = String(rawText ?? '');
   const segments = [];
@@ -28,17 +61,26 @@ function parseBoldSegments(rawText) {
   return { segments, plainLength };
 }
 
-function renderSegmentsHtml(parsed, charLimit = Infinity) {
-  let remaining = charLimit;
-  let html = '';
+/**
+ * Builds a `DocumentFragment` from parsed bold/plain segments without touching `innerHTML`.
+ *
+ * @param {{ segments: Array<{ text: string, bold: boolean }> }} parsed
+ * @returns {DocumentFragment}
+ */
+function buildSegmentsFragment(parsed) {
+  const frag = document.createDocumentFragment();
   for (const seg of parsed.segments) {
-    if (remaining <= 0) break;
-    const slice = seg.text.slice(0, remaining);
-    remaining -= slice.length;
-    const escaped = escapeHtml(slice);
-    html += seg.bold ? `<strong class="dlg-code-word">${escaped}</strong>` : escaped;
+    if (!seg.text) continue;
+    if (seg.bold) {
+      const strong = document.createElement('strong');
+      strong.className = 'dlg-code-word';
+      strong.textContent = seg.text;
+      frag.appendChild(strong);
+    } else {
+      frag.appendChild(document.createTextNode(seg.text));
+    }
   }
-  return html;
+  return frag;
 }
 
 const KIICHAN_PORTRAIT_SVG = `
@@ -86,10 +128,6 @@ const KIICHAN_PORTRAIT_SVG = `
 </svg>
 `;
 
-/**
- * Handles typewriter dialogue trees, FAAC right-click inspections,
- * and glitched Firefox 4th-wall meta pop-ups.
- */
 export class DialogueManager {
   /**
    * @param {object} options
@@ -137,17 +175,30 @@ export class DialogueManager {
     this.isTyping = false;
     this.currentNode = null;
     this.fullText = '';
+    this.parsedText = { segments: [], plainLength: 0 };
     this.charIndex = 0;
+    this.segIdx = 0;
+    this.segCharIdx = 0;
+    this.currentTextNode = null;
+    this.lastPortraitKey = null;
     this.typeTimer = null;
     this.pendingAction = null;
     this.faacHideTimer = null;
     this.firefoxHideTimer = null;
 
-    this.el.box.addEventListener('click', () => this.handleBoxAdvance());
-    this.el.faacClose.addEventListener('click', () => this.hideFaacInspect());
-    this.el.firefoxClose.addEventListener('click', () => this.hideFirefoxGlitch());
+    this._onBoxClick = () => this.handleBoxAdvance();
+    this._onFaacCloseClick = () => this.hideFaacInspect();
+    this._onFirefoxCloseClick = () => this.hideFirefoxGlitch();
+
+    this.el.box.addEventListener('click', this._onBoxClick);
+    this.el.faacClose.addEventListener('click', this._onFaacCloseClick);
+    this.el.firefoxClose.addEventListener('click', this._onFirefoxCloseClick);
   }
 
+  /**
+   * Opens and begins playing a dialogue node by its ID from `DIALOGUES`.
+   * @param {string} nodeId
+   */
   start(nodeId) {
     const node = this.dialogues[nodeId];
     if (!node) {
@@ -166,8 +217,7 @@ export class DialogueManager {
     if (objectKey) {
       this.state.recordInspection(objectKey);
     }
-    const naviCalls = ['Hey! Listen!', 'Hey! Look!', 'Listen!', 'Watch out!'];
-    const call = naviCalls[Math.floor(Math.random() * naviCalls.length)];
+    const call = NAVI_CALLS[Math.floor(Math.random() * NAVI_CALLS.length)];
     let cleanText = (text || '').trim();
     if (cleanText.startsWith('FAAC:')) {
       cleanText = cleanText.slice(5).trim();
@@ -179,7 +229,9 @@ export class DialogueManager {
       /^(Hey!|Listen!|Watch out!)/i.test(cleanText) ? cleanText : `${call} ${cleanText}`;
 
     this.el.faacTitle.textContent = title;
-    this.el.faacText.innerHTML = renderSegmentsHtml(parseBoldSegments(`🧚 "${formatted}"`));
+    this.el.faacText.replaceChildren(
+      buildSegmentsFragment(parseBoldSegments(`🧚 "${formatted}"`))
+    );
     this.el.faacBox.classList.remove('hidden');
 
     if (this.faacHideTimer) {
@@ -198,7 +250,7 @@ export class DialogueManager {
 
   showFirefoxGlitch(text, durationMs = 8500) {
     this.audio.playFirefoxGlitch();
-    this.el.firefoxText.innerHTML = renderSegmentsHtml(parseBoldSegments(text));
+    this.el.firefoxText.replaceChildren(buildSegmentsFragment(parseBoldSegments(text)));
     this.el.firefoxBox.classList.remove('hidden');
 
     if (this.firefoxHideTimer) {
@@ -215,33 +267,51 @@ export class DialogueManager {
     }
   }
 
+  _updatePortrait(node) {
+    const speaker = node.speaker || '';
+    if (speaker.startsWith('Kiichan') || node.portrait === 'kiichan') {
+      if (this.lastPortraitKey !== 'kiichan') {
+        this.el.portrait.innerHTML = KIICHAN_PORTRAIT_SVG;
+        this.lastPortraitKey = 'kiichan';
+      }
+      return;
+    }
+    const emoji =
+      speaker.startsWith('FAAC') && (!node.portrait || node.portrait === '🎩')
+        ? '🧚'
+        : node.portrait || '🦊';
+    const key = `emoji:${emoji}`;
+    if (this.lastPortraitKey !== key) {
+      this.el.portrait.textContent = emoji;
+      this.lastPortraitKey = key;
+    }
+  }
+
   showNode(node) {
     this.clearTimer();
     this.currentNode = node;
     this.isOpen = true;
     this.pendingAction = null;
 
-    if (this.applyEffects(node)) {
+    if (this.applyEffects(node).banned) {
       return;
     }
 
     this.el.box.classList.remove('hidden');
     this.el.speaker.textContent = node.speaker || 'Narrator';
-    if ((node.speaker || '').startsWith('Kiichan') || node.portrait === 'kiichan') {
-      this.el.portrait.innerHTML = KIICHAN_PORTRAIT_SVG;
-    } else if ((node.speaker || '').startsWith('FAAC') && (!node.portrait || node.portrait === '🎩')) {
-      this.el.portrait.textContent = '🧚';
-    } else {
-      this.el.portrait.textContent = node.portrait || '🦊';
-    }
-    this.el.choices.innerHTML = '';
+    this._updatePortrait(node);
+
+    this.el.choices.replaceChildren();
     this.el.choices.classList.add('hidden');
     this.el.continueHint.classList.add('hidden');
 
     this.fullText = typeof node.text === 'function' ? node.text(this.state) : node.text || '';
     this.parsedText = parseBoldSegments(this.fullText);
     this.charIndex = 0;
-    this.el.text.innerHTML = '';
+    this.segIdx = 0;
+    this.segCharIdx = 0;
+    this.currentTextNode = null;
+    this.el.text.replaceChildren();
     this.isTyping = true;
 
     if (!this.parsedText.plainLength) {
@@ -249,9 +319,34 @@ export class DialogueManager {
       return;
     }
 
+    // Typewriter tick: append 1 character directly onto the active DOM Text node.
+    // This avoids rebuilding the full HTML string 55 times per second!
     this.typeTimer = window.setInterval(() => {
-      this.charIndex += 1;
-      this.el.text.innerHTML = renderSegmentsHtml(this.parsedText, this.charIndex);
+      const segs = this.parsedText.segments;
+      while (this.segIdx < segs.length && this.segCharIdx >= segs[this.segIdx].text.length) {
+        this.segIdx += 1;
+        this.segCharIdx = 0;
+        this.currentTextNode = null;
+      }
+
+      if (this.segIdx < segs.length) {
+        const seg = segs[this.segIdx];
+        if (!this.currentTextNode) {
+          this.currentTextNode = document.createTextNode('');
+          if (seg.bold) {
+            const strong = document.createElement('strong');
+            strong.className = 'dlg-code-word';
+            strong.appendChild(this.currentTextNode);
+            this.el.text.appendChild(strong);
+          } else {
+            this.el.text.appendChild(this.currentTextNode);
+          }
+        }
+        this.currentTextNode.appendData(seg.text[this.segCharIdx]);
+        this.segCharIdx += 1;
+        this.charIndex += 1;
+      }
+
       if (this.charIndex % 3 === 1) {
         this.audio.playTypeBlip();
       }
@@ -261,13 +356,23 @@ export class DialogueManager {
     }, 18);
   }
 
-  applyEffects(target) {
+  /**
+   * Executes declarative side-effects attached to a dialogue node or choice
+   * (flags, items, Stardust, cards, recipes, legs, and follow-up actions).
+   *
+   * @param {object} target
+   * @param {{ skipRefresh?: boolean }} [options]
+   * @returns {{ banned: boolean, changed: boolean }}
+   */
+  applyEffects(target, { skipRefresh = false } = {}) {
     let changed = false;
 
     if (target.setFlags) {
-      for (const [key, value] of Object.entries(target.setFlags)) {
-        this.state.setFlag(key, value);
-      }
+      this.state.batch(() => {
+        for (const [key, value] of Object.entries(target.setFlags)) {
+          this.state.setFlag(key, value);
+        }
+      });
       changed = true;
     }
     if (target.giveItem) {
@@ -313,7 +418,7 @@ export class DialogueManager {
     ];
     for (const recipeId of learnedRecipes) {
       if (this.state.learnRecipe(recipeId)) {
-        const recipe = CRAFTING_RECIPES.find((r) => r.id === recipeId);
+        const recipe = RECIPE_BY_ID.get(recipeId);
         const itemName = (recipe && this.items[recipe.result]?.name) || recipeId;
         if (!target.giveItem) {
           this.audio.playPickup();
@@ -343,7 +448,7 @@ export class DialogueManager {
       const banned = this.state.loseLeg();
       if (banned) {
         this.close();
-        return true;
+        return { banned: true, changed: true };
       }
       changed = true;
     }
@@ -360,17 +465,18 @@ export class DialogueManager {
       this.pendingAction = () => this.onGotoScene(target.gotoScene);
     }
 
-    if (changed) {
+    if (changed && !skipRefresh) {
       this.onRefreshScene();
     }
-    return false;
+    return { banned: false, changed };
   }
 
   finishTyping() {
     this.clearTimer();
     this.isTyping = false;
-    this.el.text.innerHTML = renderSegmentsHtml(
-      this.parsedText || parseBoldSegments(this.fullText)
+    this.currentTextNode = null;
+    this.el.text.replaceChildren(
+      buildSegmentsFragment(this.parsedText || parseBoldSegments(this.fullText))
     );
 
     const visibleChoices = this.getVisibleChoices();
@@ -391,7 +497,7 @@ export class DialogueManager {
   }
 
   renderChoices(choices) {
-    this.el.choices.innerHTML = '';
+    const frag = document.createDocumentFragment();
     choices.forEach((choice, index) => {
       const blocked =
         typeof choice.isBlocked === 'function' ? choice.isBlocked(this.state) : Boolean(choice.isBlocked);
@@ -403,11 +509,13 @@ export class DialogueManager {
       }
       btn.textContent = `${index + 1}. ${choice.text}`;
       btn.addEventListener('click', (event) => {
+        // Stop click from bubbling up to `#dialogue-box`, which would treat it as "advance".
         event.stopPropagation();
         this.activateChoice(choice, btn);
       });
-      this.el.choices.appendChild(btn);
+      frag.appendChild(btn);
     });
+    this.el.choices.replaceChildren(frag);
     this.el.choices.classList.remove('hidden');
   }
 
@@ -431,7 +539,7 @@ export class DialogueManager {
     if (typeof choice.action === 'function') {
       choice.action(this.state);
     }
-    if (this.applyEffects(choice)) {
+    if (this.applyEffects(choice, { skipRefresh: true }).banned) {
       return;
     }
     this.onRefreshScene();
@@ -518,8 +626,9 @@ export class DialogueManager {
     this.isTyping = false;
     this.currentNode = null;
     this.pendingAction = null;
+    this.currentTextNode = null;
     this.el.box.classList.add('hidden');
-    this.el.choices.innerHTML = '';
+    this.el.choices.replaceChildren();
     this.el.choices.classList.add('hidden');
   }
 
@@ -528,5 +637,14 @@ export class DialogueManager {
       window.clearInterval(this.typeTimer);
       this.typeTimer = null;
     }
+  }
+
+  destroy() {
+    this.close();
+    this.hideFaacInspect();
+    this.hideFirefoxGlitch();
+    this.el.box.removeEventListener('click', this._onBoxClick);
+    this.el.faacClose.removeEventListener('click', this._onFaacCloseClick);
+    this.el.firefoxClose.removeEventListener('click', this._onFirefoxCloseClick);
   }
 }

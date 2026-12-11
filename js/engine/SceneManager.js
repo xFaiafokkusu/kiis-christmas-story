@@ -1,3 +1,29 @@
+/**
+ * ============================================================================
+ * SceneManager.js — Room Navigation, Hotspot Hitboxes & Render Loop
+ * ============================================================================
+ *
+ * WHAT THIS FILE DOES:
+ *   Loads each room (`discord_hub`, `meme_archive`, etc.), layers transparent
+ *   clickable `<button>` hotspots over the `<canvas>` artwork, handles Left-Click
+ *   interactions (plus using bag items on objects) and Right-Click FAAC inspections,
+ *   manages spontaneous Gustavo & ANTonio Easter-egg spawns, and runs the 30 FPS
+ *   `requestAnimationFrame` animation loop.
+ *
+ * HOW IT CONNECTS:
+ *   Created in `js/main.js`. Delegates drawing to `SceneRenderer` and
+ *   conversations to `DialogueManager`.
+ *
+ * KEY CODING CONCEPTS DEMONSTRATED HERE:
+ *   1. `requestAnimationFrame` Loop + Frame Throttling (capping redraws at ~30 FPS).
+ *   2. `Set` for O(1) Membership Checks (`ANTONIO_SCENES.has(sceneId)`).
+ *   3. Percentage Hitboxes (`left: X%`) over a responsive 16:9 Canvas.
+ *   4. Pity Timer RNG — guaranteeing rare Easter eggs eventually appear so players
+ *      aren't softlocked out of 100% completion by bad luck.
+ *   5. `DocumentFragment` — building all hotspot buttons before touching the live DOM.
+ * ============================================================================
+ */
+
 import { getHotspotBounds } from './RunRandomizer.js';
 import { SceneRenderer } from './SceneRenderer.js';
 
@@ -39,10 +65,6 @@ const ANTONIO_SPOTS = {
   admin_tower: DEFAULT_ROOM_SPOTS,
 };
 
-/**
- * Manages scene loading, hotspot rendering, Left-Click interactions,
- * Right-Click FAAC inspections, and dynamic Gustavo / ANTonio spawns.
- */
 export class SceneManager {
   /**
    * @param {object} options
@@ -73,6 +95,17 @@ export class SceneManager {
     this.antonioTimerId = null;
     this.antonioMisses = 0;
 
+    // Reusable API object passed to hotspot callbacks (`onInteract`, `onUseItem`)
+    // so we don't allocate a fresh object and 5 closures on every click.
+    this._engineApi = {
+      dialogue: this.dialogue,
+      loadScene: (id) => this.loadScene(id),
+      refreshScene: () => this.renderHotspots(),
+      triggerEnding: (endingId) => this.onTriggerEnding(endingId),
+      openImage: (opts) => this.onOpenImage?.(opts),
+      openMinigame: (id) => this.onOpenMinigame?.(id),
+    };
+
     this.rafId = null;
     this.lastDrawTime = 0;
     this.startLoop();
@@ -98,7 +131,13 @@ export class SceneManager {
       const visibleHere =
         Boolean(sceneId) && this.state.getFlag('antonioPresentInScene') === sceneId;
 
-      if (this.dialogue.isOpen || !sceneId || !ANTONIO_SCENES.has(sceneId)) {
+      // Skip background mutations & DOM rebuilds while the tab is hidden or dialogue is open.
+      if (
+        (typeof document !== 'undefined' && document.hidden) ||
+        this.dialogue.isOpen ||
+        !sceneId ||
+        !ANTONIO_SCENES.has(sceneId)
+      ) {
         this.scheduleAntonioEvent(visibleHere);
         return;
       }
@@ -111,13 +150,16 @@ export class SceneManager {
       }
 
       const chance = sceneId === 'discord_hub' ? 0.3 : 0.16;
+      // Pity timer guarantees ANTonio spawns after 8 misses if not yet discovered.
       const pityTriggered =
         !this.state.hasSecret('antonio_visited') && this.antonioMisses >= 8;
 
       if (pityTriggered || Math.random() < chance) {
         this.antonioMisses = 0;
-        this.state.setFlag('antonioPos', this.pickAntonioSpot(sceneId));
-        this.state.setFlag('antonioPresentInScene', sceneId);
+        this.state.batch(() => {
+          this.state.setFlag('antonioPos', this.pickAntonioSpot(sceneId));
+          this.state.setFlag('antonioPresentInScene', sceneId);
+        });
         this.renderHotspots();
         this.scheduleAntonioEvent(true);
       } else {
@@ -129,11 +171,7 @@ export class SceneManager {
 
   setInspectMode(enabled) {
     this.inspectMode = Boolean(enabled);
-    if (this.inspectMode) {
-      this.el.viewport.classList.add('inspect-cursor');
-    } else {
-      this.el.viewport.classList.remove('inspect-cursor');
-    }
+    this.el.viewport.classList.toggle('inspect-cursor', this.inspectMode);
   }
 
   loadScene(sceneId) {
@@ -143,38 +181,40 @@ export class SceneManager {
       return;
     }
 
-    if (this.state.currentScene !== sceneId) {
-      this.state.setScene(sceneId);
-    }
-
-    // Background ambient & Backrooms audio control
-    this.audio.setMusicTrack(sceneId === 'backrooms' ? 'backrooms' : 'ambient');
-
-    // Gustavo sneaks exclusively into #mod-sanctuary until discovered
-    if (!this.state.hasSecret('gustavo_spotted') && GUSTAVO_SCENES.has(sceneId)) {
-      this.state.setFlag('gustavoPresentInScene', sceneId);
-    } else {
-      this.state.setFlag('gustavoPresentInScene', null);
-    }
-
-    // Roll spontaneous ANTonio visit across rooms & random positions
-    const isHub = sceneId === 'discord_hub';
-    const chance = isHub ? 0.18 : 0.1;
-    const pityFallback =
-      isHub && !this.state.hasSecret('antonio_visited') && this.antonioMisses >= 9;
     let antonioAppeared = false;
-
-    if (ANTONIO_SCENES.has(sceneId) && (pityFallback || Math.random() < chance)) {
-      this.antonioMisses = 0;
-      antonioAppeared = true;
-      this.state.setFlag('antonioPos', this.pickAntonioSpot(sceneId));
-      this.state.setFlag('antonioPresentInScene', sceneId);
-    } else {
-      if (ANTONIO_SCENES.has(sceneId)) {
-        this.antonioMisses += 1;
+    this.state.batch(() => {
+      if (this.state.currentScene !== sceneId) {
+        this.state.setScene(sceneId);
       }
-      this.state.setFlag('antonioPresentInScene', null);
-    }
+
+      // Gustavo sneaks exclusively into #mod-sanctuary until discovered.
+      if (!this.state.hasSecret('gustavo_spotted') && GUSTAVO_SCENES.has(sceneId)) {
+        this.state.setFlag('gustavoPresentInScene', sceneId);
+      } else {
+        this.state.setFlag('gustavoPresentInScene', null);
+      }
+
+      // Roll spontaneous ANTonio visit across rooms & random positions.
+      const isHub = sceneId === 'discord_hub';
+      const chance = isHub ? 0.18 : 0.1;
+      const pityFallback =
+        isHub && !this.state.hasSecret('antonio_visited') && this.antonioMisses >= 9;
+
+      if (ANTONIO_SCENES.has(sceneId) && (pityFallback || Math.random() < chance)) {
+        this.antonioMisses = 0;
+        antonioAppeared = true;
+        this.state.setFlag('antonioPos', this.pickAntonioSpot(sceneId));
+        this.state.setFlag('antonioPresentInScene', sceneId);
+      } else {
+        if (ANTONIO_SCENES.has(sceneId)) {
+          this.antonioMisses += 1;
+        }
+        this.state.setFlag('antonioPresentInScene', null);
+      }
+    });
+
+    // Background ambient & Backrooms audio control.
+    this.audio.setMusicTrack(sceneId === 'backrooms' ? 'backrooms' : 'ambient');
     this.scheduleAntonioEvent(antonioAppeared);
 
     this.activeScene = scene;
@@ -195,11 +235,10 @@ export class SceneManager {
 
   renderHotspots() {
     if (!this.activeScene) return;
-    this.el.hotspotsLayer.innerHTML = '';
 
     const hotspots = [...this.activeScene.hotspots];
 
-    // Add sneaky Gustavo ceiling-vent hotspot in #mod-sanctuary
+    // Add sneaky Gustavo ceiling-vent hotspot in #mod-sanctuary.
     if (this.state.getFlag('gustavoPresentInScene') === this.activeScene.id) {
       const gPos =
         this.state.run?.layout?.gustavoScene === 'mod_sanctuary' &&
@@ -219,7 +258,7 @@ export class SceneManager {
       });
     }
 
-    // Add dynamic ANTonio hotspot if visiting this scene
+    // Add dynamic ANTonio hotspot if visiting this scene.
     if (this.state.getFlag('antonioPresentInScene') === this.activeScene.id) {
       const aPos =
         this.state.getFlag('antonioPos') || this.pickAntonioSpot(this.activeScene.id);
@@ -235,6 +274,10 @@ export class SceneManager {
           'FAAC: "Oh, that’s **ANTONIO**! A friendly little ant who drops by to visit Kiichan from time to time. Very polite, zero legs lost—actually has six of them."',
       });
     }
+
+    // Batch all hotspot buttons in an off-screen DocumentFragment so the browser
+    // performs only ONE DOM replacement instead of reflowing per button.
+    const frag = document.createDocumentFragment();
 
     for (const hotspot of hotspots) {
       if (typeof hotspot.condition === 'function' && !hotspot.condition(this.state)) {
@@ -271,16 +314,19 @@ export class SceneManager {
       });
 
       btn.addEventListener('contextmenu', (event) => {
+        // Prevent the browser's default right-click menu so FAAC Inspect pops up instead.
         event.preventDefault();
         this.triggerFaacInspect(hotspot);
       });
 
-      this.el.hotspotsLayer.appendChild(btn);
+      frag.appendChild(btn);
     }
+
+    this.el.hotspotsLayer.replaceChildren(frag);
   }
 
   triggerFaacInspect(hotspot) {
-    if (!this.activeScene) return;
+    if (!this.activeScene || this.dialogue.isOpen) return;
     const labelText =
       typeof hotspot.label === 'function' ? hotspot.label(this.state) : hotspot.label;
     const text =
@@ -304,7 +350,7 @@ export class SceneManager {
       this.state.clearSelection();
 
       if (typeof handler === 'function') {
-        handler(this.state, this.getEngineApi());
+        handler(this.state, this._engineApi);
         this.renderHotspots();
         return;
       }
@@ -325,7 +371,7 @@ export class SceneManager {
     }
 
     if (typeof hotspot.onInteract === 'function') {
-      hotspot.onInteract(this.state, this.getEngineApi());
+      hotspot.onInteract(this.state, this._engineApi);
       this.renderHotspots();
       return;
     }
@@ -341,20 +387,16 @@ export class SceneManager {
   }
 
   getEngineApi() {
-    return {
-      dialogue: this.dialogue,
-      loadScene: (id) => this.loadScene(id),
-      refreshScene: () => this.renderHotspots(),
-      triggerEnding: (endingId) => this.onTriggerEnding(endingId),
-      openImage: (opts) => this.onOpenImage?.(opts),
-      openMinigame: (id) => this.onOpenMinigame?.(id),
-    };
+    return this._engineApi;
   }
 
   startLoop() {
+    if (this.rafId !== null) return;
     const ctx = this.el.canvas.getContext('2d');
-    const modalBackdrop = document.getElementById('modal-backdrop');
-    const disclaimerOverlay = document.getElementById('disclaimer-overlay');
+    const modalBackdrop = this.el.modalBackdrop || document.getElementById('modal-backdrop');
+    const disclaimerOverlay =
+      this.el.disclaimerOverlay || document.getElementById('disclaimer-overlay');
+
     const tick = (time = 0) => {
       this.rafId = window.requestAnimationFrame(tick);
       if (
@@ -364,12 +406,30 @@ export class SceneManager {
       ) {
         return;
       }
-      if (time - this.lastDrawTime < 32) {
+      // 30ms threshold cleanly hits ~30 FPS on 60Hz monitors (33.3ms per 2 frames)
+      // without accidentally dropping to 20 FPS when a frame arrives at 31.9ms.
+      if (this.lastDrawTime > 0 && time - this.lastDrawTime < 30) {
         return;
       }
+      const dt = this.lastDrawTime > 0 ? (time - this.lastDrawTime) / 1000 : 1 / 30;
       this.lastDrawTime = time;
-      this.renderer.draw(ctx, this.activeScene, this.state, time);
+      this.renderer.draw(ctx, this.activeScene, this.state, time, dt);
     };
     this.rafId = window.requestAnimationFrame(tick);
+  }
+
+  stopLoop() {
+    if (this.rafId !== null) {
+      window.cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+  }
+
+  destroy() {
+    this.stopLoop();
+    if (this.antonioTimerId !== null) {
+      window.clearTimeout(this.antonioTimerId);
+      this.antonioTimerId = null;
+    }
   }
 }

@@ -1,18 +1,33 @@
-import { getExitDestination, TASK_MINIGAME_META } from '../engine/RunRandomizer.js';
-
-function getStationLabel(state, stationId, fallback) {
-  const mgId = state?.run?.layout?.stationTasks?.[stationId];
-  return (mgId && TASK_MINIGAME_META[mgId]?.title) || fallback;
-}
-
 /**
- * All 8 interconnected Discord/hybrid scenes, channel unlock gates,
- * percentage-positioned hotspots, and FAAC right-click inspection texts.
- * Coordinates for randomized slots are resolved dynamically via RunRandomizer.js.
+ * ============================================================================
+ * scenes.js — Room Definitions, Hotspots & Interaction Routing
+ * ============================================================================
+ *
+ * WHAT THIS FILE DOES:
+ *   Defines all 8 Discord-themed rooms (`SCENES`) and every clickable object
+ *   ("hotspot") inside them: its percentage hitbox `(x, y, width, height)`,
+ *   left-click interaction, item-use reactions (`onUseItem`), and Navi-FAAC's
+ *   right-click inspection text (`faacInspect`).
+ *
+ * HOW IT CONNECTS:
+ *   Imported by `js/main.js` and handed to `SceneManager`. Dynamic slots and
+ *   shuffled room exits are resolved via `RunRandomizer.js`.
+ *
+ * KEY CODING CONCEPTS DEMONSTRATED HERE:
+ *   1. Polymorphic Properties — `label` and `faacInspect` can be either a plain
+ *      string OR a function `(state) => string` evaluated dynamically!
+ *   2. Factory Functions (`createExitHotspot`) — generating 8 repetitive exit
+ *      objects from one clean helper instead of copy-pasting boilerplate.
+ *   3. Defensive Softlock Recovery (`isStarterSoftlocked` in `interactHubCache`).
+ * ============================================================================
  */
+
+import { getExitDestination, getStationLabel } from '../engine/RunRandomizer.js';
+import { isMobileDevice } from '../engine/DeviceDetect.js';
 
 export const INITIAL_SCENE = 'discord_hub';
 
+// Maps crafted/special items to Firefox's custom 4th-wall roast dialogues.
 const FIREFOX_ROAST_ITEMS = {
   emergency_override_link: 'firefox_roast_override_link',
   archival_gift_box: 'firefox_roast_gift_box',
@@ -32,6 +47,34 @@ const SCENE_LABELS = {
   voice_lounge: '#voice-lounge',
   studio_locker: '#stream-studio',
 };
+
+function isMetaRevealed(state) {
+  return state.loopCount > 1 || state.meta.endingsUnlocked.length > 0;
+}
+
+/**
+ * Factory helper that builds a dynamic exit hotspot whose destination changes
+ * every run according to `RunRandomizer.getExitDestination()`.
+ */
+function createExitHotspot({ id, sceneId, exitKey, x, y, width, height, inspectPrefix, requirePower = false }) {
+  const destName = (state) => SCENE_LABELS[getExitDestination(sceneId, exitKey, state)];
+  return {
+    id,
+    label: (state) => `Go to ${destName(state)}`,
+    x,
+    y,
+    width,
+    height,
+    onInteract: (state, engine) => {
+      if (requirePower && !state.getFlag('hubPowerRestored')) {
+        engine.dialogue.start('channel_locked_power');
+      } else {
+        engine.loadScene(getExitDestination(sceneId, exitKey, state));
+      }
+    },
+    faacInspect: (state) => `FAAC: "${inspectPrefix} ${destName(state)}."`,
+  };
+}
 
 function interactHubCache(hotspotId, state, engine) {
   const flag = `searched_${hotspotId}`;
@@ -221,11 +264,7 @@ export const SCENES = {
         onInteract: (state, engine) => {
           if (state.getFlag('trapdoorUnlocked')) {
             engine.loadScene('trapdoor_tunnel');
-          } else if (
-            state.loopCount > 1 ||
-            state.meta.endingsUnlocked.length > 0 ||
-            state.hasKnownCode('LOBBY-TILE-07')
-          ) {
+          } else if (isMetaRevealed(state) || state.hasKnownCode('LOBBY-TILE-07')) {
             engine.dialogue.start('hub_trapdoor_prompt_meta');
           } else {
             engine.dialogue.start('hub_trapdoor_prompt');
@@ -234,40 +273,28 @@ export const SCENES = {
         faacInspect:
           'FAAC: "Wait... a floor tile under #general is sealed with an odd latch. Could be a maintenance bypass hatch."',
       },
-      {
+      createExitHotspot({
         id: 'hub_exit_left',
-        label: (state) => `Go to ${SCENE_LABELS[getExitDestination('discord_hub', 'left', state)]}`,
+        sceneId: 'discord_hub',
+        exitKey: 'left',
         x: 2,
         y: 83,
         width: 25,
         height: 13,
-        onInteract: (state, engine) => {
-          if (!state.getFlag('hubPowerRestored')) {
-            engine.dialogue.start('channel_locked_power');
-          } else {
-            engine.loadScene(getExitDestination('discord_hub', 'left', state));
-          }
-        },
-        faacInspect: (state) =>
-          `FAAC: "Stairs leading over to ${SCENE_LABELS[getExitDestination('discord_hub', 'left', state)]}."`,
-      },
-      {
+        inspectPrefix: 'Stairs leading over to',
+        requirePower: true,
+      }),
+      createExitHotspot({
         id: 'hub_exit_right',
-        label: (state) => `Go to ${SCENE_LABELS[getExitDestination('discord_hub', 'right', state)]}`,
+        sceneId: 'discord_hub',
+        exitKey: 'right',
         x: 73,
         y: 83,
         width: 25,
         height: 13,
-        onInteract: (state, engine) => {
-          if (!state.getFlag('hubPowerRestored')) {
-            engine.dialogue.start('channel_locked_power');
-          } else {
-            engine.loadScene(getExitDestination('discord_hub', 'right', state));
-          }
-        },
-        faacInspect: (state) =>
-          `FAAC: "Path leading directly to ${SCENE_LABELS[getExitDestination('discord_hub', 'right', state)]}."`,
-      },
+        inspectPrefix: 'Path leading directly to',
+        requirePower: true,
+      }),
     ],
   },
 
@@ -371,30 +398,26 @@ export const SCENES = {
         faacInspect:
           'FAAC: "A locked-down meme crate tucked under the archive shelf—worth rummaging through."',
       },
-      {
+      createExitHotspot({
         id: 'memes_back_hub',
-        label: (state) => `Go to ${SCENE_LABELS[getExitDestination('meme_archive', 'back', state)]}`,
+        sceneId: 'meme_archive',
+        exitKey: 'back',
         x: 3,
         y: 83,
         width: 24,
         height: 13,
-        onInteract: (state, engine) =>
-          engine.loadScene(getExitDestination('meme_archive', 'back', state)),
-        faacInspect: (state) =>
-          `FAAC: "Channel doorway connecting to ${SCENE_LABELS[getExitDestination('meme_archive', 'back', state)]}."`,
-      },
-      {
+        inspectPrefix: 'Channel doorway connecting to',
+      }),
+      createExitHotspot({
         id: 'memes_side_exit',
-        label: (state) => `Go to ${SCENE_LABELS[getExitDestination('meme_archive', 'side', state)]}`,
+        sceneId: 'meme_archive',
+        exitKey: 'side',
         x: 72,
         y: 83,
         width: 25,
         height: 13,
-        onInteract: (state, engine) =>
-          engine.loadScene(getExitDestination('meme_archive', 'side', state)),
-        faacInspect: (state) =>
-          `FAAC: "Side corridor connecting to ${SCENE_LABELS[getExitDestination('meme_archive', 'side', state)]}."`,
-      },
+        inspectPrefix: 'Side corridor connecting to',
+      }),
     ],
   },
 
@@ -424,8 +447,10 @@ export const SCENES = {
         width: 20,
         height: 46,
         getDialogueId: () => 'tetrio_cabinet_intro',
-        faacInspect:
-          'FAAC: "Striker & Orlando only respect serious stack speed. Clear 15 full lines in 90s under 1-hole rising garbage pressure to print a TETR.IO High-Score Pass!"',
+        faacInspect: () => {
+          const mobile = isMobileDevice();
+          return `FAAC: "Striker & Orlando only respect serious stack speed. Clear ${mobile ? 10 : 15} full lines in ${mobile ? 120 : 90}s under 1-hole rising garbage pressure to print a TETR.IO High-Score Pass!"`;
+        },
       },
       {
         id: 'lounge_snack_table',
@@ -460,30 +485,26 @@ export const SCENES = {
         faacInspect:
           'FAAC: "Striker—legendary editor of server slander videos—and Orlando, Raeka’s manager and a constant chatter on Kiichan’s server."',
       },
-      {
+      createExitHotspot({
         id: 'voice_back_hub',
-        label: (state) => `Go to ${SCENE_LABELS[getExitDestination('voice_lounge', 'back', state)]}`,
+        sceneId: 'voice_lounge',
+        exitKey: 'back',
         x: 3,
         y: 83,
         width: 24,
         height: 13,
-        onInteract: (state, engine) =>
-          engine.loadScene(getExitDestination('voice_lounge', 'back', state)),
-        faacInspect: (state) =>
-          `FAAC: "Channel doorway connecting to ${SCENE_LABELS[getExitDestination('voice_lounge', 'back', state)]}."`,
-      },
-      {
+        inspectPrefix: 'Channel doorway connecting to',
+      }),
+      createExitHotspot({
         id: 'voice_to_studio',
-        label: (state) => `Go to ${SCENE_LABELS[getExitDestination('voice_lounge', 'side', state)]}`,
+        sceneId: 'voice_lounge',
+        exitKey: 'side',
         x: 37,
         y: 83,
         width: 27,
         height: 13,
-        onInteract: (state, engine) =>
-          engine.loadScene(getExitDestination('voice_lounge', 'side', state)),
-        faacInspect: (state) =>
-          `FAAC: "Connects straight into ${SCENE_LABELS[getExitDestination('voice_lounge', 'side', state)]}."`,
-      },
+        inspectPrefix: 'Connects straight into',
+      }),
     ],
   },
 
@@ -570,30 +591,26 @@ export const SCENES = {
         faacInspect: (state) =>
           `FAAC: "Security junction running: ${getStationLabel(state, 'mod_bot_firewall', 'Discord Bot Override')}."`,
       },
-      {
+      createExitHotspot({
         id: 'studio_back_voice',
-        label: (state) => `Go to ${SCENE_LABELS[getExitDestination('studio_locker', 'back', state)]}`,
+        sceneId: 'studio_locker',
+        exitKey: 'back',
         x: 3,
         y: 83,
         width: 25,
         height: 13,
-        onInteract: (state, engine) =>
-          engine.loadScene(getExitDestination('studio_locker', 'back', state)),
-        faacInspect: (state) =>
-          `FAAC: "Head through to ${SCENE_LABELS[getExitDestination('studio_locker', 'back', state)]}."`,
-      },
-      {
+        inspectPrefix: 'Head through to',
+      }),
+      createExitHotspot({
         id: 'studio_to_hub',
-        label: (state) => `Go to ${SCENE_LABELS[getExitDestination('studio_locker', 'side', state)]}`,
+        sceneId: 'studio_locker',
+        exitKey: 'side',
         x: 72,
         y: 83,
         width: 25,
         height: 13,
-        onInteract: (state, engine) =>
-          engine.loadScene(getExitDestination('studio_locker', 'side', state)),
-        faacInspect: (state) =>
-          `FAAC: "Return link straight to ${SCENE_LABELS[getExitDestination('studio_locker', 'side', state)]}."`,
-      },
+        inspectPrefix: 'Return link straight to',
+      }),
     ],
   },
 
@@ -661,7 +678,7 @@ export const SCENES = {
           return 'faac_terminal_run1';
         },
         faacInspect: (state) =>
-          state.loopCount > 1 || state.meta.endingsUnlocked.length > 0
+          isMetaRevealed(state)
             ? 'FAAC: "Wait a second... my old manager console is still wired beneath the sanctuary! In deeper timelines, Firefox and I can hijack everything from here."'
             : 'FAAC: "Huh... my old manager console is still tucked down here under the sanctuary, though its admin terminal is locked tight."',
       },
@@ -675,19 +692,18 @@ export const SCENES = {
         glitched: true,
         onInteract: (state, engine) => {
           const stats = state.getCompletionStats();
-          const isMetaRevealed = state.loopCount > 1 || state.meta.endingsUnlocked.length > 0;
           if (stats.readyForBackrooms) {
             state.meta.backroomsUnlocked = true;
             state.save();
             engine.dialogue.start('backrooms_unlock_enter');
-          } else if (isMetaRevealed) {
+          } else if (isMetaRevealed(state)) {
             engine.dialogue.start('glitched_tile_locked');
           } else {
             engine.dialogue.start('glitched_tile_locked_run1');
           }
         },
         faacInspect: (state) =>
-          state.loopCount > 1 || state.meta.endingsUnlocked.length > 0
+          isMetaRevealed(state)
             ? 'FAAC: "A buzzing yellow seam under the terminal floor... It looks like it leads completely outside the game’s boundaries if you ever hit 100% completion."'
             : 'FAAC: "A loose yellow tile humming quietly behind the terminal. Looks completely sealed shut."',
       },
@@ -817,8 +833,9 @@ export const SCENES = {
         width: 34,
         height: 54,
         getDialogueId: (state) => {
-          if (state.getFlag('serverOverrideComplete') && state.getFlag('seedAllied')) {
-            return 'henry_run3_climax';
+          if (state.getFlag('serverOverrideComplete')) {
+            // Prevent accidentally triggering Ending B (Run 2 reset) before allying with Seed!
+            return state.getFlag('seedAllied') ? 'henry_run3_climax' : 'henry_needs_seed_ally';
           }
           if (
             state.getFlag('usedTrapdoorShortcut') ||

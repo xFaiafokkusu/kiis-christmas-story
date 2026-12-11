@@ -57,3 +57,20 @@ Serve over HTTP (ES Modules require an HTTP server rather than `file://`):
   });
 </script>
 ```
+
+---
+
+## Learn Coding With This Repo (Beginner Study Guide)
+
+Want to study how this game works under the hood? Every file in the codebase has plain-English overview banners and inline learning notes, and the step-by-step tutorial in `docs/` walks through everything from scratch:
+
+| Chapter | Topic | File |
+| --- | --- | --- |
+| **0** | Start Here: HTML/CSS/JS, Local Servers, DevTools & Codebase Map | [00-start-here-how-the-web-works.md](docs/00-start-here-how-the-web-works.md) |
+| **1** | JavaScript Basics (`const`/`let`, Arrays, Objects, `Map`/`Set`, Classes) | [01-javascript-basics-in-this-game.md](docs/01-javascript-basics-in-this-game.md) |
+| **2** | Architecture, Data-Driven Design, Dependency Injection & `embed.js` | [02-architecture-and-data-driven-design.md](docs/02-architecture-and-data-driven-design.md) |
+| **3** | State Management (`run` vs `meta`), `localStorage` Saves & Randomization | [03-state-saves-and-randomization.md](docs/03-state-saves-and-randomization.md) |
+| **4** | HTML5 `<canvas>` Art, `requestAnimationFrame`, Delta Time & Web Audio | [04-canvas-animation-and-game-loops.md](docs/04-canvas-animation-and-game-loops.md) |
+| **5** | DOM, Event Delegation, Cleanup (No Leaks), Security & Minigame Algorithms | [05-dom-events-minigames-and-performance.md](docs/05-dom-events-minigames-and-performance.md) |
+| **6** | CSS Variables, Flexbox, Grid, Container Queries & Mobile Touch Ergonomics | [06-css-and-responsive-design.md](docs/06-css-and-responsive-design.md) |
+| **A–Z** | Coding Glossary (Plain-English Reference With Repo Links) | [GLOSSARY.md](docs/GLOSSARY.md) |

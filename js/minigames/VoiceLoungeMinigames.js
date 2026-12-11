@@ -1,10 +1,31 @@
-import { shuffle } from '../engine/RunRandomizer.js';
-
 /**
- * Voice Lounge Minigames:
- *  1) DJ bossman's Hard-Mode Timed League & Community Trivia Quiz + Soundboard
- *  2) Playable TETR.IO 15-Line Sprint (1-hole rising garbage + fast gravity + 90s limit) to unlock Striker & Orlando's Gate Pass
+ * ============================================================================
+ * VoiceLoungeMinigames.js — Voice Trivia Quiz & TETR.IO Sprint Cabinet
+ * ============================================================================
+ *
+ * WHAT THIS FILE DOES:
+ *   Implements the two flagship #voice-lounge challenges:
+ *     1) `renderVoiceTrivia`  — 6-question timed League/community quiz + DJ soundboard
+ *     2) `renderTetrioSprint` — Full falling-block sprint with 7-bag RNG,
+ *        wall-kick rotation, ghost piece, DAS/ARR, lock delay, and rising garbage!
+ *
+ * HOW IT CONNECTS:
+ *   Registered in `js/ui/ModalsManager.js`. Accepts `onComplete` so both games
+ *   work cleanly in Backrooms Sandbox Arcade as well as story mode.
+ *
+ * KEY CODING CONCEPTS DEMONSTRATED HERE:
+ *   1. 7-Bag Randomizer (`drawFromBag`) — shuffles all 7 pieces at once so you
+ *      never get droughted of an I-piece for 30 turns.
+ *   2. 2D Matrix Rotation + Wall Kicks (`rotatePiece`) — rotating a 2D grid of
+ *      0s and 1s clockwise or counter-clockwise and nudging away from walls.
+ *   3. Accumulator Game Loop — driving gravity, lock delay, DAS/ARR, and
+ *      garbage timers from a single clamped `dt` inside `requestAnimationFrame`.
+ *   4. Dirty-Flag Rendering (`if (dirty) draw()`) — skipping redundant Canvas
+ *      redraws on frames where no piece moved or rotated.
+ * ============================================================================
  */
+
+import { shuffle } from '../engine/RunRandomizer.js';
 
 const TRIVIA_POOL = [
   {
@@ -97,9 +118,25 @@ const TRIVIA_POOL = [
   },
 ];
 
+// Hoisted Sets for O(1) keyboard lookup in `renderTetrioSprint` without per-keypress allocation.
+const TETRIO_GAME_CODES = new Set([
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'Space',
+  'KeyZ',
+  'KeyC',
+  'KeyA',
+  'KeyD',
+  'KeyS',
+  'KeyW',
+]);
+const TETRIO_GAME_KEYS = new Set(['z', 'c', 'a', 'd', 's', 'w']);
+
 export function renderVoiceTrivia(
   container,
-  { state, audio, toast, closeModal, refreshScene, onRouteCheck, isMobile = false }
+  { state, audio, toast, closeModal, refreshScene, onRouteCheck, onComplete, isMobile = false }
 ) {
   const TOTAL_QS = 6;
   const PASS_SCORE = 5;
@@ -205,18 +242,22 @@ export function renderVoiceTrivia(
     const passed = score >= PASS_SCORE;
     if (passed) {
       audio.playSuccess();
-      state.setFlag('voiceTriviaRunDone', true);
-      state.unlockSecret('voice_trivia_cleared');
-      state.unlockCard('card_bossman_gava');
-      state.addStardust(25);
-      state.addFoxTrust(10);
-      toast('Trivia cleared! +bossman & Koyi Card, +25 Stardust, +10 Fox Trust');
-      onRouteCheck?.();
+      if (onComplete) {
+        onComplete();
+      } else {
+        state.setFlag('voiceTriviaRunDone', true);
+        state.unlockSecret('voice_trivia_cleared');
+        state.unlockCard('card_bossman_gava');
+        state.addStardust(25);
+        state.addFoxTrust(10);
+        toast('Trivia cleared! +bossman & Koyi Card, +25 Stardust, +10 Fox Trust');
+        onRouteCheck?.();
+      }
     }
     container.innerHTML = `
       <div class="panel-card" style="text-align:center;padding:18px;">
         <h3 style="margin:0;color:${passed ? '#34d399' : '#fda4af'};">
-          ${passed ? 'bossman: "S-Tier Lore Master!"' : `bossman: "Close—you need ${PASS_SCORE}/${TOTAL_QS} under 12s each!"`}
+          ${passed ? 'bossman: "S-Tier Lore Master!"' : `bossman: "Close—you need ${PASS_SCORE}/${TOTAL_QS} under ${Q_SECONDS}s each!"`}
         </h3>
         <p>You scored <strong>${score}/${questions.length}</strong>.</p>
         <div style="display:flex;justify-content:center;gap:8px;">
@@ -244,7 +285,7 @@ export function renderVoiceTrivia(
 
 export function renderTetrioSprint(
   container,
-  { state, audio, toast, closeModal, refreshScene, onRouteCheck, isMobile = false }
+  { state, audio, toast, closeModal, refreshScene, onRouteCheck, onComplete, isMobile = false }
 ) {
   const COLS = 10;
   const ROWS = 16;
@@ -285,7 +326,6 @@ export function renderTetrioSprint(
   let board = buildBoard();
   let bag = [];
   let lines = 0;
-  let score = 0;
   let pieceCount = 0;
   let timeLeft = SPRINT_TIME_LIMIT;
   let timeUp = false;
@@ -371,6 +411,7 @@ export function renderTetrioSprint(
   const garbageEl = container.querySelector('#tet-garbage');
   const retryBtn = container.querySelector('#tet-retry');
 
+  // 7-bag generator: deals all 7 piece types in random order before refilling.
   const drawFromBag = () => {
     if (bag.length === 0) {
       bag = shuffle(PIECES.map((_, i) => i));
@@ -462,14 +503,12 @@ export function renderTetrioSprint(
         }
       }
     }
-    score += 10;
 
     for (let r = ROWS - 1; r >= 0; r -= 1) {
       if (board[r].every(Boolean)) {
         board.splice(r, 1);
         board.unshift(Array(COLS).fill(null));
         lines += 1;
-        score += 100;
         audio.playPickup();
         r += 1;
       }
@@ -480,11 +519,15 @@ export function renderTetrioSprint(
       current = null;
       dirty = true;
       audio.playSuccess();
-      state.addItem('tetrio_pass');
-      state.addStardust(25);
-      toast('TETR.IO 15-Line Sprint cleared! +25 Stardust');
-      onRouteCheck?.();
-      refreshScene();
+      if (onComplete) {
+        onComplete();
+      } else {
+        state.addItem('tetrio_pass');
+        state.addStardust(25);
+        toast(`TETR.IO ${TARGET_LINES}-Line Sprint cleared! +25 Stardust`);
+        onRouteCheck?.();
+        refreshScene();
+      }
       winCloseTimer = window.setTimeout(() => closeModal(), 650);
       return;
     }
@@ -514,6 +557,7 @@ export function renderTetrioSprint(
     if (gameOver || won || !current) return;
     const oldH = current.shape.length;
     const oldW = current.shape[0].length;
+    // Rotate the 2D block matrix 90° CCW (-1) or CW (+1).
     const rotated =
       direction === -1
         ? current.shape[0].map((_, c) =>
@@ -528,6 +572,7 @@ export function renderTetrioSprint(
     const baseX = current.x + Math.round((oldW - newW) / 2);
     const baseY = current.y + Math.round((oldH - newH) / 2);
 
+    // Wall-kick offsets let pieces rotate cleanly next to walls or stacks.
     const kicks = [
       [0, 0],
       [-1, 0],
@@ -667,7 +712,6 @@ export function renderTetrioSprint(
     board = buildBoard();
     bag = [];
     lines = 0;
-    score = 0;
     pieceCount = 0;
     timeLeft = SPRINT_TIME_LIMIT;
     timeUp = false;
@@ -685,6 +729,9 @@ export function renderTetrioSprint(
     retryBtn.classList.add('hidden');
     spawn();
     draw();
+    if (rafId === null) {
+      rafId = window.requestAnimationFrame(frame);
+    }
   };
 
   const isLeftHeld = () => keyHeld.left || ptrHeld.left;
@@ -736,20 +783,7 @@ export function renderTetrioSprint(
   const onKeyDown = (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const key = e.key.toLowerCase();
-    const gameCodes = [
-      'ArrowLeft',
-      'ArrowRight',
-      'ArrowUp',
-      'ArrowDown',
-      'Space',
-      'KeyZ',
-      'KeyC',
-      'KeyA',
-      'KeyD',
-      'KeyS',
-      'KeyW',
-    ];
-    if (gameCodes.includes(e.code) || ['z', 'c', 'a', 'd', 's', 'w'].includes(key)) {
+    if (TETRIO_GAME_CODES.has(e.code) || TETRIO_GAME_KEYS.has(key)) {
       e.preventDefault();
       e.stopPropagation();
     }
@@ -928,6 +962,11 @@ export function renderTetrioSprint(
       draw();
     }
 
+    // Stop scheduling frames once the run finishes; `resetSprint()` restarts it on Retry.
+    if (gameOver || won) {
+      rafId = null;
+      return;
+    }
     rafId = window.requestAnimationFrame(frame);
   };
 

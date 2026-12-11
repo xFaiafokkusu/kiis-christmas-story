@@ -1,3 +1,30 @@
+/**
+ * ============================================================================
+ * KiichuBot.js — Discord-Style Interactive Bot Console (#kiichu-bot)
+ * ============================================================================
+ *
+ * WHAT THIS FILE DOES:
+ *   Renders and runs the `#kiichu-bot` modal ("KiichuGacha APP"), supporting
+ *   commands like `!help`, `!profile`, `!tasks`, `!collection`, `!codes`,
+ *   `!leaderboard`, `!claim`, `!cheats`, and `!reset`.
+ *
+ * HOW IT CONNECTS:
+ *   Opened by `ModalsManager.openKiichuBot()`, which passes `state`, `audio`,
+ *   `toast`, `modals`, and `triggerCheat` into `renderKiichuBot()`.
+ *
+ * KEY CODING CONCEPTS DEMONSTRATED HERE:
+ *   1. Command Dispatch Table (`COMMANDS[cmd]`) — mapping command names to
+ *      clean handler functions instead of writing one giant 400-line `if/else`.
+ *   2. XSS Security (`escapeHtml`) — escaping `< > & " '` before inserting user
+ *      input into `innerHTML` so players can't inject arbitrary HTML/JS!
+ *   3. Event Delegation — ONE click listener on `#kb-log` and ONE on `#kb-chips`
+ *      handles every button inside dynamic chat messages.
+ *   4. Pagination & Multi-Key Sorting (`b.value - a.value || a.order - b.order`).
+ *   5. Safe Own-Property Check (`Object.prototype.hasOwnProperty.call(...)`) so
+ *      typing `!leaderboard constructor` never triggers prototype properties.
+ * ============================================================================
+ */
+
 import { ITEMS, TRADING_CARDS } from '../data/items.js';
 import { TASK_MINIGAME_META } from '../engine/RunRandomizer.js';
 
@@ -117,33 +144,55 @@ const LEADERBOARDS = {
   },
 };
 
+const QUICK_CHIPS = [
+  '!help',
+  '!profile',
+  '!tasks',
+  '!stardust',
+  '!collection',
+  '!codes',
+  '!dailies',
+  '!pull 1',
+  '!leaderboard',
+  '!banner',
+  '!cheats',
+];
+
+const SEED_MAGAZINE_IMAGE = {
+  title: 'MEETING THE REAL SEED — Mod Magazine Special',
+  src: './assets/images/meeting-the-real-seed.jpg',
+  caption: 'Know more about your favorite moderators while they wait for their car repairs.',
+  alt: 'Meeting the Real Seed — interview magazine page with Henry and Seed',
+};
+
 /**
- * Discord-style #kiichu-bot channel powered by KiichuGacha [APP].
- * Players check stats, task progress, cards, and run community/cheat commands here.
+ * Escapes special HTML characters so untrusted strings render as plain text,
+ * preventing Cross-Site Scripting (XSS) injection inside `innerHTML`.
+ *
+ * @param {string} str
+ * @returns {string}
+ */
+function escapeHtml(str) {
+  return String(str)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+/**
+ * Renders the `#kiichu-bot` chat console inside `container` and returns a
+ * cleanup function that cancels any pending scroll animation frame.
  */
 export function renderKiichuBot(container, { state, audio, toast, modals, triggerCheat }) {
   container.innerHTML = `
     <div class="kiichubot-wrap">
       <div class="kiichubot-log" id="kb-log"></div>
       <div class="kb-chips" id="kb-chips">
-        ${[
-          '!help',
-          '!profile',
-          '!tasks',
-          '!stardust',
-          '!collection',
-          '!codes',
-          '!dailies',
-          '!pull 1',
-          '!leaderboard',
-          '!banner',
-          '!cheats',
-        ]
-          .map(
-            (cmd) =>
-              `<button type="button" class="kb-chip" data-cmd="${cmd}">${cmd}</button>`
-          )
-          .join('')}
+        ${QUICK_CHIPS.map(
+          (cmd) => `<button type="button" class="kb-chip" data-cmd="${cmd}">${cmd}</button>`
+        ).join('')}
       </div>
       <form class="kb-form" id="kb-form">
         <input id="kb-input" class="kb-input" placeholder="Message #kiichu-bot (try !help or !profile)..." autocomplete="off" />
@@ -153,6 +202,7 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
   `;
 
   const logEl = container.querySelector('#kb-log');
+  const chipsEl = container.querySelector('#kb-chips');
   const formEl = container.querySelector('#kb-form');
   const inputEl = container.querySelector('#kb-input');
   const MAX_LOG_MESSAGES = 36;
@@ -166,6 +216,7 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
     });
   };
 
+  // Cap total chat messages in the DOM so long sessions stay fast.
   const trimLog = () => {
     while (logEl.children.length > MAX_LOG_MESSAGES) {
       logEl.firstElementChild?.remove();
@@ -187,7 +238,7 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
     scheduleScroll();
   };
 
-  const pushBotEmbed = (title, linesHtml) => {
+  const pushBotEmbed = (title, linesHtml, extraActionsHtml = '') => {
     const div = document.createElement('div');
     div.className = 'kb-msg';
     div.innerHTML = `
@@ -198,6 +249,7 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
           <div class="kb-embed-title">${title}</div>
           <div class="kb-embed-body">${linesHtml}</div>
         </div>
+        ${extraActionsHtml}
       </div>
     `;
     logEl.appendChild(div);
@@ -205,50 +257,167 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
     scheduleScroll();
   };
 
-  const renderHelpMenu = () => {
-    pushBotEmbed(
-      'KiichuBot Help Menu',
-      `
-      <div class="kb-muted">Here are the available commands and how to use them:</div>
-      <div><code>!dailies [user]</code> — Claim your daily stardust!</div>
-      <div><code>!pull [1 or 10]</code> — Spend stardust to pull 1 or 10 community memes.</div>
-      <div><code>!collection [user]</code> — View your unlocked Trading Card album &amp; lore.</div>
-      <div><code>!codes</code> — View timelines, recorded passcodes &amp; carryover relics.</div>
-      <div><code>!stardust</code> — Check your current stardust &amp; Fox Trust balance.</div>
-      <div><code>!profile [user]</code> — View full stats, Legs &amp; 100% Backrooms checklist!</div>
-      <div><code>!tasks</code> — Inspect active lockdown route &amp; known clues.</div>
-      <div><code>!leaderboard [pulls, stardust, streak, current] [page]</code> — Check server rankings.</div>
-      <div><code>!autorecycle</code> / <code>!bulkrecycle</code> — Manage duplicate gacha drops.</div>
-      <div><code>!banner [1,2,etc.]</code> — View the current holiday banners!</div>
-      <div><code>!linktwitch</code> — Check Twitch integration status.</div>
-      <div><code>!claim [Code]</code> — Redeem secret words spotted in dialogues, wall notes, or FAAC inspections!</div>
-      <div><code>!cheats</code> — Access totally legitimate, 100% helpful "cheats".</div>
-      <div><code>!reset</code> — Wipe all save data and restart fresh from Loop 1.</div>
-      `
-    );
+  const executeFullReset = () => {
+    audio.playClick();
+    state.fullHardWipe();
+    modals.close(true);
+    modals.dialogue.start('kiichan_intro');
+    toast('Save data wiped! Starting fresh Loop 1.');
   };
 
-  const runCommand = (rawInput) => {
-    const trimmed = rawInput.trim();
-    if (!trimmed) return;
-    pushUserMsg(trimmed);
-    audio.playClick();
-
-    const parts = trimmed.split(/\s+/);
-    const cmd = parts[0].toLowerCase();
-    const arg1 = (parts[1] || '').toLowerCase();
-
-    if (cmd === '!help') {
-      renderHelpMenu();
+  const handleClaim = (parts) => {
+    const rawCode = parts.slice(1).join(' ').trim().replace(/\s+/g, ' ');
+    const code = rawCode.toUpperCase();
+    if (!code) {
+      pushBotEmbed(
+        'Usage: !claim [Code]',
+        '<div>Redeem secret words you spot highlighted in <strong>bold</strong> across dialogues, wall notes, and FAAC inspections around the server!</div>'
+      );
       return;
     }
 
-    if (cmd === '!profile') {
+    if (code === 'SAPAKAN TAYO GRASS' || code === 'SAPAKANTAYOGRASS') {
+      if (!state.getFlag('sapakanClaimed')) {
+        state.setFlag('sapakanClaimed', true);
+        state.addStardust(30);
+        state.addFoxTrust(5);
+        audio.playSuccess();
+        toast('ModMail Secret! +30 ✨ Stardust & +5 🦊 Fox Trust!');
+        pushBotEmbed(
+          'ModMail ✓ APP — Angryappleseed#0727',
+          `
+          <div style="border-left:3px solid #f97316;padding-left:8px;">LETS GO, you got the password, but you still need to fill out the form found in <code>#🔒No Access</code></div>
+          <div style="margin-top:4px;">🦊 <strong>Firefox:</strong> "oh yea... I forgor"</div>
+          <div style="margin-top:4px;color:#fde047;">✨ Awarded <strong>+30 Stardust</strong> &amp; <strong>+5 Fox Trust</strong>! <span class="kb-muted">(Kiichan's Headpat Army • 07/09/2022)</span></div>
+          `
+        );
+      } else {
+        pushBotEmbed(
+          'ModMail ✓ APP — Angryappleseed#0727',
+          `
+          <div style="border-left:3px solid #f97316;padding-left:8px;">LETS GO, you got the password, but you still need to fill out the form found in <code>#🔒No Access</code></div>
+          <div class="kb-muted" style="margin-top:4px;">Already claimed this loop — go fill out the form in #🔒No Access (Firefox still forgor).</div>
+          `
+        );
+      }
+      return;
+    }
+
+    if (code === 'FAAC' || code === 'BEST GIRL' || code === 'FAAC IS BEST GIRL') {
+      pushBotEmbed(
+        'Deleted User • 07/11/2021 19:59',
+        `
+        <div class="kb-muted">↳ @Deleted User: faac is best girl</div>
+        <div>🟡 <strong>Deleted User:</strong> faac is forever best girl</div>
+        <div style="margin-top:4px;"><span style="background:#232733;padding:2px 6px;border-radius:6px;font-size:11px;">🦊 1</span></div>
+        `
+      );
+      return;
+    }
+
+    if (
+      code === 'SEED' ||
+      code === 'REAL SEED' ||
+      code === 'MEETING THE REAL SEED' ||
+      code === 'CAR REPAIRS'
+    ) {
+      pushBotEmbed(
+        '📰 MEETING THE REAL SEED',
+        `
+        <div class="kb-muted">Know more about your favorite moderators while they wait for their car repairs.</div>
+        <div style="margin-top:8px;">
+          <img src="./assets/images/meeting-the-real-seed.jpg" alt="Meeting the Real Seed" class="kb-easter-img" title="Click to open full magazine page" />
+        </div>
+        <div style="margin-top:8px;">
+          <button type="button" class="btn-secondary kb-open-seed-img">Open Full Magazine Page</button>
+        </div>
+        `
+      );
+      return;
+    }
+
+    const simpleClaims = {
+      ANENO: [
+        'Code: ANENO',
+        '<div>🏖️ "Wait, is this Finding Nemo or Finding Aneno?!" — Verified beach episode enjoyer!</div>',
+      ],
+      FILIPINO: [
+        'Code: FILIPINO',
+        '<div>🇵🇭 "✅✅✅🦅🇵🇭 Confirmed by sir Grass (100% real lore)!"</div>',
+      ],
+      PH: [
+        'Code: FILIPINO',
+        '<div>🇵🇭 "✅✅✅🦅🇵🇭 Confirmed by sir Grass (100% real lore)!"</div>',
+      ],
+      ANTONIO: [
+        'Code: ANTONIO',
+        '<div>🐜 ANTonio salutes you with all six legs from under Kiichan’s desk!</div>',
+      ],
+      EGGS: [
+        'bacon 🍣 — 11:30 PM',
+        '<div style="border-left:3px solid #22c55e;padding-left:8px;">Fun fact if you DM Seed he will give you hints of locations of eggs we have hidden all over the server 😅</div>',
+      ],
+      EGG: [
+        'bacon 🍣 — 11:30 PM',
+        '<div style="border-left:3px solid #22c55e;padding-left:8px;">Fun fact if you DM Seed he will give you hints of locations of eggs we have hidden all over the server 😅</div>',
+      ],
+      BACON: [
+        'bacon 🍣 — 11:30 PM',
+        '<div style="border-left:3px solid #22c55e;padding-left:8px;">Fun fact if you DM Seed he will give you hints of locations of eggs we have hidden all over the server 😅</div>',
+      ],
+      '1234': [
+        'Nice Try!',
+        '<div>💻 Firefox: "Wrong box, hacker! Admin codes go in the actual hatch terminal, not Discord bot chat."</div>',
+      ],
+      '1997': [
+        'Nice Try!',
+        '<div>💻 Firefox: "Wrong box, hacker! Admin codes go in the actual hatch terminal, not Discord bot chat."</div>',
+      ],
+    };
+
+    if (Object.prototype.hasOwnProperty.call(simpleClaims, code)) {
+      const [title, bodyHtml] = simpleClaims[code];
+      pushBotEmbed(title, bodyHtml);
+      return;
+    }
+
+    pushBotEmbed(
+      'Invalid Code',
+      `<div>❌ Code <code>${escapeHtml(code)}</code> expired sometime before real-life events.</div>`
+    );
+  };
+
+  // Command dispatch table: maps `!command` names cleanly to handler functions.
+  const COMMANDS = {
+    '!help': () => {
+      pushBotEmbed(
+        'KiichuBot Help Menu',
+        `
+        <div class="kb-muted">Here are the available commands and how to use them:</div>
+        <div><code>!dailies [user]</code> — Claim your daily stardust!</div>
+        <div><code>!pull [1 or 10]</code> — Spend stardust to pull 1 or 10 community memes.</div>
+        <div><code>!collection [user]</code> — View your unlocked Trading Card album &amp; lore.</div>
+        <div><code>!codes</code> — View timelines, recorded passcodes &amp; carryover relics.</div>
+        <div><code>!stardust</code> — Check your current stardust &amp; Fox Trust balance.</div>
+        <div><code>!profile [user]</code> — View full stats, Legs &amp; 100% Backrooms checklist!</div>
+        <div><code>!tasks</code> — Inspect active lockdown route &amp; known clues.</div>
+        <div><code>!leaderboard [pulls, stardust, streak, current] [page]</code> — Check server rankings.</div>
+        <div><code>!autorecycle</code> / <code>!bulkrecycle</code> — Manage duplicate gacha drops.</div>
+        <div><code>!banner [1,2,etc.]</code> — View the current holiday banners!</div>
+        <div><code>!linktwitch</code> — Check Twitch integration status.</div>
+        <div><code>!claim [Code]</code> — Redeem secret words spotted in dialogues, wall notes, or FAAC inspections!</div>
+        <div><code>!cheats</code> — Access totally legitimate, 100% helpful "cheats".</div>
+        <div><code>!reset</code> — Wipe all save data and restart fresh from Loop 1.</div>
+        `
+      );
+    },
+
+    '!profile': (parts) => {
       const stats = state.getCompletionStats();
       const tp = state.getTaskProgress();
       const targetUser = parts[1] ? escapeHtml(parts[1]) : 'Kiichan';
       pushBotEmbed(
-        `Profile & 100% Checklist — ${targetUser} (Loop ${state.loopCount})`,
+        `Profile &amp; 100% Checklist — ${targetUser} (Loop ${state.loopCount})`,
         `
         <div>🦊 <strong>Bio:</strong> Vibrant, enthusiastic, often gremlin-like, and always super receptive to her viewers!</div>
         <div>🦵 <strong>Legs Remaining:</strong> ${state.legs}/3 <span class="kb-muted">(0/3 = Permanent Save Wipe!)</span></div>
@@ -257,21 +426,20 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
         <div>🎬 <strong>Endings:</strong> ${stats.endingsCount}/${stats.endingsTotal} | 🃏 <strong>Cards:</strong> ${stats.cardsCount}/${stats.cardsTotal}</div>
         <div>🔍 <strong>Secrets (Gustavo, ANTonio, Fox God Blessing, Maid Charm, Voice Trivia):</strong> ${stats.secretsCount}/${stats.secretsTotal}</div>
         <div>🧚 <strong>FAAC Right-Click Inspections:</strong> ${stats.inspectCount}/${stats.inspectGoal}</div>
-        <div>🏆 <strong>100% Completion:</strong> <strong>${stats.percent}%</strong> — <span style="color:${stats.readyForBackrooms ? '#facc15' : '#94a3b8'};">${stats.readyForBackrooms ? '★ Backrooms Ready! Inspect the Glitched Floor Tile behind the FAAC Terminal in #mod-sanctuary!' : 'Finish all endings, cards, secrets & FAAC inspections to unlock The Backrooms.'}</span></div>
+        <div>🏆 <strong>100% Completion:</strong> <strong>${stats.percent}%</strong> — <span style="color:${stats.readyForBackrooms ? '#facc15' : '#94a3b8'};">${stats.readyForBackrooms ? '★ Backrooms Ready! Inspect the Glitched Floor Tile behind the FAAC Terminal in #mod-sanctuary!' : 'Finish all endings, cards, secrets &amp; FAAC inspections to unlock The Backrooms.'}</span></div>
         <div>👗 <strong>Equipped Cosmetic:</strong> ${state.equippedCosmetic === 'maid_outfit' ? 'Maid Outfit (Charm ON)' : 'Classic Holiday Fox'}</div>
         `
       );
-      return;
-    }
+    },
 
-    if (cmd === '!codes' || cmd === '!timelines') {
+    '!codes': () => {
       const endingsList = [
         { id: 'ending_a', label: 'Ending A — The Mod Enforcer Scapegoat (Run 1)' },
         { id: 'ending_b', label: "Ending B — The Manager's Secret Agenda (Run 2)" },
         { id: 'ending_c', label: 'Ending C — The Ultimate Holiday Miracle (Run 3 True Ending)' },
       ];
       const codesHtml = state.meta.knownCodes.length
-        ? state.meta.knownCodes.map((c) => `<code>${c}</code>`).join(', ')
+        ? state.meta.knownCodes.map((c) => `<code>${escapeHtml(c)}</code>`).join(', ')
         : '<span class="kb-muted">None yet — finish a loop or explore deeper!</span>';
       const carryoverHtml = state.meta.carryoverItems.length
         ? state.meta.carryoverItems
@@ -280,7 +448,7 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
         : '<span class="kb-muted">Unlocks after Ending A / B</span>';
 
       pushBotEmbed(
-        `Timelines & Recorded Meta-Codes (Loop ${state.loopCount})`,
+        `Timelines &amp; Recorded Meta-Codes (Loop ${state.loopCount})`,
         `
         ${endingsList
           .map(
@@ -292,10 +460,9 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
         <div>🎒 <strong>Carryover Relics:</strong> ${carryoverHtml}</div>
         `
       );
-      return;
-    }
+    },
 
-    if (cmd === '!tasks') {
+    '!tasks': () => {
       const tp = state.getTaskProgress();
       const hubDone = Boolean(state.getFlag('hubPowerRestored'));
       const list = [
@@ -324,18 +491,16 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
         `Lockdown Route: ${tp.routeTitle} (${tp.done}/${tp.total})`,
         `${list.join('')}<div style="margin-top:8px;"><strong>Known Clues</strong><br/>${clues.map((c) => `• ${c}`).join('<br/>')}</div>`
       );
-      return;
-    }
+    },
 
-    if (cmd === '!stardust') {
+    '!stardust': () => {
       pushBotEmbed(
-        'Stardust & Currency Balance',
+        'Stardust &amp; Currency Balance',
         `<div>✨ Current Stardust: <strong>${state.stardust}</strong></div><div>🦊 Fox Trust: <strong>${state.foxTrust}</strong></div>`
       );
-      return;
-    }
+    },
 
-    if (cmd === '!dailies') {
+    '!dailies': () => {
       if (state.getFlag('kiichuDailyClaimed')) {
         pushBotEmbed(
           'Daily Cooldown Active',
@@ -351,10 +516,9 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
           `<div>✨ Awarded <strong>+15 Stardust</strong> to Kiichan! New balance: <strong>${state.stardust} ✨</strong></div>`
         );
       }
-      return;
-    }
+    },
 
-    if (cmd === '!pull') {
+    '!pull': (_parts, arg1) => {
       const count = arg1 === '10' ? 10 : 1;
       const cost = count === 10 ? 80 : 10;
       if (!state.spendStardust(cost)) {
@@ -375,10 +539,9 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
         `KiichuGacha ${count}x Pull (-${cost} ✨)`,
         `${rolled.join('<br/>')}<div class="kb-muted" style="margin-top:4px;">Purely cosmetic gacha dopamine! Collect real Trading Cards from NPCs &amp; minigames.</div>`
       );
-      return;
-    }
+    },
 
-    if (cmd === '!collection') {
+    '!collection': () => {
       const rows = TRADING_CARDS.map((card) => {
         const owned = state.hasCard(card.id);
         return `
@@ -393,10 +556,9 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
         `Trading Card Collection (${state.meta.discoveredCards.length}/${TRADING_CARDS.length})`,
         rows.join('')
       );
-      return;
-    }
+    },
 
-    if (cmd === '!leaderboard') {
+    '!leaderboard': (parts, arg1) => {
       const arg2 = (parts[2] || '').toLowerCase();
       let category = 'pulls';
       let page = 1;
@@ -408,6 +570,7 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
         category = 'pulls';
         page = parseInt(arg1, 10) || 1;
       } else if (Object.prototype.hasOwnProperty.call(LEADERBOARDS, arg1)) {
+        // Using `hasOwnProperty.call` prevents inputs like `!leaderboard toString` from matching Object.prototype!
         category = arg1;
         const parsedPage = parseInt(arg2, 10);
         page = Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
@@ -429,6 +592,7 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
               ? 1
               : 0;
 
+      // Sort descending by value, breaking ties by original entry order.
       const sortedEntries = [
         ...config.entries.map((entry, idx) => ({ ...entry, order: idx, isSelf: false })),
         { name: 'Kiichan', value: playerValue, order: config.entries.length, isSelf: true },
@@ -455,6 +619,22 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
         })
         .join('');
 
+      const catBtns = ['pulls', 'stardust', 'streak', 'current']
+        .map(
+          (cat) =>
+            `<button type="button" class="kb-chip kb-lb-btn${cat === category ? ' is-active' : ''}" data-lb-cmd="!leaderboard ${cat} 1">${cat}</button>`
+        )
+        .join('');
+      const prevBtn =
+        page > 1
+          ? `<button type="button" class="kb-chip kb-lb-btn" data-lb-cmd="!leaderboard ${category} ${page - 1}">◀ Prev</button>`
+          : '';
+      const nextBtn =
+        page < totalPages
+          ? `<button type="button" class="kb-chip kb-lb-btn" data-lb-cmd="!leaderboard ${category} ${page + 1}">Next ▶</button>`
+          : '';
+      const actionsHtml = `<div class="kb-lb-actions">${catBtns}${prevBtn}${nextBtn}</div>`;
+
       pushBotEmbed(
         config.title,
         `
@@ -465,168 +645,42 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
           <span class="kb-lb-sep">|</span>
           <span>Page ${page}</span>
         </div>
-        `
+        `,
+        actionsHtml
       );
+    },
 
-      const lastContent = logEl.lastElementChild?.querySelector('.kb-content');
-      if (lastContent) {
-        const actionsEl = document.createElement('div');
-        actionsEl.className = 'kb-lb-actions';
-        const catBtns = ['pulls', 'stardust', 'streak', 'current']
-          .map(
-            (cat) =>
-              `<button type="button" class="kb-chip kb-lb-btn${cat === category ? ' is-active' : ''}" data-lb-cmd="!leaderboard ${cat} 1">${cat}</button>`
-          )
-          .join('');
-        const prevBtn =
-          page > 1
-            ? `<button type="button" class="kb-chip kb-lb-btn" data-lb-cmd="!leaderboard ${category} ${page - 1}">◀ Prev</button>`
-            : '';
-        const nextBtn =
-          page < totalPages
-            ? `<button type="button" class="kb-chip kb-lb-btn" data-lb-cmd="!leaderboard ${category} ${page + 1}">Next ▶</button>`
-            : '';
-        actionsEl.innerHTML = `${catBtns}${prevBtn}${nextBtn}`;
-        lastContent.appendChild(actionsEl);
-        logEl.lastElementChild?.querySelectorAll('.kb-lb-btn').forEach((btn) => {
-          btn.addEventListener('click', () => runCommand(btn.dataset.lbCmd));
-        });
-      }
-      return;
-    }
-
-    if (cmd === '!autorecycle' || cmd === '!bulkrecycle') {
+    '!autorecycle': () => {
       pushBotEmbed(
         'Recycle Utility',
         '<div>♻️ Auto-recycled 0 duplicate cards into <strong>0.0001 Stardust</strong>. Eco-friendly!</div>'
       );
-      return;
-    }
+    },
 
-    if (cmd === '!banner') {
+    '!banner': (_parts, arg1) => {
       pushBotEmbed(
-        `Active Gacha Banners (${arg1 || '1'})`,
+        `Active Gacha Banners (${escapeHtml(arg1 || '1')})`,
         `
         <div><strong>Banner 1:</strong> Holiday Foxes &amp; Finding Aneno Rate-Up! 🦊🏖️</div>
         <div><strong>Banner 2:</strong> Verified Patriotic Colors &amp; ANTonio Special ✅🇵🇭🐜</div>
         `
       );
-      return;
-    }
+    },
 
-    if (cmd === '!linktwitch') {
+    '!linktwitch': () => {
       pushBotEmbed(
         'Twitch Account Link',
         '<div>🟣 Connected to <strong>twitch.tv/kiichan</strong> — Holiday Stream countdown: T-minus 3 hours!</div>'
       );
-      return;
-    }
+    },
 
-    if (cmd === '!claim') {
-      const rawCode = parts.slice(1).join(' ').trim().replace(/\s+/g, ' ');
-      const code = rawCode.toUpperCase();
-      if (!code) {
-        pushBotEmbed(
-          'Usage: !claim [Code]',
-          '<div>Redeem secret words you spot highlighted in <strong>bold</strong> across dialogues, wall notes, and FAAC inspections around the server!</div>'
-        );
-      } else if (code === 'SAPAKAN TAYO GRASS' || code === 'SAPAKANTAYOGRASS') {
-        if (!state.getFlag('sapakanClaimed')) {
-          state.setFlag('sapakanClaimed', true);
-          state.addStardust(30);
-          state.addFoxTrust(5);
-          audio.playSuccess();
-          toast('ModMail Secret! +30 ✨ Stardust & +5 🦊 Fox Trust!');
-          pushBotEmbed(
-            'ModMail ✓ APP — Angryappleseed#0727',
-            `
-            <div style="border-left:3px solid #f97316;padding-left:8px;">LETS GO, you got the password, but you still need to fill out the form found in <code>#🔒No Access</code></div>
-            <div style="margin-top:4px;">🦊 <strong>Firefox:</strong> "oh yea... I forgor"</div>
-            <div style="margin-top:4px;color:#fde047;">✨ Awarded <strong>+30 Stardust</strong> &amp; <strong>+5 Fox Trust</strong>! <span class="kb-muted">(Kiichan's Headpat Army • 07/09/2022)</span></div>
-            `
-          );
-        } else {
-          pushBotEmbed(
-            'ModMail ✓ APP — Angryappleseed#0727',
-            `
-            <div style="border-left:3px solid #f97316;padding-left:8px;">LETS GO, you got the password, but you still need to fill out the form found in <code>#🔒No Access</code></div>
-            <div class="kb-muted" style="margin-top:4px;">Already claimed this loop — go fill out the form in #🔒No Access (Firefox still forgor).</div>
-            `
-          );
-        }
-      } else if (code === 'FAAC' || code === 'BEST GIRL' || code === 'FAAC IS BEST GIRL') {
-        pushBotEmbed(
-          'Deleted User • 07/11/2021 19:59',
-          `
-          <div class="kb-muted">↳ @Deleted User: faac is best girl</div>
-          <div>🟡 <strong>Deleted User:</strong> faac is forever best girl</div>
-          <div style="margin-top:4px;"><span style="background:#232733;padding:2px 6px;border-radius:6px;font-size:11px;">🦊 1</span></div>
-          `
-        );
-      } else if (
-        code === 'SEED' ||
-        code === 'REAL SEED' ||
-        code === 'MEETING THE REAL SEED' ||
-        code === 'CAR REPAIRS'
-      ) {
-        pushBotEmbed(
-          '📰 MEETING THE REAL SEED',
-          `
-          <div class="kb-muted">Know more about your favorite moderators while they wait for their car repairs.</div>
-          <div style="margin-top:8px;">
-            <img src="./assets/images/meeting-the-real-seed.jpg" alt="Meeting the Real Seed" class="kb-easter-img" title="Click to open full magazine page" />
-          </div>
-          <div style="margin-top:8px;">
-            <button type="button" class="btn-secondary kb-open-seed-img">Open Full Magazine Page</button>
-          </div>
-          `
-        );
-        const openFull = () => {
-          audio.playClick();
-          modals.openImageModal({
-            title: 'MEETING THE REAL SEED — Mod Magazine Special',
-            src: './assets/images/meeting-the-real-seed.jpg',
-            caption: 'Know more about your favorite moderators while they wait for their car repairs.',
-            alt: 'Meeting the Real Seed — interview magazine page with Henry and Seed',
-          });
-        };
-        const lastMsg = logEl.lastElementChild;
-        lastMsg?.querySelector('.kb-open-seed-img')?.addEventListener('click', openFull);
-        lastMsg?.querySelector('.kb-easter-img')?.addEventListener('click', openFull);
-      } else if (code === 'ANENO') {
-        pushBotEmbed('Code: ANENO', '<div>🏖️ "Wait, is this Finding Nemo or Finding Aneno?!" — Verified beach episode enjoyer!</div>');
-      } else if (code === 'FILIPINO' || code === 'PH') {
-        pushBotEmbed('Code: FILIPINO', '<div>🇵🇭 "✅✅✅🦅🇵🇭 Confirmed by sir Grass (100% real lore)!"</div>');
-      } else if (code === 'ANTONIO') {
-        pushBotEmbed('Code: ANTONIO', '<div>🐜 ANTonio salutes you with all six legs from under Kiichan’s desk!</div>');
-      } else if (code === 'EGGS' || code === 'EGG' || code === 'BACON') {
-        pushBotEmbed(
-          'bacon 🍣 — 11:30 PM',
-          '<div style="border-left:3px solid #22c55e;padding-left:8px;">Fun fact if you DM Seed he will give you hints of locations of eggs we have hidden all over the server 😅</div>'
-        );
-      } else if (code === '1234' || code === '1997') {
-        pushBotEmbed('Nice Try!', '<div>💻 Firefox: "Wrong box, hacker! Admin codes go in the actual hatch terminal, not Discord bot chat."</div>');
-      } else {
-        pushBotEmbed('Invalid Code', `<div>❌ Code <code>${escapeHtml(code)}</code> expired sometime before real-life events.</div>`);
-      }
-      return;
-    }
+    '!claim': (parts) => handleClaim(parts),
 
-    if (cmd === '!reset') {
-      const executeFullReset = () => {
-        audio.playClick();
-        state.fullHardWipe();
-        modals.close(true);
-        modals.loadScene('discord_hub');
-        modals.dialogue.start('kiichan_intro');
-        toast('Save data wiped! Starting fresh Loop 1.');
-      };
-
+    '!reset': (_parts, arg1) => {
       if (arg1 === 'confirm') {
         executeFullReset();
         return;
       }
-
       pushBotEmbed(
         '⚠️ Confirm Full Save Reset',
         `
@@ -637,13 +691,9 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
         </div>
         `
       );
-      logEl.lastElementChild
-        ?.querySelector('.kb-confirm-reset')
-        ?.addEventListener('click', executeFullReset);
-      return;
-    }
+    },
 
-    if (cmd === '!cheats') {
+    '!cheats': () => {
       pushBotEmbed(
         'Firefox’s Totally Legit Cheat Console',
         `
@@ -657,9 +707,23 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
         </div>
         `
       );
-      logEl.lastElementChild?.querySelectorAll('.kb-cheat').forEach((btn) => {
-        btn.addEventListener('click', () => triggerCheat(btn.dataset.cheat));
-      });
+    },
+  };
+  COMMANDS['!timelines'] = COMMANDS['!codes'];
+  COMMANDS['!bulkrecycle'] = COMMANDS['!autorecycle'];
+
+  const runCommand = (rawInput) => {
+    const trimmed = rawInput.trim();
+    if (!trimmed) return;
+    pushUserMsg(trimmed);
+    audio.playClick();
+
+    const parts = trimmed.split(/\s+/);
+    const cmd = parts[0].toLowerCase();
+    const arg1 = (parts[1] || '').toLowerCase();
+
+    if (Object.prototype.hasOwnProperty.call(COMMANDS, cmd)) {
+      COMMANDS[cmd](parts, arg1);
       return;
     }
 
@@ -669,8 +733,31 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
     );
   };
 
-  container.querySelectorAll('.kb-chip').forEach((btn) => {
-    btn.addEventListener('click', () => runCommand(btn.dataset.cmd));
+  // Event delegation on `#kb-chips` and `#kb-log`: ONE listener each handles all dynamic buttons.
+  chipsEl.addEventListener('click', (event) => {
+    const btn = event.target.closest('.kb-chip');
+    if (btn) runCommand(btn.dataset.cmd);
+  });
+
+  logEl.addEventListener('click', (event) => {
+    const lbBtn = event.target.closest('.kb-lb-btn');
+    if (lbBtn) {
+      runCommand(lbBtn.dataset.lbCmd);
+      return;
+    }
+    if (event.target.closest('.kb-open-seed-img, .kb-easter-img')) {
+      audio.playClick();
+      modals.openImageModal(SEED_MAGAZINE_IMAGE);
+      return;
+    }
+    if (event.target.closest('.kb-confirm-reset')) {
+      executeFullReset();
+      return;
+    }
+    const cheatBtn = event.target.closest('.kb-cheat');
+    if (cheatBtn) {
+      triggerCheat(cheatBtn.dataset.cheat);
+    }
   });
 
   formEl.addEventListener('submit', (e) => {
@@ -692,12 +779,4 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
       scrollRaf = null;
     }
   };
-}
-
-function escapeHtml(str) {
-  return String(str)
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
 }

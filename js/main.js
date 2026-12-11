@@ -1,6 +1,37 @@
+/**
+ * ============================================================================
+ * main.js — Application Entry Point & Top-Level UI Orchestrator
+ * ============================================================================
+ *
+ * WHAT THIS FILE DOES:
+ *   Wires all game managers together (`AudioManager`, `GameState`,
+ *   `DialogueManager`, `SceneManager`, `ModalsManager`), renders the Discord
+ *   left channel ribbon & bottom Bag bar, drives the VC1 Christmas choir,
+ *   tracks the Firefox speedrun Easter egg, and handles global keyboard shortcuts.
+ *
+ * HOW IT CONNECTS:
+ *   Loaded directly by `index.html` via `<script type="module" src="./js/main.js">`.
+ *
+ * KEY CODING CONCEPTS DEMONSTRATED HERE:
+ *   1. DOM Reference Caching (`els`) — looking up elements once at startup.
+ *   2. Dependency Injection — passing callbacks (`onGotoScene`, `onToast`) into
+ *      managers instead of letting every file import everything.
+ *   3. Microtask Batching (`queueMicrotask` in `scheduleUiSync`) — coalescing
+ *      multiple state edits within one click into a single UI repaint!
+ *   4. Dirty-Checking Keys (`lastInventoryKey`, `lastChannelsKey`) — skipping
+ *      DOM rebuilds when nothing visible changed.
+ *   5. Event Delegation — ONE listener on `#inventory-slots` & `#channel-list`.
+ *   6. Self-Chaining Timer (`playVc1ChristmasPlaylist`) — running ≤2 timers at a
+ *      time instead of scheduling 100+ `setTimeout`s upfront.
+ *   7. `MutationObserver` + `TreeWalker` (`syncEggEmojiMode`) — watching live
+ *      DOM changes to turn every emoji into 🥚 when Egg Mode activates.
+ * ============================================================================
+ */
+
 import { DIALOGUES } from './data/dialogues.js';
 import { ITEMS } from './data/items.js';
 import { INITIAL_SCENE, SCENES } from './data/scenes.js';
+import { VC1_CHRISTMAS_SONGS } from './data/songs.js';
 import { AudioManager } from './engine/AudioManager.js';
 import { initDeviceDetection, isMobileDevice } from './engine/DeviceDetect.js';
 import { DialogueManager } from './engine/DialogueManager.js';
@@ -8,7 +39,9 @@ import { GameState } from './engine/GameState.js';
 import { SceneManager } from './engine/SceneManager.js';
 import { ModalsManager } from './ui/ModalsManager.js';
 
+// Cache all static DOM elements once at startup instead of querying repeatedly.
 const els = {
+  gameStage: document.getElementById('game-stage'),
   sceneTitle: document.getElementById('scene-title'),
   leftRibbon: document.getElementById('left-ribbon'),
   ribbonBackdrop: document.getElementById('ribbon-backdrop'),
@@ -64,6 +97,9 @@ let sceneManager = null;
 let dialogueManager = null;
 let modalsManager = null;
 
+// ----------------------------------------------------------------------------
+// VC1 Interactive "Labidabidabi Christmas Choir" Sequencer
+// ----------------------------------------------------------------------------
 const VC1_KIICHAN = {
   name: 'Kiichan',
   color: '#e85a77',
@@ -83,265 +119,6 @@ const VC1_LABIDABIDABIS = [
   { name: 'Labidabidabi 8', color: '#10b981', note: 'G5', freq: 783.99 },
 ];
 
-// Multi-carol Christmas playlist using Labidabidabi 1–8 (notes 0..7 = G4..G5)
-const VC1_CHRISTMAS_SONGS = [
-  {
-    title: 'We Wish You a Merry Christmas',
-    beatMs: 330,
-    steps: [
-      { notes: [0], beats: 1 },
-      { notes: [3], beats: 1 },
-      { notes: [3], beats: 0.5 },
-      { notes: [4], beats: 0.5 },
-      { notes: [3], beats: 0.5 },
-      { notes: [2], beats: 0.5 },
-      { notes: [1], beats: 1 },
-      { notes: [1], beats: 1 },
-      { notes: [1], beats: 1 },
-      { notes: [4], beats: 1 },
-      { notes: [4], beats: 0.5 },
-      { notes: [5], beats: 0.5 },
-      { notes: [4], beats: 0.5 },
-      { notes: [3], beats: 0.5 },
-      { notes: [2], beats: 1 },
-      { notes: [0], beats: 1 },
-      { notes: [0], beats: 1 },
-      { notes: [5], beats: 1 },
-      { notes: [5], beats: 0.5 },
-      { notes: [6], beats: 0.5 },
-      { notes: [5], beats: 0.5 },
-      { notes: [4], beats: 0.5 },
-      { notes: [3], beats: 1 },
-      { notes: [1], beats: 1 },
-      { notes: [0], beats: 0.5 },
-      { notes: [0], beats: 0.5 },
-      { notes: [1], beats: 1 },
-      { notes: [4], beats: 1 },
-      { notes: [2], beats: 1 },
-      { notes: [3], beats: 2 },
-      // Good tidings we bring to you and your kin...
-      { notes: [0], beats: 1 },
-      { notes: [3], beats: 1 },
-      { notes: [3], beats: 1 },
-      { notes: [3], beats: 1 },
-      { notes: [2], beats: 2 },
-      { notes: [2], beats: 1 },
-      { notes: [3], beats: 1 },
-      { notes: [2], beats: 1 },
-      { notes: [1], beats: 1 },
-      { notes: [0], beats: 2 },
-      { notes: [4], beats: 1 },
-      { notes: [5], beats: 1 },
-      { notes: [4], beats: 1 },
-      { notes: [3], beats: 1 },
-      { notes: [7], beats: 1 },
-      { notes: [0], beats: 1 },
-      { notes: [0], beats: 0.5 },
-      { notes: [0], beats: 0.5 },
-      { notes: [1], beats: 1 },
-      { notes: [4], beats: 1 },
-      { notes: [2], beats: 1 },
-      { notes: [3, 5, 7], beats: 2.4 },
-    ],
-  },
-  {
-    title: 'Jingle Bells',
-    beatMs: 280,
-    steps: [
-      { notes: [5], beats: 1 },
-      { notes: [5], beats: 1 },
-      { notes: [5], beats: 2 },
-      { notes: [5], beats: 1 },
-      { notes: [5], beats: 1 },
-      { notes: [5], beats: 2 },
-      { notes: [5], beats: 1 },
-      { notes: [7], beats: 1 },
-      { notes: [3], beats: 1.5 },
-      { notes: [4], beats: 0.5 },
-      { notes: [5], beats: 3.5 },
-      { notes: [6], beats: 1 },
-      { notes: [6], beats: 1 },
-      { notes: [6], beats: 1.5 },
-      { notes: [6], beats: 0.5 },
-      { notes: [6], beats: 1 },
-      { notes: [5], beats: 1 },
-      { notes: [5], beats: 1 },
-      { notes: [5], beats: 0.5 },
-      { notes: [5], beats: 0.5 },
-      { notes: [5], beats: 1 },
-      { notes: [4], beats: 1 },
-      { notes: [4], beats: 1 },
-      { notes: [5], beats: 1 },
-      { notes: [4], beats: 2 },
-      { notes: [7], beats: 2 },
-      // Chorus repeat with classic ending
-      { notes: [5], beats: 1 },
-      { notes: [5], beats: 1 },
-      { notes: [5], beats: 2 },
-      { notes: [5], beats: 1 },
-      { notes: [5], beats: 1 },
-      { notes: [5], beats: 2 },
-      { notes: [5], beats: 1 },
-      { notes: [7], beats: 1 },
-      { notes: [3], beats: 1.5 },
-      { notes: [4], beats: 0.5 },
-      { notes: [5], beats: 3.5 },
-      { notes: [6], beats: 1 },
-      { notes: [6], beats: 1 },
-      { notes: [6], beats: 1.5 },
-      { notes: [6], beats: 0.5 },
-      { notes: [6], beats: 1 },
-      { notes: [5], beats: 1 },
-      { notes: [5], beats: 1 },
-      { notes: [5], beats: 0.5 },
-      { notes: [5], beats: 0.5 },
-      { notes: [7], beats: 1 },
-      { notes: [7], beats: 1 },
-      { notes: [6], beats: 1 },
-      { notes: [4], beats: 1 },
-      { notes: [3, 5, 7], beats: 2.8 },
-    ],
-  },
-  {
-    title: 'Deck the Halls',
-    beatMs: 290,
-    steps: [
-      { notes: [7], beats: 1.5 },
-      { notes: [6], beats: 0.5 },
-      { notes: [5], beats: 1 },
-      { notes: [4], beats: 1 },
-      { notes: [3], beats: 1 },
-      { notes: [4], beats: 1 },
-      { notes: [5], beats: 1 },
-      { notes: [3], beats: 1 },
-      { notes: [4], beats: 0.5 },
-      { notes: [5], beats: 0.5 },
-      { notes: [6], beats: 0.5 },
-      { notes: [4], beats: 0.5 },
-      { notes: [5], beats: 1.5 },
-      { notes: [4], beats: 0.5 },
-      { notes: [3], beats: 1 },
-      { notes: [2], beats: 1 },
-      { notes: [3], beats: 2 },
-      // Second A-phrase
-      { notes: [7], beats: 1.5 },
-      { notes: [6], beats: 0.5 },
-      { notes: [5], beats: 1 },
-      { notes: [4], beats: 1 },
-      { notes: [3], beats: 1 },
-      { notes: [4], beats: 1 },
-      { notes: [5], beats: 1 },
-      { notes: [3], beats: 1 },
-      { notes: [4], beats: 0.5 },
-      { notes: [5], beats: 0.5 },
-      { notes: [6], beats: 0.5 },
-      { notes: [4], beats: 0.5 },
-      { notes: [5], beats: 1.5 },
-      { notes: [4], beats: 0.5 },
-      { notes: [3], beats: 1 },
-      { notes: [2], beats: 1 },
-      { notes: [3, 5, 7], beats: 2.4 },
-    ],
-  },
-  {
-    title: 'O Christmas Tree',
-    beatMs: 340,
-    steps: [
-      { notes: [0], beats: 1 },
-      { notes: [3], beats: 0.75 },
-      { notes: [3], beats: 0.25 },
-      { notes: [3], beats: 1 },
-      { notes: [4], beats: 1 },
-      { notes: [5], beats: 0.75 },
-      { notes: [5], beats: 0.25 },
-      { notes: [5], beats: 1.5 },
-      { notes: [5], beats: 0.5 },
-      { notes: [4], beats: 0.5 },
-      { notes: [5], beats: 0.5 },
-      { notes: [6], beats: 1 },
-      { notes: [2], beats: 1 },
-      { notes: [4], beats: 1 },
-      { notes: [3], beats: 2 },
-      // Second A-phrase
-      { notes: [0], beats: 1 },
-      { notes: [3], beats: 0.75 },
-      { notes: [3], beats: 0.25 },
-      { notes: [3], beats: 1 },
-      { notes: [4], beats: 1 },
-      { notes: [5], beats: 0.75 },
-      { notes: [5], beats: 0.25 },
-      { notes: [5], beats: 1.5 },
-      { notes: [5], beats: 0.5 },
-      { notes: [4], beats: 0.5 },
-      { notes: [5], beats: 0.5 },
-      { notes: [6], beats: 1 },
-      { notes: [2], beats: 1 },
-      { notes: [4], beats: 1 },
-      { notes: [3, 5, 7], beats: 2.4 },
-    ],
-  },
-  {
-    title: 'Hark! The Herald Angels Sing',
-    beatMs: 320,
-    steps: [
-      { notes: [0], beats: 1 },
-      { notes: [3], beats: 1 },
-      { notes: [3], beats: 1.5 },
-      { notes: [2], beats: 0.5 },
-      { notes: [3], beats: 1 },
-      { notes: [5], beats: 1 },
-      { notes: [5], beats: 1 },
-      { notes: [4], beats: 1 },
-      { notes: [7], beats: 1 },
-      { notes: [7], beats: 1 },
-      { notes: [7], beats: 1.5 },
-      { notes: [6], beats: 0.5 },
-      { notes: [5], beats: 1 },
-      { notes: [4], beats: 1 },
-      { notes: [5], beats: 2 },
-      { notes: [0], beats: 1 },
-      { notes: [3], beats: 1 },
-      { notes: [3], beats: 1.5 },
-      { notes: [2], beats: 0.5 },
-      { notes: [3], beats: 1 },
-      { notes: [5], beats: 1 },
-      { notes: [5], beats: 1 },
-      { notes: [4], beats: 1 },
-      { notes: [7], beats: 1 },
-      { notes: [4], beats: 1 },
-      { notes: [4], beats: 1.5 },
-      { notes: [2], beats: 0.5 },
-      { notes: [2], beats: 1 },
-      { notes: [1], beats: 1 },
-      { notes: [0], beats: 2 },
-      // Refrain
-      { notes: [7], beats: 1 },
-      { notes: [7], beats: 1 },
-      { notes: [7], beats: 1 },
-      { notes: [3], beats: 1 },
-      { notes: [6], beats: 1 },
-      { notes: [5], beats: 1 },
-      { notes: [5], beats: 1 },
-      { notes: [4], beats: 1 },
-      { notes: [7], beats: 1 },
-      { notes: [7], beats: 1 },
-      { notes: [7], beats: 1 },
-      { notes: [3], beats: 1 },
-      { notes: [6], beats: 1 },
-      { notes: [5], beats: 1 },
-      { notes: [5], beats: 1 },
-      { notes: [4], beats: 1 },
-      { notes: [7], beats: 1.5 },
-      { notes: [5], beats: 0.5 },
-      { notes: [4], beats: 1 },
-      { notes: [3], beats: 1 },
-      { notes: [4], beats: 1 },
-      { notes: [5], beats: 1 },
-      { notes: [3, 5, 7], beats: 2.6 },
-    ],
-  },
-];
-
 let vc1Connected = false;
 let vc1PlayerMuted = true;
 let vc1PlayerDeafened = false;
@@ -349,22 +126,23 @@ let vc1Joining = false;
 let vc1ShownCount = 0;
 let vc1SongIndex = 0;
 let vc1CascadeTimers = [];
-let vc1TuneTimers = [];
-let vc1TunePlaying = false;
+let vc1StepTimer = null;
+let vc1NoteOffTimer = null;
 const vc1ActiveNotes = new Set();
 const vc1SoloTimers = new Map();
+// Cached references to each VC member row + dot so speaking highlights cost zero DOM queries.
+const vcMemberEls = new Map();
 
 function getVc1Member(idx) {
   return idx === 8 ? VC1_KIICHAN : VC1_LABIDABIDABIS[idx];
 }
 
 function syncVc1SpeakingUI() {
-  els.channelList.querySelectorAll('.vc-member-row[data-vc-idx]').forEach((row) => {
-    const idx = Number.parseInt(row.dataset.vcIdx, 10);
+  for (const [idx, { row, dot }] of vcMemberEls.entries()) {
     const active = vc1ActiveNotes.has(idx);
     row.classList.toggle('is-singing', active);
-    row.querySelector('.vc-avatar-dot')?.classList.toggle('speaking', active);
-  });
+    dot?.classList.toggle('speaking', active);
+  }
   els.vcDockAvatar?.classList.toggle('speaking', vc1ActiveNotes.has(8));
 }
 
@@ -401,15 +179,19 @@ function syncVc1DockUI() {
 }
 
 function stopVc1Tune() {
-  while (vc1TuneTimers.length > 0) {
-    window.clearTimeout(vc1TuneTimers.pop());
+  if (vc1StepTimer !== null) {
+    window.clearTimeout(vc1StepTimer);
+    vc1StepTimer = null;
+  }
+  if (vc1NoteOffTimer !== null) {
+    window.clearTimeout(vc1NoteOffTimer);
+    vc1NoteOffTimer = null;
   }
   for (const timerId of vc1SoloTimers.values()) {
     window.clearTimeout(timerId);
   }
   vc1SoloTimers.clear();
   vc1ActiveNotes.clear();
-  vc1TunePlaying = false;
   syncVc1SpeakingUI();
 }
 
@@ -440,6 +222,10 @@ function flashVc1MemberNote(idx, durationMs = 280) {
   syncVc1SpeakingUI();
 }
 
+/**
+ * Plays the VC1 carol playlist using a single self-chaining step timer
+ * (≤2 active timers at a time instead of scheduling 100+ timers upfront).
+ */
 function playVc1ChristmasPlaylist(songIdx = vc1SongIndex) {
   stopVc1Tune();
   if (!vc1Connected || !vc1PlayerMuted || vc1PlayerDeafened || audio.muted) {
@@ -451,48 +237,53 @@ function playVc1ChristmasPlaylist(songIdx = vc1SongIndex) {
     ((songIdx % VC1_CHRISTMAS_SONGS.length) + VC1_CHRISTMAS_SONGS.length) %
     VC1_CHRISTMAS_SONGS.length;
   const song = VC1_CHRISTMAS_SONGS[vc1SongIndex];
-  vc1TunePlaying = true;
   syncVc1DockUI();
 
-  let offsetMs = 0;
-  for (const step of song.steps) {
-    const durMs = Math.max(140, Math.round(step.beats * song.beatMs));
-    const startT = window.setTimeout(() => {
-      if (!vc1Connected || !vc1PlayerMuted || vc1PlayerDeafened || audio.muted) return;
+  let stepIdx = 0;
+
+  const runStep = () => {
+    if (!vc1Connected || !vc1PlayerMuted || vc1PlayerDeafened || audio.muted) return;
+
+    if (stepIdx >= song.steps.length) {
       vc1ActiveNotes.clear();
-      for (const idx of step.notes) {
-        const m = getVc1Member(idx);
-        if (m) {
-          vc1ActiveNotes.add(idx);
-          audio.playChristmasNote(
-            m.freq,
-            Math.max(0.2, durMs / 1000),
-            step.notes.length > 1 ? 0.05 : 0.072
-          );
+      syncVc1SpeakingUI();
+      vc1StepTimer = window.setTimeout(() => {
+        vc1StepTimer = null;
+        if (vc1Connected && vc1PlayerMuted && !vc1PlayerDeafened && !audio.muted) {
+          playVc1ChristmasPlaylist(vc1SongIndex + 1);
         }
-      }
-      syncVc1SpeakingUI();
-    }, offsetMs);
-    vc1TuneTimers.push(startT);
+      }, 1000);
+      return;
+    }
 
-    const offT = window.setTimeout(() => {
+    const step = song.steps[stepIdx];
+    stepIdx += 1;
+    const durMs = Math.max(140, Math.round(step.beats * song.beatMs));
+
+    vc1ActiveNotes.clear();
+    for (const idx of step.notes) {
+      const m = getVc1Member(idx);
+      if (m) {
+        vc1ActiveNotes.add(idx);
+        audio.playChristmasNote(
+          m.freq,
+          Math.max(0.2, durMs / 1000),
+          step.notes.length > 1 ? 0.05 : 0.072
+        );
+      }
+    }
+    syncVc1SpeakingUI();
+
+    vc1NoteOffTimer = window.setTimeout(() => {
+      vc1NoteOffTimer = null;
       vc1ActiveNotes.clear();
       syncVc1SpeakingUI();
-    }, offsetMs + Math.max(90, durMs - 45));
-    vc1TuneTimers.push(offT);
+    }, Math.max(90, durMs - 45));
 
-    offsetMs += durMs;
-  }
+    vc1StepTimer = window.setTimeout(runStep, durMs);
+  };
 
-  const nextSongT = window.setTimeout(() => {
-    vc1TunePlaying = false;
-    vc1ActiveNotes.clear();
-    syncVc1SpeakingUI();
-    if (vc1Connected && vc1PlayerMuted && !vc1PlayerDeafened && !audio.muted) {
-      playVc1ChristmasPlaylist(vc1SongIndex + 1);
-    }
-  }, offsetMs + 1000);
-  vc1TuneTimers.push(nextSongT);
+  runStep();
 }
 
 function syncBgMusicPause() {
@@ -597,6 +388,10 @@ function toggleVc1Deafen() {
 }
 
 function showToast(message) {
+  // Cap visible toast stack at 4 so rapid clicks don't pile up notifications.
+  while (els.toastContainer.children.length >= 4) {
+    els.toastContainer.firstElementChild?.remove();
+  }
   const toast = document.createElement('div');
   toast.className = 'game-toast';
   toast.textContent = message;
@@ -606,6 +401,9 @@ function showToast(message) {
   }, 3200);
 }
 
+// ----------------------------------------------------------------------------
+// Firefox Speedrun Easter Egg Tracker
+// ----------------------------------------------------------------------------
 const SPEEDRUN_MILESTONE_FLAGS = [
   'hubPowerRestored',
   'archiveTaskDone',
@@ -634,13 +432,15 @@ function resetSpeedrunTracker() {
 
 function checkSpeedrunProgress() {
   if (!dialogueManager) return;
-  const disclaimerVisible = !els.disclaimerOverlay.classList.contains('hidden');
-  if (disclaimerVisible) return;
+  if (!els.disclaimerOverlay.classList.contains('hidden')) return;
 
   if (trackedLoopCount !== state.loopCount) {
     trackedLoopCount = state.loopCount;
     resetSpeedrunTracker();
   }
+
+  // Exit immediately once Firefox has already called out the player this run.
+  if (state.getFlag('firefoxSpeedrunTriggered')) return;
 
   const now = Date.now();
   if (!state.run.startedAt) {
@@ -661,8 +461,6 @@ function checkSpeedrunProgress() {
   }
   recentMilestoneTimes = recentMilestoneTimes.filter((t) => now - t <= 55000);
 
-  if (state.getFlag('firefoxSpeedrunTriggered')) return;
-
   const elapsedSec = (now - state.run.startedAt) / 1000;
   const tp = state.getTaskProgress();
 
@@ -680,12 +478,14 @@ function checkSpeedrunProgress() {
   const rapidBurst = recentMilestoneTimes.length >= 3;
 
   if (fastHubClear || fastMidGame || fastAdminTower || rapidBurst) {
-    state.run.flags.firefoxSpeedrunTriggered = true;
-    state.save();
+    state.setFlag('firefoxSpeedrunTriggered', true);
     dialogueManager.showFirefoxGlitch(FIREFOX_SPEEDRUN_LINE, 11000);
   }
 }
 
+// ----------------------------------------------------------------------------
+// Egg Mode MutationObserver Easter Egg
+// ----------------------------------------------------------------------------
 const EGG_EMOJI_RE =
   /(?:\p{Regional_Indicator}{2}|(?:\p{Extended_Pictographic})(?:\uFE0F|\uFE0E)?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?)*)/gu;
 let eggEmojiObserver = null;
@@ -699,6 +499,7 @@ function replaceEmojisWithEggs(root) {
     if (next !== val) root.nodeValue = next;
     return;
   }
+  // `TreeWalker` visits every text node under `root` without creating an array of nodes.
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let node = walker.nextNode();
   while (node) {
@@ -716,10 +517,12 @@ function replaceEmojisWithEggs(root) {
 
 function syncEggEmojiMode() {
   const enabled = Boolean(state.getFlag('eggEmojiMode'));
-  const stage = document.getElementById('game-stage') || document.body;
+  const stage = els.gameStage || document.body;
   if (enabled) {
-    replaceEmojisWithEggs(stage);
+    // Only walk the full DOM once when activating Egg Mode; after that, the
+    // `MutationObserver` handles any newly added or edited text automatically.
     if (!eggEmojiObserver && stage) {
+      replaceEmojisWithEggs(stage);
       eggEmojiObserver = new MutationObserver((mutations) => {
         for (const m of mutations) {
           if (m.type === 'characterData') {
@@ -743,6 +546,9 @@ function syncEggEmojiMode() {
   }
 }
 
+// ----------------------------------------------------------------------------
+// Microtask UI Sync & State Initialization
+// ----------------------------------------------------------------------------
 let uiSyncQueued = false;
 let lastInventoryKey = '';
 let lastChannelsKey = '';
@@ -750,6 +556,8 @@ let lastChannelsKey = '';
 function scheduleUiSync() {
   if (uiSyncQueued) return;
   uiSyncQueued = true;
+  // `queueMicrotask` waits until the current synchronous function finishes,
+  // collapsing multiple rapid state changes into ONE UI render.
   queueMicrotask(() => {
     uiSyncQueued = false;
     renderHud();
@@ -775,6 +583,7 @@ const state = new GameState({
     dialogueManager?.close();
     dialogueManager?.hideFaacInspect();
     dialogueManager?.hideFirefoxGlitch();
+    modalsManager?.clearCheatTimers();
     sceneManager?.loadScene(INITIAL_SCENE);
     renderHud();
     renderInventory(true);
@@ -801,13 +610,13 @@ function renderInventory(force = false) {
   if (!force && key === lastInventoryKey) return;
   lastInventoryKey = key;
 
-  els.inventorySlots.innerHTML = '';
+  const frag = document.createDocumentFragment();
 
   if (state.inventory.length === 0) {
     const empty = document.createElement('span');
     empty.className = 'inventory-empty';
     empty.textContent = 'Empty';
-    els.inventorySlots.appendChild(empty);
+    frag.appendChild(empty);
   } else {
     for (const itemId of state.inventory) {
       const item = ITEMS[itemId];
@@ -816,33 +625,19 @@ function renderInventory(force = false) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'inventory-slot';
+      btn.dataset.itemId = itemId;
       if (state.selectedItem === itemId) {
         btn.classList.add('selected');
       }
       btn.setAttribute('aria-pressed', String(state.selectedItem === itemId));
       btn.title = item.description;
       btn.textContent = `${item.icon} ${item.name}`;
-
-      btn.addEventListener('click', () => {
-        if (dialogueManager.isOpen) return;
-        audio.playClick();
-        state.selectItem(itemId);
-      });
-
-      btn.addEventListener('contextmenu', (e) => {
-        e.preventDefault();
-        dialogueManager.showFaacInspect(item.name, `FAAC: "${item.description}"`, `item:${item.id}`);
-      });
-
-      els.inventorySlots.appendChild(btn);
+      frag.appendChild(btn);
     }
   }
+  els.inventorySlots.replaceChildren(frag);
 
-  if (state.equippedCosmetic === 'maid_outfit') {
-    els.cosmeticBadge.classList.remove('hidden');
-  } else {
-    els.cosmeticBadge.classList.add('hidden');
-  }
+  els.cosmeticBadge.classList.toggle('hidden', state.equippedCosmetic !== 'maid_outfit');
 
   if (state.selectedItem && ITEMS[state.selectedItem]) {
     els.selectedItemHint.textContent = `Using: ${ITEMS[state.selectedItem].name} — click a hotspot!`;
@@ -854,6 +649,24 @@ function renderInventory(force = false) {
       : 'Left-click: Interact | Right-click: FAAC Inspect';
   }
 }
+
+// Event delegation on `#inventory-slots`: 2 listeners handle every bag item forever.
+els.inventorySlots.addEventListener('click', (event) => {
+  const btn = event.target.closest('.inventory-slot');
+  if (!btn || dialogueManager.isOpen) return;
+  audio.playClick();
+  state.selectItem(btn.dataset.itemId);
+});
+
+els.inventorySlots.addEventListener('contextmenu', (event) => {
+  const btn = event.target.closest('.inventory-slot');
+  if (!btn) return;
+  event.preventDefault();
+  const item = ITEMS[btn.dataset.itemId];
+  if (item) {
+    dialogueManager.showFaacInspect(item.name, `FAAC: "${item.description}"`, `item:${item.id}`);
+  }
+});
 
 function renderChannels(force = false) {
   const visited = new Set(state.run.visitedScenes || [INITIAL_SCENE]);
@@ -879,91 +692,67 @@ function renderChannels(force = false) {
   if (!force && channelsKey === lastChannelsKey) return;
   lastChannelsKey = channelsKey;
 
-  els.channelList.innerHTML = '';
+  vcMemberEls.clear();
+  const frag = document.createDocumentFragment();
+
   for (const { scene, unlocked, discovered } of sceneMeta) {
-    if (!unlocked) {
-      continue;
-    }
-    const accessible = unlocked && discovered;
+    if (!unlocked) continue;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'channel-item';
+    btn.dataset.sceneId = scene.id;
     if (state.currentScene === scene.id) {
       btn.classList.add('active');
     }
-    btn.disabled = !accessible;
-    const label = unlocked && !discovered ? '#??? (Explore room exits)' : scene.channelName;
-    const statusIcon = !unlocked ? '🔒' : !discovered ? '🧭' : state.currentScene === scene.id ? '●' : '';
+    btn.disabled = !discovered;
+    const label = !discovered ? '#??? (Explore room exits)' : scene.channelName;
+    const statusIcon = !discovered ? '🧭' : state.currentScene === scene.id ? '●' : '';
     btn.innerHTML = `<span>${label}</span><span>${statusIcon}</span>`;
-    btn.addEventListener('click', () => {
-      if (!accessible || dialogueManager.isOpen) return;
-      audio.playClick();
-      setMobileDrawerOpen(false);
-      sceneManager.loadScene(scene.id);
-    });
-    els.channelList.appendChild(btn);
+    frag.appendChild(btn);
   }
 
   const divider = document.createElement('div');
   divider.className = 'channel-divider';
   divider.textContent = 'TOOLS & BOTS';
-  els.channelList.appendChild(divider);
+  frag.appendChild(divider);
 
   const craftBtn = document.createElement('button');
   craftBtn.type = 'button';
   craftBtn.className = 'channel-item utility-channel';
+  craftBtn.dataset.action = 'craft';
   craftBtn.innerHTML = '<span>#crafting-bench</span><span>🛠️</span>';
   craftBtn.title = 'Combine items into gadgets, gifts, and passes';
-  craftBtn.addEventListener('click', () => {
-    if (dialogueManager.isOpen) return;
-    audio.playClick();
-    setMobileDrawerOpen(false);
-    modalsManager.openCrafting();
-  });
-  els.channelList.appendChild(craftBtn);
+  frag.appendChild(craftBtn);
 
   const botBtn = document.createElement('button');
   botBtn.type = 'button';
   botBtn.className = 'channel-item utility-channel';
+  botBtn.dataset.action = 'bot';
   botBtn.innerHTML = '<span>#kiichu-bot</span><span>🤖</span>';
   botBtn.title = 'Run !profile, !tasks, !stardust, !pull, and !cheats';
-  botBtn.addEventListener('click', () => {
-    if (dialogueManager.isOpen) return;
-    audio.playClick();
-    setMobileDrawerOpen(false);
-    modalsManager.openKiichuBot();
-  });
-  els.channelList.appendChild(botBtn);
+  frag.appendChild(botBtn);
 
   const vcDivider = document.createElement('div');
   vcDivider.className = 'channel-divider';
   vcDivider.textContent = 'VOICE CHANNELS';
-  els.channelList.appendChild(vcDivider);
+  frag.appendChild(vcDivider);
 
   const vcBtn = document.createElement('button');
   vcBtn.type = 'button';
   vcBtn.className = `channel-item vc-channel-btn${vc1Connected ? ' is-connected' : ''}`;
+  vcBtn.dataset.action = 'vc1';
   vcBtn.innerHTML = `<span>🔊 VC1</span><span>${vc1Connected ? 'LIVE' : 'Join'}</span>`;
   vcBtn.title = vc1Connected
     ? 'About the Labidabidabi VC1 Christmas choir'
     : 'Join empty VC1 voice channel as Kiichan';
-  vcBtn.addEventListener('click', () => {
-    if (dialogueManager.isOpen) return;
-    audio.playClick();
-    if (!vc1Connected) {
-      joinVc1();
-    } else {
-      dialogueManager.start('vc1_labidabidabi_event');
-    }
-  });
-  els.channelList.appendChild(vcBtn);
+  frag.appendChild(vcBtn);
 
   if (vc1Connected) {
     const list = document.createElement('div');
     list.className = 'vc-member-list';
     const canManualPlay = !vc1PlayerMuted && !vc1PlayerDeafened;
 
-    // Player (Kiichan) joins VC1 first, muted by default
+    // Player (Kiichan) joins VC1 first, muted by default.
     const kiiActive = vc1ActiveNotes.has(8);
     const kiiRow = document.createElement('button');
     kiiRow.type = 'button';
@@ -983,16 +772,10 @@ function renderChannels(force = false) {
             : `<span class="vc-note-pill">♪ ${VC1_KIICHAN.note}</span>`
       }
     `;
-    kiiRow.addEventListener('click', () => {
-      if (canManualPlay) {
-        flashVc1MemberNote(8, 300);
-      } else {
-        showToast('🔇 You are muted! Unmute yourself at the bottom to play notes on your own.');
-      }
-    });
+    vcMemberEls.set(8, { row: kiiRow, dot: kiiRow.querySelector('.vc-avatar-dot') });
     list.appendChild(kiiRow);
 
-    // Labidabidabi 1–8 join right after Kiichan
+    // Labidabidabi 1–8 join right after Kiichan.
     const visibleCount = vc1Joining ? vc1ShownCount : VC1_LABIDABIDABIS.length;
     const members = VC1_LABIDABIDABIS.slice(0, visibleCount);
     members.forEach((m, idx) => {
@@ -1009,19 +792,64 @@ function renderChannels(force = false) {
         <span class="vc-member-name">${m.name}</span>
         <span class="vc-note-pill">♪ ${m.note}</span>
       `;
-      row.addEventListener('click', () => {
-        if (canManualPlay) {
-          flashVc1MemberNote(idx, 300);
-        } else {
-          showToast('🔇 Unmute yourself at the bottom to stop the auto-tune and play notes yourself!');
-        }
-      });
+      vcMemberEls.set(idx, { row, dot: row.querySelector('.vc-avatar-dot') });
       list.appendChild(row);
     });
-    els.channelList.appendChild(list);
+    frag.appendChild(list);
   }
+
+  els.channelList.replaceChildren(frag);
 }
 
+// Single delegated click listener for all room channels, tools, and VC1 members.
+els.channelList.addEventListener('click', (event) => {
+  const btn = event.target.closest('button');
+  if (!btn || btn.disabled) return;
+
+  if (btn.dataset.vcIdx !== undefined) {
+    const idx = Number.parseInt(btn.dataset.vcIdx, 10);
+    const canManualPlay = !vc1PlayerMuted && !vc1PlayerDeafened;
+    if (canManualPlay) {
+      flashVc1MemberNote(idx, 300);
+    } else if (idx === 8) {
+      showToast('🔇 You are muted! Unmute yourself at the bottom to play notes on your own.');
+    } else {
+      showToast('🔇 Unmute yourself at the bottom to stop the auto-tune and play notes yourself!');
+    }
+    return;
+  }
+
+  if (dialogueManager.isOpen) return;
+
+  if (btn.dataset.sceneId) {
+    audio.playClick();
+    setMobileDrawerOpen(false);
+    sceneManager.loadScene(btn.dataset.sceneId);
+    return;
+  }
+
+  const action = btn.dataset.action;
+  if (action === 'craft') {
+    audio.playClick();
+    setMobileDrawerOpen(false);
+    modalsManager.openCrafting();
+  } else if (action === 'bot') {
+    audio.playClick();
+    setMobileDrawerOpen(false);
+    modalsManager.openKiichuBot();
+  } else if (action === 'vc1') {
+    audio.playClick();
+    if (!vc1Connected) {
+      joinVc1();
+    } else {
+      dialogueManager.start('vc1_labidabidabi_event');
+    }
+  }
+});
+
+// ----------------------------------------------------------------------------
+// Dependency Injection Wiring
+// ----------------------------------------------------------------------------
 dialogueManager = new DialogueManager({
   state,
   audio,
@@ -1063,6 +891,8 @@ sceneManager = new SceneManager({
     backdrop: els.sceneBackdrop,
     canvas: els.sceneCanvas,
     hotspotsLayer: els.hotspotsLayer,
+    modalBackdrop: els.modalBackdrop,
+    disclaimerOverlay: els.disclaimerOverlay,
   },
   onTriggerEnding: (id) => modalsManager.openEnding(id),
   onOpenImage: (opts) => modalsManager.openImageModal(opts),
@@ -1078,6 +908,8 @@ modalsManager = new ModalsManager({
     title: els.modalTitle,
     body: els.modalBody,
     closeBtn: els.modalClose,
+    gameStage: els.gameStage,
+    sceneViewport: els.sceneViewport,
   },
   loadScene: (id) => sceneManager.loadScene(id),
   refreshScene: () => sceneManager.renderHotspots(),
@@ -1152,12 +984,13 @@ els.btnVcMute?.addEventListener('click', () => toggleVc1Mute());
 els.btnVcDeafen?.addEventListener('click', () => toggleVc1Deafen());
 els.btnVcLeave?.addEventListener('click', () => leaveVc1(false));
 els.vcDockSong?.addEventListener('click', () => {
+  if (dialogueManager.isOpen) return;
   if (!vc1Connected || !vc1PlayerMuted || vc1PlayerDeafened || vc1Joining || audio.muted) return;
   audio.playClick();
   playVc1ChristmasPlaylist(vc1SongIndex + 1);
 });
 
-// Keyboard shortcuts
+// Global keyboard shortcuts layered by priority: Disclaimer -> Modal -> Dialogue -> VC1 -> Escape.
 window.addEventListener('keydown', (event) => {
   if (!els.disclaimerOverlay.classList.contains('hidden')) {
     return;
@@ -1183,7 +1016,15 @@ window.addEventListener('keydown', (event) => {
     return;
   }
 
-  if (vc1Connected && !vc1PlayerMuted && !vc1PlayerDeafened) {
+  if (
+    vc1Connected &&
+    !vc1PlayerMuted &&
+    !vc1PlayerDeafened &&
+    !event.repeat &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey
+  ) {
     const noteDigit = Number.parseInt(event.key, 10);
     if (noteDigit >= 1 && noteDigit <= 8) {
       flashVc1MemberNote(noteDigit - 1, 300);
@@ -1205,10 +1046,12 @@ window.addEventListener('keydown', (event) => {
   }
 });
 
-// Prevent browser context menu inside the game viewport for clean right-click FAAC inspection
+// Prevent browser context menu inside the game viewport for clean right-click FAAC inspection.
 els.sceneViewport.addEventListener('contextmenu', (e) => e.preventDefault());
 
-// Boot game
+// ----------------------------------------------------------------------------
+// Boot Sequence
+// ----------------------------------------------------------------------------
 initDeviceDetection((mobile) => {
   if (!mobile) setMobileDrawerOpen(false);
   renderInventory(true);
@@ -1254,6 +1097,13 @@ window.addEventListener('vc1-next-song', () => {
     playVc1ChristmasPlaylist(vc1SongIndex + 1);
   }
 });
-window.addEventListener('pagehide', () => state.saveNow());
+
+window.addEventListener('pagehide', () => {
+  state.saveNow();
+  clearVc1Timers();
+  audio.destroy();
+  sceneManager.destroy();
+  dialogueManager.destroy();
+});
 
 state.notifyParent('kiis-game:ready', { scene: startScene });

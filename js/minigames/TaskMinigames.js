@@ -1,12 +1,30 @@
-import { shuffle } from '../engine/RunRandomizer.js';
-
 /**
- * Classic Among Us / Goose Goose Duck style tactile task minigames:
- *  1) renderWirePatch
- *  2) renderCardSwipe
- *  3) renderSimonMemory
- *  4) renderCalibrateDistributor
+ * ============================================================================
+ * TaskMinigames.js — 4 Classic Tactile Task Minigames
+ * ============================================================================
+ *
+ * WHAT THIS FILE DOES:
+ *   Implements 4 Among Us / Goose Goose Duck style station tasks:
+ *     1) `renderWirePatch`           — SVG wire-to-socket color splicing
+ *     2) `renderCardSwipe`           — Velocity-checked pointer drag swipe
+ *     3) `renderSimonMemory`         — 3-round 3×3 flashing sequence memory
+ *     4) `renderCalibrateDistributor`— 3-band timing gauge (click or Spacebar)
+ *
+ * HOW IT CONNECTS:
+ *   Imported and registered in `js/ui/ModalsManager.js`.
+ *
+ * KEY CODING CONCEPTS DEMONSTRATED HERE:
+ *   1. `document.createElementNS` — SVG elements live in the SVG XML namespace,
+ *      not standard HTML, so we must pass `'http://www.w3.org/2000/svg'`.
+ *   2. Pointer Events + `setPointerCapture` — unified mouse + touch dragging.
+ *   3. `performance.now()` — high-precision millisecond clock for swipe speed
+ *      and smooth animation delta-time (`dt`).
+ *   4. Clamped Delta Time (`Math.min(0.05, ...)`) — prevents the needle from
+ *      teleporting if the player briefly switches browser tabs.
+ * ============================================================================
  */
+
+import { shuffle } from '../engine/RunRandomizer.js';
 
 export function renderWirePatch(container, { audio, toast, closeModal, onComplete }) {
   const wires = [
@@ -55,14 +73,17 @@ export function renderWirePatch(container, { audio, toast, closeModal, onComplet
   const svg = container.querySelector('#wire-svg');
   const countEl = container.querySelector('#wire-count');
   const statusEl = container.querySelector('#wire-status');
+  const allPlugs = Array.from(container.querySelectorAll('.wire-plug'));
+  const leftPlugs = allPlugs.filter((b) => b.dataset.side === 'left');
 
   const drawLines = () => {
-    svg.innerHTML = '';
+    svg.replaceChildren();
     for (const id of connected) {
-      const leftIdx = wires.findIndex((w) => w.id === id);
+      const leftIdx = id;
       const rightIdx = rightOrder.indexOf(id);
       const y1 = 28 + leftIdx * 54;
       const y2 = 28 + rightIdx * 54;
+      // SVG elements require `createElementNS` with the SVG XML namespace!
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
       line.setAttribute('x1', '128');
       line.setAttribute('y1', String(y1));
@@ -75,7 +96,7 @@ export function renderWirePatch(container, { audio, toast, closeModal, onComplet
     }
   };
 
-  container.querySelectorAll('.wire-plug').forEach((btn) => {
+  allPlugs.forEach((btn) => {
     btn.addEventListener('click', () => {
       const side = btn.dataset.side;
       const wid = Number(btn.dataset.id);
@@ -84,9 +105,7 @@ export function renderWirePatch(container, { audio, toast, closeModal, onComplet
       if (side === 'left') {
         audio.playClick();
         selectedLeft = wid;
-        container
-          .querySelectorAll('.wire-plug[data-side="left"]')
-          .forEach((b) => b.classList.toggle('active', Number(b.dataset.id) === wid));
+        leftPlugs.forEach((b) => b.classList.toggle('active', Number(b.dataset.id) === wid));
         statusEl.textContent = `Selected ${wires[wid].label} — click the matching right socket.`;
         statusEl.style.color = wires[wid].color;
         return;
@@ -101,13 +120,9 @@ export function renderWirePatch(container, { audio, toast, closeModal, onComplet
         connected.add(wid);
         selectedLeft = null;
         audio.playPickup();
-        container
-          .querySelectorAll('.wire-plug')
-          .forEach((b) => b.classList.remove('active'));
+        allPlugs.forEach((b) => b.classList.remove('active'));
         btn.classList.add('done');
-        container
-          .querySelector(`.wire-plug[data-side="left"][data-id="${wid}"]`)
-          ?.classList.add('done');
+        leftPlugs[wid]?.classList.add('done');
         drawLines();
         countEl.textContent = `${connected.size} / 4 Spliced`;
         statusEl.textContent = 'Clean splice!';
@@ -122,9 +137,7 @@ export function renderWirePatch(container, { audio, toast, closeModal, onComplet
       } else {
         audio.playLegLost();
         selectedLeft = null;
-        container
-          .querySelectorAll('.wire-plug')
-          .forEach((b) => b.classList.remove('active'));
+        allPlugs.forEach((b) => b.classList.remove('active'));
         statusEl.textContent = 'Wrong socket! Colors must match.';
         statusEl.style.color = '#fda4af';
       }
@@ -150,7 +163,7 @@ export function renderCardSwipe(container, { audio, toast, closeModal, onComplet
         </div>
       </div>
       <div style="text-align:center;color:#94a3b8;font-size:12px;">
-        Tip: Drag all the way across the slot in ~0.4–1.0 seconds (not too fast, not too slow).
+        Tip: Drag all the way across the slot at a steady pace (not too fast, not too slow).
       </div>
     </div>
   `;
@@ -295,6 +308,8 @@ export function renderSimonMemory(container, { audio, toast, closeModal, onCompl
   };
 
   const playSequence = () => {
+    clearAllTimers();
+    pads.forEach((p) => p.classList.remove('lit'));
     acceptingInput = false;
     userStep = 0;
     roundEl.textContent = `Round ${roundIdx + 1} / ${roundLengths.length}`;
@@ -321,7 +336,6 @@ export function renderSimonMemory(container, { audio, toast, closeModal, onCompl
   };
 
   const startRound = () => {
-    clearAllTimers();
     const len = roundLengths[roundIdx];
     sequence = Array.from({ length: len }, () => Math.floor(Math.random() * 9));
     playSequence();
@@ -413,6 +427,9 @@ export function renderCalibrateDistributor(container, { audio, toast, closeModal
   const progEl = container.querySelector('#cal-prog');
   const statusEl = container.querySelector('#cal-status');
   const lockBtn = container.querySelector('#cal-lock');
+  // Cache each band's needle and status label once so the 60 FPS loop never queries the DOM.
+  const stateEls = bands.map((_, i) => container.querySelector(`#cal-state-${i}`));
+  const needleEls = bands.map((_, i) => container.querySelector(`#cal-needle-${i}`));
 
   const attemptLock = () => {
     if (activeIdx >= bands.length) return;
@@ -420,9 +437,8 @@ export function renderCalibrateDistributor(container, { audio, toast, closeModal
     const hit = pos >= b.winStart && pos <= b.winStart + WIN_WIDTH;
     if (hit) {
       audio.playPickup();
-      const st = container.querySelector(`#cal-state-${activeIdx}`);
-      st.textContent = 'LOCKED ✅';
-      st.style.color = '#34d399';
+      stateEls[activeIdx].textContent = 'LOCKED ✅';
+      stateEls[activeIdx].style.color = '#34d399';
       activeIdx += 1;
       progEl.textContent = `${activeIdx} / 3 Locked`;
 
@@ -434,9 +450,11 @@ export function renderCalibrateDistributor(container, { audio, toast, closeModal
         return;
       }
 
-      const nextSt = container.querySelector(`#cal-state-${activeIdx}`);
-      nextSt.textContent = 'ACTIVE';
-      nextSt.style.color = '#fde047';
+      // Reset needle sweep to the left edge for the next band.
+      pos = 0;
+      dir = 1;
+      stateEls[activeIdx].textContent = 'ACTIVE';
+      stateEls[activeIdx].style.color = '#fde047';
       statusEl.textContent = `Locked! Now calibrate ${bands[activeIdx].name}.`;
       statusEl.style.color = '#34d399';
     } else {
@@ -474,7 +492,7 @@ export function renderCalibrateDistributor(container, { audio, toast, closeModal
         pos = 0;
         dir = 1;
       }
-      const needle = container.querySelector(`#cal-needle-${activeIdx}`);
+      const needle = needleEls[activeIdx];
       if (needle) {
         needle.style.left = `${pos}%`;
       }

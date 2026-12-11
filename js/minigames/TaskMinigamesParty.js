@@ -1,16 +1,33 @@
-import { randInt, shuffle } from '../engine/RunRandomizer.js';
-
 /**
- * 8 additional Among Us / Goose Goose Duck style tactile party task minigames:
- *  1) renderNumberPad (Unlock Server Manifold)
- *  2) renderPrimeLights (Light Holiday Tree)
- *  3) renderMatchEmotes (Match Community Emotes)
- *  4) renderStabilizeCamera (Center VTuber Tracker)
- *  5) renderTuneRadio (Tune North Pole Radio)
- *  6) renderWrapPresents (Wrap Community Gifts)
- *  7) renderWhackGremlins (Bonk Chat Gremlins)
- *  8) renderBalanceThermostat (Defrost Server Thermostat)
+ * ============================================================================
+ * TaskMinigamesParty.js — 8 Party-Style Tactile Task Minigames
+ * ============================================================================
+ *
+ * WHAT THIS FILE DOES:
+ *   Implements 8 quick party minigames assigned randomly across terminals:
+ *     1) `renderNumberPad`         — Press shuffled numbers 1..10 in order
+ *     2) `renderPrimeLights`       — Light 5 dim bulbs on a 7-bulb holiday tree
+ *     3) `renderMatchEmotes`       — 12-card (6-pair) memory match
+ *     4) `renderStabilizeCamera`   — Click a drifting crosshair 3 times
+ *     5) `renderTuneRadio`         — Sweep 88–108 MHz dial to clear static
+ *     6) `renderWrapPresents`      — Assemble 2 gifts in 4 ordered steps
+ *     7) `renderWhackGremlins`     — Bonk 8 popping gremlins, avoid foxes
+ *     8) `renderBalanceThermostat` — Hold ▲/▼ to match randomized temperature
+ *
+ * HOW IT CONNECTS:
+ *   Imported and registered in `js/ui/ModalsManager.js`.
+ *
+ * KEY CODING CONCEPTS DEMONSTRATED HERE:
+ *   1. Setting CSS Custom Properties from JS (`b.style.setProperty('--bulb-col', ...)`).
+ *   2. Async Board Locking (`lockBoard = true` while wrong cards flip back).
+ *   3. Lissajous Curves (`Math.cos(angle)` + `Math.sin(angle * 1.3)`) for smooth
+ *      organic target motion.
+ *   4. Per-Slot Timer Arrays (`slotTimers[idx]`) — preventing old spawn timers
+ *      from accidentally erasing newly spawned items in the same slot!
+ * ============================================================================
  */
+
+import { randInt, shuffle } from '../engine/RunRandomizer.js';
 
 export function renderNumberPad(container, { audio, toast, closeModal, onComplete }) {
   const numbers = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
@@ -109,6 +126,7 @@ export function renderPrimeLights(container, { audio, toast, closeModal, onCompl
       const idx = Number(b.dataset.idx);
       const isLit = lit[idx];
       b.classList.toggle('lit', isLit);
+      // Pass each bulb's color into CSS via `--bulb-col` so CSS handles the glow.
       b.style.setProperty('--bulb-col', colors[idx]);
       b.textContent = isLit ? '★' : '○';
     });
@@ -191,6 +209,7 @@ export function renderMatchEmotes(container, { audio, toast, closeModal, onCompl
           closeModal();
         }
       } else {
+        // Lock the board briefly so the player can see the mismatch before flipping back.
         lockBoard = true;
         flipBackTimer = window.setTimeout(() => {
           cards[a].textContent = '?';
@@ -256,6 +275,7 @@ export function renderStabilizeCamera(container, { audio, toast, closeModal, onC
     const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
     lastTime = now;
     angle += speed * (dt * 60);
+    // Lissajous figure-8 motion: different frequencies on X and Y keep the path smooth & non-repeating.
     const xPct = 50 + Math.cos(angle) * 32 + Math.sin(angle * 1.7) * 8;
     const yPct = 50 + Math.sin(angle * 1.3) * 30;
     targetBtn.style.left = `${xPct}%`;
@@ -286,7 +306,7 @@ export function renderTuneRadio(container, { audio, toast, closeModal, onComplet
           <span>Signal Clarity: <strong id="rad-clarity">STATIC</strong></span>
           <span id="rad-pct" style="font-family:monospace;color:#fde047;">0%</span>
         </div>
-        <input id="rad-slider" type="range" min="88" max="108" step="0.2" value="${freq}" style="width:100%;" />
+        <input id="rad-slider" type="range" min="88" max="108" step="0.1" value="${freq}" style="width:100%;" />
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <span id="rad-status" style="color:#94a3b8;">Sweep the dial to find Kiichan's broadcast beacon.</span>
@@ -376,6 +396,7 @@ export function renderWrapPresents(container, { audio, toast, closeModal, onComp
     { step: 3, label: '🎀 3. Satin Ribbon' },
     { step: 4, label: '🌟 4. Star Tag' },
   ];
+  const STEP_EMOJIS = { 1: '✉️', 2: '📦', 3: '🟦', 4: '🎀' };
 
   let giftNum = 1;
   let currentStep = 1;
@@ -389,7 +410,7 @@ export function renderWrapPresents(container, { audio, toast, closeModal, onComp
           <strong>Gift ${giftNum} / 2</strong>
         </div>
         <div class="panel-card" style="text-align:center;">
-          <div style="font-size:30px;">${currentStep === 1 ? '✉️' : currentStep === 2 ? '📦' : currentStep === 3 ? '🟦' : '🎀'}</div>
+          <div id="wp-emoji" style="font-size:30px;">${STEP_EMOJIS[currentStep]}</div>
           <div id="wp-step" style="color:#fde047;font-weight:700;">Next Step: ${currentStep} of 4</div>
           <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px;">
             ${shuffled
@@ -404,7 +425,10 @@ export function renderWrapPresents(container, { audio, toast, closeModal, onComp
       </div>
     `;
 
+    const emojiEl = container.querySelector('#wp-emoji');
+    const stepEl = container.querySelector('#wp-step');
     const statusEl = container.querySelector('#wp-status');
+
     container.querySelectorAll('.wp-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const s = Number(btn.dataset.step);
@@ -426,7 +450,8 @@ export function renderWrapPresents(container, { audio, toast, closeModal, onComp
             renderGift();
             return;
           }
-          container.querySelector('#wp-step').textContent = `Next Step: ${currentStep} of 4`;
+          emojiEl.textContent = STEP_EMOJIS[currentStep] || '🎁';
+          stepEl.textContent = `Next Step: ${currentStep} of 4`;
           statusEl.textContent = 'Clean fold!';
           statusEl.style.color = '#34d399';
         } else {
@@ -446,6 +471,8 @@ export function renderWhackGremlins(container, { audio, toast, closeModal, onCom
   let hits = 0;
   let finished = false;
   const activeKinds = Array(9).fill(null);
+  // Store one timeout per slot so bonking a slot cancels its old auto-hide timer.
+  const slotTimers = Array(9).fill(null);
 
   container.innerHTML = `
     <div class="minigame-wrap">
@@ -465,6 +492,10 @@ export function renderWhackGremlins(container, { audio, toast, closeModal, onCom
   const slots = Array.from(container.querySelectorAll('.gremlin-slot'));
 
   const clearSlot = (idx) => {
+    if (slotTimers[idx] !== null) {
+      window.clearTimeout(slotTimers[idx]);
+      slotTimers[idx] = null;
+    }
     activeKinds[idx] = null;
     slots[idx].textContent = '·';
     slots[idx].className = 'gremlin-slot';
@@ -514,7 +545,8 @@ export function renderWhackGremlins(container, { audio, toast, closeModal, onCom
     slots[idx].textContent = isFriend ? '🦊' : Math.random() < 0.5 ? '😈' : '🤖';
     slots[idx].classList.add(isFriend ? 'has-friend' : 'has-gremlin');
 
-    window.setTimeout(() => {
+    slotTimers[idx] = window.setTimeout(() => {
+      slotTimers[idx] = null;
       if (!finished && activeKinds[idx] !== null) {
         clearSlot(idx);
       }
@@ -524,6 +556,12 @@ export function renderWhackGremlins(container, { audio, toast, closeModal, onCom
   return () => {
     finished = true;
     window.clearInterval(spawnId);
+    for (let i = 0; i < slotTimers.length; i += 1) {
+      if (slotTimers[i] !== null) {
+        window.clearTimeout(slotTimers[i]);
+        slotTimers[i] = null;
+      }
+    }
   };
 }
 
@@ -559,6 +597,13 @@ export function renderBalanceThermostat(container, { audio, toast, closeModal, o
   const curEl = container.querySelector('#th-cur');
   const statusEl = container.querySelector('#th-status');
 
+  const stopHold = () => {
+    if (holdTimer !== null) {
+      window.clearInterval(holdTimer);
+      holdTimer = null;
+    }
+  };
+
   const stepTemp = (delta) => {
     currentTemp = Math.max(-25, Math.min(40, currentTemp + delta));
     curEl.textContent = `${currentTemp}°C`;
@@ -567,10 +612,7 @@ export function renderBalanceThermostat(container, { audio, toast, closeModal, o
     audio.playClick();
 
     if (currentTemp === targetTemp) {
-      if (holdTimer !== null) {
-        window.clearInterval(holdTimer);
-        holdTimer = null;
-      }
+      stopHold();
       audio.playSuccess();
       onComplete?.();
       toast('Server thermostat balanced!');
@@ -578,13 +620,6 @@ export function renderBalanceThermostat(container, { audio, toast, closeModal, o
     } else {
       statusEl.textContent =
         currentTemp < targetTemp ? 'Still chilly—go warmer!' : 'Too toasty—cool it down!';
-    }
-  };
-
-  const stopHold = () => {
-    if (holdTimer !== null) {
-      window.clearInterval(holdTimer);
-      holdTimer = null;
     }
   };
 
@@ -600,12 +635,14 @@ export function renderBalanceThermostat(container, { audio, toast, closeModal, o
 
   window.addEventListener('pointerup', stopHold);
   window.addEventListener('pointercancel', stopHold);
+  window.addEventListener('blur', stopHold);
   bindHold('#th-up', 1);
   bindHold('#th-down', -1);
 
   return () => {
     window.removeEventListener('pointerup', stopHold);
     window.removeEventListener('pointercancel', stopHold);
+    window.removeEventListener('blur', stopHold);
     stopHold();
   };
 }

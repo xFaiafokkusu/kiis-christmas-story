@@ -1,8 +1,33 @@
 /**
- * Inventory items, crafting recipes, collectible trading cards (8 rarity tiers),
- * and community vendor inventories.
+ * ============================================================================
+ * items.js — Inventory Catalog, Crafting Recipes, Trading Cards & Shops
+ * ============================================================================
+ *
+ * WHAT THIS FILE DOES:
+ *   Acts as the game's pure-data "database" for:
+ *     - `ITEMS` (27 collectible/craftable items)
+ *     - `CRAFTING_RECIPES` (9 recipes combining bag items)
+ *     - `TRADING_CARDS` (8 rarity-tier cards with ASCII art)
+ *     - `SHOPS` (community vendor inventories for `aneno_archive` and `sans_kasako`)
+ *
+ * HOW IT CONNECTS:
+ *   Imported by `main.js`, `DialogueManager.js`, `ModalsManager.js`, and
+ *   `KiichuBot.js`. Nothing in this file runs logic—it is 100% declarative data!
+ *
+ * KEY CODING CONCEPTS DEMONSTRATED HERE:
+ *   1. Dictionary / Lookup Object (`ITEMS[itemId]`) for instant O(1) access.
+ *   2. Declarative Schema — each recipe lists `ingredients` + `result` IDs, so
+ *      the Crafting UI renders all 9 recipes with a single generic loop.
+ *   3. Backwards Compatibility — legacy IDs like `card_aneno_grasshiro` and
+ *      `card_bossman_gava` keep their ID keys intact so existing player saves in
+ *      `localStorage` stay valid even after display names were updated.
+ *   4. Escape Sequences (`\n` newline, `\\` literal backslash) inside ASCII art.
+ * ============================================================================
  */
 
+// ----------------------------------------------------------------------------
+// 1. INVENTORY ITEMS (keyed by item ID for O(1) lookup)
+// ----------------------------------------------------------------------------
 export const ITEMS = {
   festive_fairy_lights: {
     id: 'festive_fairy_lights',
@@ -158,7 +183,7 @@ export const ITEMS = {
     id: 'tetrio_pass',
     name: 'TETR.IO High-Score Pass',
     icon: '🧱',
-    description: 'Verified 15-line sprint ticket stamped by Striker & Orlando.',
+    description: 'Verified TETR.IO Sprint ticket stamped by Striker & Orlando.',
   },
   master_override_usb: {
     id: 'master_override_usb',
@@ -168,6 +193,9 @@ export const ITEMS = {
   },
 };
 
+// ----------------------------------------------------------------------------
+// 2. CRAFTING RECIPES (consumed by ModalsManager.openCrafting)
+// ----------------------------------------------------------------------------
 export const CRAFTING_RECIPES = [
   {
     id: 'recipe_override_link',
@@ -225,6 +253,9 @@ export const CRAFTING_RECIPES = [
   },
 ];
 
+// ----------------------------------------------------------------------------
+// 3. COLLECTIBLE TRADING CARDS (8 rarity tiers)
+// ----------------------------------------------------------------------------
 export const TRADING_CARDS = [
   {
     id: 'card_kiichan_eve',
@@ -248,6 +279,7 @@ export const TRADING_CARDS = [
     ascii: '  [BQ]  [sG]\n  |==|  |==|\n _/  \\__/  \\_',
   },
   {
+    // Legacy ID preserved for save-file compatibility with earlier versions.
     id: 'card_aneno_grasshiro',
     name: 'aneno & Timeless — Archive MVPs',
     rarity: 'signed holo',
@@ -262,6 +294,7 @@ export const TRADING_CARDS = [
     ascii: '  /\\  /\\\n ( ✨ )(🐉)\n  [ARCHIVE]',
   },
   {
+    // Legacy ID preserved for save-file compatibility with earlier versions.
     id: 'card_bossman_gava',
     name: 'bossman & Koyi — Server Legends',
     rarity: 'gold signed',
@@ -284,6 +317,9 @@ export const TRADING_CARDS = [
   },
 ];
 
+// ----------------------------------------------------------------------------
+// 4. COMMUNITY SHOPS
+// ----------------------------------------------------------------------------
 export const SHOPS = {
   aneno_archive: {
     id: 'aneno_archive',

@@ -2,12 +2,23 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <!-- viewport-fit=cover lets the game fill notched mobile screens cleanly -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Kiichan's Christmas Crisis — Holiday Mystery</title>
+  <!-- Inline SVG data-URI favicon (no extra image request needed) -->
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%F0%9F%A6%8A%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body>
+  <!--
+    HTML ARCHITECTURE OVERVIEW:
+    - `<main id="game-wrapper">` centers our 16:9 `<div id="game-stage">`.
+    - Inside `#game-stage`, CSS Flexbox splits the screen into:
+        1. `<aside id="left-ribbon">`: Discord channel list, VC1 dock, and tools.
+        2. `<div id="stage-main">`: Top header, 960x540 Canvas + Hotspots, Dialogue, and Bag.
+    - Overlays (`#modal-backdrop`, `#disclaimer-overlay`) sit above everything via `z-index`.
+    - Note on `id` vs `class`: `id` is unique (used by JS `getElementById`), while `class` is reusable for CSS styling.
+  -->
   <main id="game-wrapper">
     <div id="game-stage" role="application" aria-label="Kiichan's Christmas Crisis">
       <!-- Persistent Discord-Style Left Ribbon (Channels, Stats via KiichuBot, Crafting, Tools) -->
@@ -19,6 +30,7 @@
         </div>
 
         <div class="ribbon-section-label">CHANNELS</div>
+        <!-- Populated dynamically by `renderChannels()` in `js/main.js` -->
         <div id="channel-list" role="list"></div>
 
         <!-- Discord-Style Voice Connected Bar (shown when in VC1) -->
@@ -38,6 +50,7 @@
               <span class="vc-dock-username">Kiichan</span>
             </span>
             <div class="vc-dock-actions">
+              <!-- `aria-pressed` lets screen readers and CSS know when toggle buttons are active -->
               <button id="btn-vc-mute" type="button" class="vc-dock-icon-btn is-muted" aria-pressed="true" title="Unmute mic (stops auto music so you can play notes!)" aria-label="Toggle Microphone Mute">
                 🔇
               </button>
@@ -88,7 +101,7 @@
           </div>
         </header>
 
-        <!-- Scene Viewport -->
+        <!-- Scene Viewport: layers Backdrop -> 960x540 Canvas -> Clickable Hotspots -->
         <section id="scene-viewport" aria-label="Game Scene">
           <div id="scene-frame">
             <div id="scene-backdrop"></div>
@@ -96,7 +109,7 @@
             <div id="hotspots-layer"></div>
           </div>
 
-          <!-- Navi-FAAC Right-Click Inspection Pop-up -->
+          <!-- Navi-FAAC Right-Click Inspection Pop-up (`aria-live="polite"` announces updates accessibly) -->
           <aside id="faac-tooltip" class="hidden" role="status" aria-live="polite">
             <div class="faac-header">
               <span class="faac-badge">🧚 FAAC: "Hey! Listen!"</span>
@@ -174,6 +187,7 @@
     </div>
   </main>
 
+  <!-- `type="module"` enables ES `import`/`export` syntax (requires serving over HTTP) -->
   <script type="module" src="./js/main.js"></script>
 </body>
 </html>

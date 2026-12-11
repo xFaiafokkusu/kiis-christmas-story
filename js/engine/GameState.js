@@ -1,22 +1,53 @@
+/**
+ * ============================================================================
+ * GameState.js — Central State, Save/Load & Timeline Loop Manager
+ * ============================================================================
+ *
+ * WHAT THIS FILE DOES:
+ *   Holds all player progress in two separate buckets:
+ *     1. `this.run`  — Current timeline loop (room, bag items, legs, flags, layout).
+ *                      Resets whenever a timeline ends or restarts!
+ *     2. `this.meta` — Persistent across loops (unlocked endings, codes, recipes,
+ *                      trading cards, secrets, inspected objects, mute setting).
+ *   Also saves/loads progress to `localStorage`, heals corrupted saves, and sends
+ *   events to a parent website if the game is embedded in an `<iframe>`.
+ *
+ * HOW IT CONNECTS:
+ *   Created once in `js/main.js`. Every time state changes, it schedules a
+ *   debounced save (`save()`) and calls `this.onChange()` so the UI redraws.
+ *
+ * KEY CODING CONCEPTS DEMONSTRATED HERE:
+ *   1. Separation of Ephemeral vs. Persistent State (`run` vs. `meta`).
+ *   2. ES6 Getters (`get legs()`) — exposing properties cleanly without duplication.
+ *   3. Debouncing (`setTimeout` in `save()`) — batching rapid edits into one disk write.
+ *   4. Transaction Batching (`batch(fn)`) — grouping multi-flag updates into 1 UI sync.
+ *   5. Schema Migration (`load()`) — safely upgrading older save files with `...spread`.
+ *   6. Memoization / Caching (`_completionStatsCache`) — avoiding 30 FPS recalculation.
+ * ============================================================================
+ */
+
 import { generateRunLayout } from './RunRandomizer.js';
 
+// Keep this key stable so existing players never lose their saved progress!
 const STORAGE_KEY = 'kiichan_christmas_crisis_v1';
 
 const REQUIRED_ENDINGS = ['ending_a', 'ending_b', 'ending_c'];
 const TOTAL_TRADING_CARDS = 8;
-const REQUIRED_SECRETS = ['gustavo_spotted', 'antonio_visited', 'fox_god_blessing', 'maid_charm_used', 'voice_trivia_cleared'];
+const REQUIRED_SECRETS = [
+  'gustavo_spotted',
+  'antonio_visited',
+  'fox_god_blessing',
+  'maid_charm_used',
+  'voice_trivia_cleared',
+];
 
-/**
- * Separates single-loop `run` state from persistent `meta` timeline state.
- * Safely handles localStorage inside sandboxed iframes and emits postMessages.
- */
 export class GameState {
   /**
    * @param {object} options
-   * @param {string} options.initialScene
-   * @param {() => void} [options.onChange]
-   * @param {() => void} [options.onTimeoutBan]
-   * @param {() => void} [options.onHardWipe]
+   * @param {string} options.initialScene - Starting scene ID (e.g., 'discord_hub').
+   * @param {() => void} [options.onChange] - Called whenever UI should refresh.
+   * @param {() => void} [options.onTimeoutBan] - Called when Legs reach 0.
+   * @param {() => void} [options.onHardWipe] - Called after a full save wipe.
    */
   constructor({ initialScene, onChange, onTimeoutBan, onHardWipe }) {
     this.initialScene = initialScene;
@@ -27,6 +58,49 @@ export class GameState {
     this.meta = this.createFreshMeta();
     this.run = this.createFreshRun();
     this._saveTimer = null;
+    this._completionStatsCache = null;
+
+    // Batching state lets us update 5 flags in a row and fire only ONE UI sync.
+    this._batchDepth = 0;
+    this._batchDirtyChange = false;
+    this._batchDirtySave = false;
+  }
+
+  /**
+   * Runs `fn()` and defers `save()` / `onChange()` until the outermost batch exits.
+   * Nested `batch()` calls are safe because we count depth instead of using a boolean.
+   *
+   * @param {() => void} fn
+   */
+  batch(fn) {
+    this._batchDepth += 1;
+    try {
+      fn();
+    } finally {
+      this._batchDepth -= 1;
+      if (this._batchDepth === 0) {
+        const shouldSave = this._batchDirtySave;
+        const shouldChange = this._batchDirtyChange;
+        this._batchDirtySave = false;
+        this._batchDirtyChange = false;
+        if (shouldSave) this.save();
+        if (shouldChange) this.onChange();
+      }
+    }
+  }
+
+  _notifyMutation({ save = true, change = true } = {}) {
+    if (this._batchDepth > 0) {
+      if (save) this._batchDirtySave = true;
+      if (change) this._batchDirtyChange = true;
+      return;
+    }
+    if (save) this.save();
+    if (change) this.onChange();
+  }
+
+  invalidateCompletionStats() {
+    this._completionStatsCache = null;
   }
 
   createFreshRun() {
@@ -60,7 +134,7 @@ export class GameState {
     };
   }
 
-  // Convenience getters so scene/dialogue code stays concise
+  // Convenience getters so scene/dialogue code can write `state.legs` instead of `state.run.legs`.
   get currentScene() {
     return this.run.currentScene;
   }
@@ -104,8 +178,7 @@ export class GameState {
   addItem(itemId) {
     if (!this.hasItem(itemId)) {
       this.run.inventory.push(itemId);
-      this.save();
-      this.onChange();
+      this._notifyMutation();
       return true;
     }
     return false;
@@ -118,33 +191,35 @@ export class GameState {
       if (this.run.selectedItem === itemId) {
         this.run.selectedItem = null;
       }
-      this.save();
-      this.onChange();
+      this._notifyMutation();
       return true;
     }
     return false;
   }
 
   selectItem(itemId) {
-    if (this.run.selectedItem === itemId) {
+    const prev = this.run.selectedItem;
+    if (prev === itemId) {
       this.run.selectedItem = null;
     } else if (this.hasItem(itemId)) {
       this.run.selectedItem = itemId;
     }
-    this.onChange();
+    if (this.run.selectedItem !== prev) {
+      this._notifyMutation({ save: false, change: true });
+    }
   }
 
   clearSelection() {
     if (this.run.selectedItem !== null) {
       this.run.selectedItem = null;
-      this.onChange();
+      this._notifyMutation({ save: false, change: true });
     }
   }
 
   equipCosmetic(cosmeticId) {
+    if (this.run.equippedCosmetic === cosmeticId) return;
     this.run.equippedCosmetic = cosmeticId;
-    this.save();
-    this.onChange();
+    this._notifyMutation();
   }
 
   getFlag(key) {
@@ -152,9 +227,10 @@ export class GameState {
   }
 
   setFlag(key, value = true) {
+    // Guard against no-op writes: skipping unchanged flags avoids redundant saves & UI syncs.
+    if (this.run.flags[key] === value) return;
     this.run.flags[key] = value;
-    this.save();
-    this.onChange();
+    this._notifyMutation();
   }
 
   setScene(sceneId) {
@@ -166,41 +242,44 @@ export class GameState {
       this.run.visitedScenes.push(sceneId);
     }
     this.run.selectedItem = null;
-    this.save();
-    this.onChange();
+    this._notifyMutation();
   }
 
   addStardust(amount) {
-    this.run.stardust = Math.max(0, this.run.stardust + amount);
-    this.save();
-    this.onChange();
+    if (!amount) return;
+    const next = Math.max(0, this.run.stardust + amount);
+    if (next === this.run.stardust) return;
+    this.run.stardust = next;
+    this._notifyMutation();
   }
 
   spendStardust(amount) {
     if (this.run.stardust < amount) return false;
     this.run.stardust -= amount;
-    this.save();
-    this.onChange();
+    this._notifyMutation();
     return true;
   }
 
   addFoxTrust(amount) {
-    this.run.foxTrust = Math.max(0, this.run.foxTrust + amount);
-    this.save();
-    this.onChange();
+    if (!amount) return;
+    const next = Math.max(0, this.run.foxTrust + amount);
+    if (next === this.run.foxTrust) return;
+    this.run.foxTrust = next;
+    this._notifyMutation();
   }
 
   spendFoxTrust(amount) {
     if (this.run.foxTrust < amount) return false;
     this.run.foxTrust -= amount;
-    this.save();
-    this.onChange();
+    this._notifyMutation();
     return true;
   }
 
   /**
    * Deducts one moderation strike ("Leg"). At 0 legs, triggers a permanent ban
    * that wipes all save progress and restarts the timeline cleanly.
+   *
+   * @returns {boolean} `true` if this strike caused a 0-leg ban.
    */
   loseLeg() {
     this.run.legs = Math.max(0, this.run.legs - 1);
@@ -209,15 +288,8 @@ export class GameState {
       this.onTimeoutBan();
       return true;
     }
-    this.save();
-    this.onChange();
+    this._notifyMutation();
     return false;
-  }
-
-  restoreLegs(count = 3) {
-    this.run.legs = count;
-    this.save();
-    this.onChange();
   }
 
   hasEnding(endingId) {
@@ -234,8 +306,7 @@ export class GameState {
     }
     if (recipeId && !this.meta.knownRecipes.includes(recipeId)) {
       this.meta.knownRecipes.push(recipeId);
-      this.save();
-      this.onChange();
+      this._notifyMutation();
       return true;
     }
     return false;
@@ -244,8 +315,7 @@ export class GameState {
   learnCode(code) {
     if (code && !this.meta.knownCodes.includes(code)) {
       this.meta.knownCodes.push(code);
-      this.save();
-      this.onChange();
+      this._notifyMutation();
     }
   }
 
@@ -256,16 +326,15 @@ export class GameState {
   addCarryoverItem(itemId) {
     if (itemId && !this.meta.carryoverItems.includes(itemId)) {
       this.meta.carryoverItems.push(itemId);
-      this.save();
-      this.onChange();
+      this._notifyMutation();
     }
   }
 
   unlockCard(cardId) {
     if (cardId && !this.meta.discoveredCards.includes(cardId)) {
       this.meta.discoveredCards.push(cardId);
-      this.save();
-      this.onChange();
+      this.invalidateCompletionStats();
+      this._notifyMutation();
       return true;
     }
     return false;
@@ -278,8 +347,8 @@ export class GameState {
   unlockSecret(secretId) {
     if (secretId && !this.meta.secretsFound.includes(secretId)) {
       this.meta.secretsFound.push(secretId);
-      this.save();
-      this.onChange();
+      this.invalidateCompletionStats();
+      this._notifyMutation();
       return true;
     }
     return false;
@@ -292,8 +361,8 @@ export class GameState {
   recordInspection(objectKey) {
     if (objectKey && !this.meta.inspectedObjects.includes(objectKey)) {
       this.meta.inspectedObjects.push(objectKey);
-      this.save();
-      this.onChange();
+      this.invalidateCompletionStats();
+      this._notifyMutation();
       return true;
     }
     return false;
@@ -324,17 +393,26 @@ export class GameState {
   checkRouteCompletion() {
     const tp = this.getTaskProgress();
     if (tp.total > 0 && tp.done >= tp.total && !this.getFlag('routeTasksComplete')) {
-      this.setFlag('routeTasksComplete', true);
-      this.setFlag('elevatorUnlocked', true);
-      if (tp.routeId === 'power_cascade') {
-        this.setFlag('sanctuaryGateOpen', true);
-      }
+      this.batch(() => {
+        this.setFlag('routeTasksComplete', true);
+        this.setFlag('elevatorUnlocked', true);
+        if (tp.routeId === 'power_cascade') {
+          this.setFlag('sanctuaryGateOpen', true);
+        }
+      });
       return true;
     }
     return false;
   }
 
+  /**
+   * Computes 100% completion metrics across endings, cards, secrets, and FAAC inspects.
+   * Cached so `SceneRenderer` can check `readyForBackrooms` at 30 FPS with zero allocation.
+   */
   getCompletionStats() {
+    if (this._completionStatsCache) {
+      return this._completionStatsCache;
+    }
     const endingsCount = REQUIRED_ENDINGS.filter((e) => this.hasEnding(e)).length;
     const cardsCount = this.meta.discoveredCards.length;
     const secretsCount = REQUIRED_SECRETS.filter((s) => this.hasSecret(s)).length;
@@ -355,7 +433,7 @@ export class GameState {
       secretsCount === REQUIRED_SECRETS.length &&
       inspectCount >= inspectGoal;
 
-    return {
+    this._completionStatsCache = {
       percent,
       endingsCount,
       endingsTotal: REQUIRED_ENDINGS.length,
@@ -367,43 +445,49 @@ export class GameState {
       inspectGoal,
       readyForBackrooms,
     };
+    return this._completionStatsCache;
   }
 
   /**
    * Unlocks an ending, persists meta-knowledge, increments Loop count,
    * and starts a fresh run carrying over meta items.
+   *
+   * @param {string} endingId
    */
   triggerTimelineReset(endingId) {
-    if (endingId && !this.meta.endingsUnlocked.includes(endingId)) {
-      this.meta.endingsUnlocked.push(endingId);
-    }
-
-    if (endingId === 'ending_a') {
-      this.learnCode('LOBBY-TILE-07');
-      this.learnCode('FROST-ADMIN-1234');
-      this.addCarryoverItem('old_memory_log');
-    } else if (endingId === 'ending_b') {
-      this.learnCode('LOBBY-TILE-07');
-      this.learnCode('FROST-ADMIN-1234');
-      this.learnCode('FAAC-1997-ORIG');
-      this.addCarryoverItem('master_override_usb');
-      this.addCarryoverItem('memory_crystal');
-    } else if (endingId === 'ending_c') {
-      this.learnCode('FAAC-1997-ORIG');
-    }
-
-    this.meta.loopCount += 1;
-    this.run = this.createFreshRun();
-
-    // Inject persistent meta carryover items into the new timeline's inventory
-    for (const itemId of this.meta.carryoverItems) {
-      if (!this.run.inventory.includes(itemId)) {
-        this.run.inventory.push(itemId);
+    this.batch(() => {
+      if (endingId && !this.meta.endingsUnlocked.includes(endingId)) {
+        this.meta.endingsUnlocked.push(endingId);
       }
-    }
+
+      if (endingId === 'ending_a') {
+        this.learnCode('LOBBY-TILE-07');
+        this.learnCode('FROST-ADMIN-1234');
+        this.addCarryoverItem('old_memory_log');
+      } else if (endingId === 'ending_b') {
+        this.learnCode('LOBBY-TILE-07');
+        this.learnCode('FROST-ADMIN-1234');
+        this.learnCode('FAAC-1997-ORIG');
+        this.addCarryoverItem('master_override_usb');
+        this.addCarryoverItem('memory_crystal');
+      } else if (endingId === 'ending_c') {
+        this.learnCode('FAAC-1997-ORIG');
+      }
+
+      this.meta.loopCount += 1;
+      this.run = this.createFreshRun();
+
+      // Inject persistent meta carryover items into the new timeline's inventory.
+      for (const itemId of this.meta.carryoverItems) {
+        if (!this.run.inventory.includes(itemId)) {
+          this.run.inventory.push(itemId);
+        }
+      }
+
+      this.invalidateCompletionStats();
+    });
 
     this.saveNow();
-    this.onChange();
   }
 
   fullHardWipe() {
@@ -413,6 +497,7 @@ export class GameState {
     }
     this.meta = this.createFreshMeta();
     this.run = this.createFreshRun();
+    this.invalidateCompletionStats();
     try {
       window.localStorage.removeItem(STORAGE_KEY);
     } catch {
@@ -437,6 +522,10 @@ export class GameState {
     }
   }
 
+  /**
+   * Debounced save: waits 80ms after the last change before writing to `localStorage`
+   * so rapid consecutive updates only serialize JSON once.
+   */
   save() {
     if (this._saveTimer !== null) return;
     this._saveTimer = window.setTimeout(() => {
@@ -457,6 +546,7 @@ export class GameState {
           ...this.createFreshMeta(),
           ...parsed.meta,
           endingsUnlocked: Array.isArray(parsed.meta.endingsUnlocked) ? parsed.meta.endingsUnlocked : [],
+          // `new Set(...)` deduplicates codes after normalizing legacy 'FAAC-1998-ORIG'.
           knownCodes: Array.isArray(parsed.meta.knownCodes)
             ? [
                 ...new Set(
@@ -507,17 +597,20 @@ export class GameState {
             mystery_disguise: 'recipe_mystery_disguise',
             restored_master_key: 'recipe_restored_key',
           };
-          if (this.getFlag('hubPowerRestored')) {
-            this.learnRecipe('recipe_override_link');
-          }
-          for (const [itemId, recipeId] of Object.entries(itemToRecipe)) {
-            if (this.hasItem(itemId)) {
-              this.learnRecipe(recipeId);
+          this.batch(() => {
+            if (this.getFlag('hubPowerRestored')) {
+              this.learnRecipe('recipe_override_link');
             }
-          }
+            for (const [itemId, recipeId] of Object.entries(itemToRecipe)) {
+              if (this.hasItem(itemId)) {
+                this.learnRecipe(recipeId);
+              }
+            }
+          });
         }
         this.healStarterSoftlock();
       }
+      this.invalidateCompletionStats();
       return true;
     } catch {
       return false;
@@ -546,9 +639,13 @@ export class GameState {
     }
   }
 
+  /**
+   * Sends a milestone event to the embedding host page (`embed.js`) via `postMessage`.
+   * Skips sending when running standalone (not inside an iframe).
+   */
   notifyParent(event, payload = {}) {
     try {
-      if (window.parent) {
+      if (window.parent && window.parent !== window) {
         window.parent.postMessage(
           {
             source: 'kiis-christmas-story',

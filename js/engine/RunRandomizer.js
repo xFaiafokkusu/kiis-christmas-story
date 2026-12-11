@@ -1,10 +1,40 @@
 /**
- * Generates per-run procedural layouts, shuffled stashes, dynamic room exits,
- * and randomized puzzle parameters so every playthrough feels fresh.
+ * ============================================================================
+ * RunRandomizer.js — Procedural Replayability & Single Source of Truth
+ * ============================================================================
+ *
+ * WHAT THIS FILE DOES:
+ *   Randomizes item locations, room column orders, hallway exits, puzzle
+ *   targets, terminal minigames, shop sales, and ending routes at the start
+ *   of every timeline loop. It also acts as the "Single Source of Truth" for
+ *   hotspot coordinates so Canvas artwork and clickable HTML buttons always align.
+ *
+ * HOW IT CONNECTS:
+ *   Called by `GameState.createFreshRun()` to build `state.run.layout`.
+ *   Read every frame by `SceneRenderer.js` (to draw props in their randomized slots)
+ *   and `SceneManager.js` (to place clickable hotspots on top of those props).
+ *
+ * KEY CODING CONCEPTS DEMONSTRATED HERE:
+ *   1. Fisher-Yates Shuffle (`shuffle`) — the gold-standard O(n) unbiased shuffle.
+ *   2. Non-mutating Copy (`[...arr]`) + Destructuring Swap (`[a, b] = [b, a]`).
+ *   3. Single Source of Truth (`getHotspotBounds`) — avoiding coordinate drift
+ *      between rendering and input handling.
+ *   4. Data-driven Factories (`createBaseStationTask`) — avoiding copy-pasted objects.
+ * ============================================================================
  */
 
+/**
+ * Returns a new array containing all elements of `arr` in a uniformly random order.
+ * Does NOT modify the original array.
+ *
+ * @template T
+ * @param {readonly T[]} arr
+ * @returns {T[]}
+ */
 export function shuffle(arr) {
   const copy = [...arr];
+  // Walk backwards from the last element down to index 1, swapping each item
+  // with a random earlier (or equal) index `0..i`.
   for (let i = copy.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));
     [copy[i], copy[j]] = [copy[j], copy[i]];
@@ -12,6 +42,13 @@ export function shuffle(arr) {
   return copy;
 }
 
+/**
+ * Returns a random integer between `min` and `max`, inclusive (`min <= n <= max`).
+ *
+ * @param {number} min
+ * @param {number} max
+ * @returns {number}
+ */
 export function randInt(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
@@ -49,12 +86,82 @@ export const TASK_MINIGAME_META = {
   bot_override: { title: 'Discord Bot Override', shortLabel: 'BOT CIRCUIT' },
 };
 
+// Shared helper used by both `scenes.js` and `dialogues.js` to display whatever
+// randomized task was assigned to a given terminal this run.
+export function getStationLabel(state, stationId, fallback) {
+  const mgId = state?.run?.layout?.stationTasks?.[stationId];
+  return (mgId && TASK_MINIGAME_META[mgId]?.title) || fallback;
+}
+
 const GUSTAVO_SANCTUARY_SPOTS = [
   { x: 35, y: 5, width: 10, height: 13 }, // ceiling vent above Orlando & nibarder
   { x: 55, y: 4, width: 10, height: 13 }, // dark vent above FAAC Legacy Terminal
   { x: 80, y: 4, width: 10, height: 13 }, // shadowy alcove above Admin Tower Elevator
 ];
 
+// Static coordinate arrays hoisted to module scope so 30 FPS drawing in
+// `SceneRenderer` doesn't allocate fresh throwaway arrays 90-120 times per second.
+const DEFAULT_HUB_EXITS = ['meme_archive', 'voice_lounge', 'studio_locker'];
+const DEFAULT_COL_ORDER = [0, 1, 2];
+const HUB_TRAPDOOR_XS = [22, 39, 56];
+const ARCHIVE_COL_XS = [8, 39, 70];
+const VOICE_COL_XS = [6, 29, 52];
+const STUDIO_COL_XS = [28, 51, 74];
+const SANCTUARY_COL_XS = [6, 30, 54];
+
+// Lookup table for the 5 randomized terminal stations used across the 3 ending routes.
+const STATION_TASK_DEFS = {
+  task_archive: {
+    id: 'task_archive',
+    stationId: 'archive_task_panel',
+    sceneId: 'meme_archive',
+    sceneLabel: '#memes-and-archive',
+    flagKey: 'archiveTaskDone',
+  },
+  task_stream: {
+    id: 'task_stream',
+    stationId: 'stream_key_console',
+    sceneId: 'studio_locker',
+    sceneLabel: '#stream-studio',
+    flagKey: 'streamKeyDecrypted',
+  },
+  task_asset: {
+    id: 'task_asset',
+    stationId: 'asset_locker_terminal',
+    sceneId: 'studio_locker',
+    sceneLabel: '#stream-studio',
+    flagKey: 'assetLockerSorted',
+  },
+  task_bot: {
+    id: 'task_bot',
+    stationId: 'mod_bot_firewall',
+    sceneId: 'studio_locker',
+    sceneLabel: '#stream-studio',
+    flagKey: 'botOverrideCleared',
+  },
+  task_sanctuary: {
+    id: 'task_sanctuary',
+    stationId: 'sanctuary_task_panel',
+    sceneId: 'mod_sanctuary',
+    sceneLabel: '#mod-sanctuary',
+    flagKey: 'sanctuaryTaskDone',
+  },
+};
+
+function createRouteTask(taskKey, stationTasks) {
+  const def = STATION_TASK_DEFS[taskKey];
+  return {
+    ...def,
+    minigameId: stationTasks[def.stationId],
+  };
+}
+
+/**
+ * Builds a complete randomized layout object for a single playthrough loop.
+ *
+ * @param {number} [loopCount=1]
+ * @returns {object}
+ */
 export function generateRunLayout(loopCount = 1) {
   const hubCacheItems = shuffle([
     'festive_fairy_lights',
@@ -87,7 +194,7 @@ export function generateRunLayout(loopCount = 1) {
     mod_sanctuary: shuffle([0, 1, 2]),
   };
 
-  const hubExits = shuffle(['meme_archive', 'voice_lounge', 'studio_locker']);
+  const hubExits = shuffle(DEFAULT_HUB_EXITS);
 
   const streamKeyTargets = [randInt(22, 88), randInt(22, 88), randInt(22, 88)];
   const streamKeyInitial = streamKeyTargets.map((t) =>
@@ -106,7 +213,7 @@ export function generateRunLayout(loopCount = 1) {
   const anenoSaleCandidates = ['buy_glitch_dust', 'buy_card_aneno'];
   const sansSaleCandidates = ['buy_maid_outfit', 'buy_gustavo_portrait', 'buy_card_bq'];
 
-  // Assign 5 distinct randomized Among Us / Goose Goose Duck style tasks to the 5 terminals
+  // Assign 5 distinct randomized Among Us / Goose Goose Duck style tasks to the 5 terminals.
   const pickedTasks = shuffle(Object.keys(TASK_MINIGAME_META)).slice(0, 5);
   const stationTasks = {
     archive_task_panel: pickedTasks[0],
@@ -116,7 +223,7 @@ export function generateRunLayout(loopCount = 1) {
     sanctuary_task_panel: pickedTasks[4],
   };
 
-  // Pick 1 of 3 Lockdown Protocols determining the 4/4 task route to #admin-tower
+  // Pick 1 of 3 Lockdown Protocols determining the 4/4 task route to #admin-tower.
   const routes = ['broadcast_overload', 'sanctuary_audit', 'power_cascade'];
   const endingRoute = routes[randInt(0, routes.length - 1)];
 
@@ -125,104 +232,19 @@ export function generateRunLayout(loopCount = 1) {
 
   if (endingRoute === 'broadcast_overload') {
     endingRouteTitle = 'Broadcast Overload Protocol';
-    routeTasks = [
-      {
-        id: 'task_archive',
-        stationId: 'archive_task_panel',
-        sceneId: 'meme_archive',
-        sceneLabel: '#memes-and-archive',
-        minigameId: stationTasks.archive_task_panel,
-        flagKey: 'archiveTaskDone',
-      },
-      {
-        id: 'task_stream',
-        stationId: 'stream_key_console',
-        sceneId: 'studio_locker',
-        sceneLabel: '#stream-studio',
-        minigameId: stationTasks.stream_key_console,
-        flagKey: 'streamKeyDecrypted',
-      },
-      {
-        id: 'task_asset',
-        stationId: 'asset_locker_terminal',
-        sceneId: 'studio_locker',
-        sceneLabel: '#stream-studio',
-        minigameId: stationTasks.asset_locker_terminal,
-        flagKey: 'assetLockerSorted',
-      },
-      {
-        id: 'task_bot',
-        stationId: 'mod_bot_firewall',
-        sceneId: 'studio_locker',
-        sceneLabel: '#stream-studio',
-        minigameId: stationTasks.mod_bot_firewall,
-        flagKey: 'botOverrideCleared',
-      },
-    ];
+    routeTasks = ['task_archive', 'task_stream', 'task_asset', 'task_bot'].map((k) =>
+      createRouteTask(k, stationTasks)
+    );
   } else if (endingRoute === 'sanctuary_audit') {
     endingRouteTitle = 'Sanctuary Audit Protocol';
-    routeTasks = [
-      {
-        id: 'task_archive',
-        stationId: 'archive_task_panel',
-        sceneId: 'meme_archive',
-        sceneLabel: '#memes-and-archive',
-        minigameId: stationTasks.archive_task_panel,
-        flagKey: 'archiveTaskDone',
-      },
-      {
-        id: 'task_stream',
-        stationId: 'stream_key_console',
-        sceneId: 'studio_locker',
-        sceneLabel: '#stream-studio',
-        minigameId: stationTasks.stream_key_console,
-        flagKey: 'streamKeyDecrypted',
-      },
-      {
-        id: 'task_asset',
-        stationId: 'asset_locker_terminal',
-        sceneId: 'studio_locker',
-        sceneLabel: '#stream-studio',
-        minigameId: stationTasks.asset_locker_terminal,
-        flagKey: 'assetLockerSorted',
-      },
-      {
-        id: 'task_sanctuary',
-        stationId: 'sanctuary_task_panel',
-        sceneId: 'mod_sanctuary',
-        sceneLabel: '#mod-sanctuary',
-        minigameId: stationTasks.sanctuary_task_panel,
-        flagKey: 'sanctuaryTaskDone',
-      },
-    ];
+    routeTasks = ['task_archive', 'task_stream', 'task_asset', 'task_sanctuary'].map((k) =>
+      createRouteTask(k, stationTasks)
+    );
   } else {
     endingRouteTitle = 'Server Power Cascade';
     const useTetrio = Math.random() < 0.5;
     routeTasks = [
-      {
-        id: 'task_archive',
-        stationId: 'archive_task_panel',
-        sceneId: 'meme_archive',
-        sceneLabel: '#memes-and-archive',
-        minigameId: stationTasks.archive_task_panel,
-        flagKey: 'archiveTaskDone',
-      },
-      {
-        id: 'task_stream',
-        stationId: 'stream_key_console',
-        sceneId: 'studio_locker',
-        sceneLabel: '#stream-studio',
-        minigameId: stationTasks.stream_key_console,
-        flagKey: 'streamKeyDecrypted',
-      },
-      {
-        id: 'task_bot',
-        stationId: 'mod_bot_firewall',
-        sceneId: 'studio_locker',
-        sceneLabel: '#stream-studio',
-        minigameId: stationTasks.mod_bot_firewall,
-        flagKey: 'botOverrideCleared',
-      },
+      ...['task_archive', 'task_stream', 'task_bot'].map((k) => createRouteTask(k, stationTasks)),
       useTetrio
         ? {
             id: 'task_tetrio',
@@ -287,14 +309,15 @@ export function generateRunLayout(loopCount = 1) {
 }
 
 /**
- * Resolves dynamic room navigation links based on this run's shuffled hubExits.
+ * Resolves dynamic room navigation links based on this run's shuffled `hubExits`.
+ *
+ * @param {string} sceneId
+ * @param {'left' | 'right' | 'back' | 'forward'} exitKey
+ * @param {object} state
+ * @returns {string} Destination scene ID.
  */
 export function getExitDestination(sceneId, exitKey, state) {
-  const exits = state?.run?.layout?.hubExits || [
-    'meme_archive',
-    'voice_lounge',
-    'studio_locker',
-  ];
+  const exits = state?.run?.layout?.hubExits || DEFAULT_HUB_EXITS;
   const [first, second, third] = exits;
 
   if (sceneId === 'discord_hub') {
@@ -310,8 +333,13 @@ export function getExitDestination(sceneId, exitKey, state) {
 }
 
 /**
- * Single source of truth for hotspot percentage bounds (0-100) so
+ * Single source of truth for hotspot percentage bounds (0–100) so
  * clickable DOM regions and Canvas artwork stay aligned on every run.
+ *
+ * @param {string} sceneId
+ * @param {{ id: string, x: number, y: number, width: number, height: number }} hotspot
+ * @param {object} state
+ * @returns {{ x: number, y: number, width: number, height: number }}
  */
 export function getHotspotBounds(sceneId, hotspot, state) {
   const layout = state?.run?.layout;
@@ -325,9 +353,8 @@ export function getHotspotBounds(sceneId, hotspot, state) {
   }
 
   if (sceneId === 'discord_hub' && hotspot.id === 'hub_trapdoor') {
-    const slotXs = [22, 39, 56];
     return {
-      x: slotXs[layout.hubTrapdoorSlot] ?? 39,
+      x: HUB_TRAPDOOR_XS[layout.hubTrapdoorSlot] ?? 39,
       y: 63,
       width: 14,
       height: 15,
@@ -335,64 +362,60 @@ export function getHotspotBounds(sceneId, hotspot, state) {
   }
 
   if (sceneId === 'meme_archive') {
-    const colX = [8, 39, 70];
-    const order = layout.roomSlotOrder.meme_archive || [0, 1, 2];
+    const order = layout.roomSlotOrder?.meme_archive || DEFAULT_COL_ORDER;
     if (hotspot.id === 'aneno_grasshiro_desk') {
-      return { x: colX[order[0]], y: 34, width: 22, height: 42 };
+      return { x: ARCHIVE_COL_XS[order[0]], y: 34, width: 22, height: 42 };
     }
     if (hotspot.id === 'sans_kasako_stall') {
-      return { x: colX[order[1]], y: 34, width: 22, height: 42 };
+      return { x: ARCHIVE_COL_XS[order[1]], y: 34, width: 22, height: 42 };
     }
     if (hotspot.id === 'archive_vod_shelf') {
-      return { x: colX[order[2]], y: 20, width: 22, height: 34 };
+      return { x: ARCHIVE_COL_XS[order[2]], y: 20, width: 22, height: 34 };
     }
     if (hotspot.id === 'meme_crate') {
-      return { x: colX[order[2]], y: 58, width: 22, height: 20 };
+      return { x: ARCHIVE_COL_XS[order[2]], y: 58, width: 22, height: 20 };
     }
   }
 
   if (sceneId === 'voice_lounge') {
-    const colX = [6, 29, 52];
-    const order = layout.roomSlotOrder.voice_lounge || [0, 1, 2];
+    const order = layout.roomSlotOrder?.voice_lounge || DEFAULT_COL_ORDER;
     if (hotspot.id === 'dj_bossman_gava') {
-      return { x: colX[order[0]], y: 28, width: 20, height: 46 };
+      return { x: VOICE_COL_XS[order[0]], y: 28, width: 20, height: 46 };
     }
     if (hotspot.id === 'tetrio_cabinet') {
-      return { x: colX[order[1]], y: 28, width: 20, height: 46 };
+      return { x: VOICE_COL_XS[order[1]], y: 28, width: 20, height: 46 };
     }
     if (hotspot.id === 'lounge_snack_table') {
-      return { x: colX[order[2]], y: 46, width: 20, height: 28 };
+      return { x: VOICE_COL_XS[order[2]], y: 46, width: 20, height: 28 };
     }
   }
 
   if (sceneId === 'studio_locker') {
-    const colX = [28, 51, 74];
-    const order = layout.roomSlotOrder.studio_locker || [0, 1, 2];
+    const order = layout.roomSlotOrder?.studio_locker || DEFAULT_COL_ORDER;
     if (hotspot.id === 'stream_key_console') {
-      return { x: colX[order[0]], y: 28, width: 20, height: 48 };
+      return { x: STUDIO_COL_XS[order[0]], y: 28, width: 20, height: 48 };
     }
     if (hotspot.id === 'asset_locker_terminal') {
-      return { x: colX[order[1]], y: 28, width: 20, height: 48 };
+      return { x: STUDIO_COL_XS[order[1]], y: 28, width: 20, height: 48 };
     }
     if (hotspot.id === 'mod_bot_firewall') {
-      return { x: colX[order[2]], y: 28, width: 20, height: 48 };
+      return { x: STUDIO_COL_XS[order[2]], y: 28, width: 20, height: 48 };
     }
   }
 
   if (sceneId === 'mod_sanctuary') {
-    const colX = [6, 30, 54];
-    const order = layout.roomSlotOrder.mod_sanctuary || [0, 1, 2];
+    const order = layout.roomSlotOrder?.mod_sanctuary || DEFAULT_COL_ORDER;
     if (hotspot.id === 'miya_raeka_desk') {
-      return { x: colX[order[0]], y: 34, width: 21, height: 42 };
+      return { x: SANCTUARY_COL_XS[order[0]], y: 34, width: 21, height: 42 };
     }
     if (hotspot.id === 'orlando_nibarder_bench') {
-      return { x: colX[order[1]], y: 34, width: 21, height: 42 };
+      return { x: SANCTUARY_COL_XS[order[1]], y: 34, width: 21, height: 42 };
     }
     if (hotspot.id === 'faac_legacy_terminal') {
-      return { x: colX[order[2]], y: 22, width: 21, height: 42 };
+      return { x: SANCTUARY_COL_XS[order[2]], y: 22, width: 21, height: 42 };
     }
     if (hotspot.id === 'glitched_floor_tile') {
-      return { x: colX[order[2]] + 2, y: 66, width: 17, height: 13 };
+      return { x: SANCTUARY_COL_XS[order[2]] + 2, y: 66, width: 17, height: 13 };
     }
   }
 
