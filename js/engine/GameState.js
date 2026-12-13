@@ -33,6 +33,7 @@ const STORAGE_KEY = 'kiichan_christmas_crisis_v1';
 
 const REQUIRED_ENDINGS = ['ending_a', 'ending_b', 'ending_c'];
 const TOTAL_TRADING_CARDS = 8;
+const INSPECT_GOAL = 12;
 const REQUIRED_SECRETS = [
   'gustavo_spotted',
   'antonio_visited',
@@ -417,7 +418,7 @@ export class GameState {
     const cardsCount = this.meta.discoveredCards.length;
     const secretsCount = REQUIRED_SECRETS.filter((s) => this.hasSecret(s)).length;
     const inspectCount = this.meta.inspectedObjects.length;
-    const inspectGoal = 12;
+    const inspectGoal = INSPECT_GOAL;
 
     const total = REQUIRED_ENDINGS.length + TOTAL_TRADING_CARDS + REQUIRED_SECRETS.length + 1;
     const done =
@@ -446,6 +447,51 @@ export class GameState {
       readyForBackrooms,
     };
     return this._completionStatsCache;
+  }
+
+  /**
+   * Hidden QA/testing helper used by the secret testing code to grant
+   * 100% completion and unlock `#the-backrooms` without altering normal gameplay.
+   *
+   * @param {string[]} [cardIds=[]] - All collectible trading card IDs to unlock.
+   * @returns {ReturnType<GameState['getCompletionStats']>}
+   */
+  unlock100PercentForTesting(cardIds = []) {
+    this.batch(() => {
+      for (const endingId of REQUIRED_ENDINGS) {
+        if (!this.meta.endingsUnlocked.includes(endingId)) {
+          this.meta.endingsUnlocked.push(endingId);
+        }
+      }
+
+      for (const cardId of cardIds) {
+        if (cardId && !this.meta.discoveredCards.includes(cardId)) {
+          this.meta.discoveredCards.push(cardId);
+        }
+      }
+
+      for (const secretId of REQUIRED_SECRETS) {
+        if (!this.meta.secretsFound.includes(secretId)) {
+          this.meta.secretsFound.push(secretId);
+        }
+      }
+
+      let idx = 1;
+      while (this.meta.inspectedObjects.length < INSPECT_GOAL) {
+        const key = `dev_inspect_${idx}`;
+        idx += 1;
+        if (!this.meta.inspectedObjects.includes(key)) {
+          this.meta.inspectedObjects.push(key);
+        }
+      }
+
+      this.meta.backroomsUnlocked = true;
+      this.invalidateCompletionStats();
+      this._notifyMutation();
+    });
+
+    this.saveNow();
+    return this.getCompletionStats();
   }
 
   /**

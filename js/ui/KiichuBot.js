@@ -276,6 +276,24 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
       return;
     }
 
+    // Hidden developer/QA testing code (intentionally omitted from hints, !help, and !cheats).
+    if (code === 'I WANT BACKROOMS' || code === 'IWANTBACKROOMS') {
+      const stats = state.unlock100PercentForTesting(TRADING_CARDS.map((card) => card.id));
+      audio.playSuccess();
+      toast('🧪 Testing Code Applied: 100% Completion & #the-backrooms Unlocked!');
+      pushBotEmbed(
+        '★ QA / Testing Override — 100% Unlocked',
+        `
+        <div>🏆 <strong>Completion:</strong> ${stats.percent}% (${stats.endingsCount}/${stats.endingsTotal} endings, ${stats.cardsCount}/${stats.cardsTotal} cards, ${stats.secretsCount}/${stats.secretsTotal} secrets, ${stats.inspectCount}/${stats.inspectGoal} FAAC inspections)</div>
+        <div style="margin-top:4px;color:#fde047;"><code>#the-backrooms [???]</code> is now unlocked in the Left Ribbon!</div>
+        <div style="margin-top:8px;">
+          <button type="button" class="btn-primary kb-enter-backrooms">Enter #the-backrooms Now</button>
+        </div>
+        `
+      );
+      return;
+    }
+
     if (code === 'SAPAKAN TAYO GRASS' || code === 'SAPAKANTAYOGRASS') {
       if (!state.getFlag('sapakanClaimed')) {
         state.setFlag('sapakanClaimed', true);
@@ -718,6 +736,13 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
     pushUserMsg(trimmed);
     audio.playClick();
 
+    // Allow entering the hidden QA code directly or via `!claim I WANT BACKROOMS`.
+    const normalizedDirect = trimmed.replace(/\s+/g, ' ').toUpperCase();
+    if (normalizedDirect === 'I WANT BACKROOMS' || normalizedDirect === 'IWANTBACKROOMS') {
+      handleClaim(['!claim', 'I WANT BACKROOMS']);
+      return;
+    }
+
     const parts = trimmed.split(/\s+/);
     const cmd = parts[0].toLowerCase();
     const arg1 = (parts[1] || '').toLowerCase();
@@ -752,6 +777,12 @@ export function renderKiichuBot(container, { state, audio, toast, modals, trigge
     }
     if (event.target.closest('.kb-confirm-reset')) {
       executeFullReset();
+      return;
+    }
+    if (event.target.closest('.kb-enter-backrooms')) {
+      audio.playClick();
+      modals.close();
+      modals.loadScene('backrooms');
       return;
     }
     const cheatBtn = event.target.closest('.kb-cheat');
